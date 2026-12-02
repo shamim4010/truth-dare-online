@@ -18,16 +18,20 @@ dashboard.
 3. A **bottle spin** picks a player — the *server* picks; clients animate.
 4. The selected player chooses **Truth** or **Dare**.
 5. The **other players** deal the card (custom form on top, random at the
-   bottom of the deal panel): a **Random** card drawn by the server
-   from the database pool (category/difficulty/language filtered, no repeats
-   until the pool cycles) — or a **Custom** card they type themselves
-   (first submission wins; the send button reads **Send Question** /
-   **Send Task**, and custom dares pick a proof type). The selected player
-   sees an animated **loading card** meanwhile.
-   If a **Random** card doesn't suit, the player who dealt it (or the host)
-   can **Generate again** for a different card — until a submission is made.
-6. **Truth:** the player submits a **written answer**.
-   **Dare:** the player submits a **proof matching the card's proof type** —
+   bottom of the deal panel). A **Random** card is first drawn as a
+   **private preview** that only the requesting dealer can see (drawn by the
+   server from the database pool — category/difficulty/language filtered, no
+   repeats until the pool cycles). The dealer can **Generate again** as many
+   times as they like, then **Send** the previewed card; the first send wins
+   and everyone else's preview expires. A **Custom** card is typed into the
+   form instead (send button reads **Send Question** / **Send Task**). When
+   sending either kind, the dealer picks the **answer medium** the answerer
+   must respond with: ✍️ text, 📷 photo, 🎥 video, 🎤 voice — or **any**
+   (the answerer picks). The pool's proof type survives only as the
+   preselected suggestion for random dares. The selected player sees an
+   animated **loading card** meanwhile.
+6. The answerer submits **in the card's answer medium** (the server rejects
+   any other kind): a **written answer** for text, or a **media proof** —
    📷 photo (compressed in the browser), 🎥 video upload, or 🎤 voice
    (in-browser recording or audio upload). Payloads are size-validated on
    the server.
@@ -180,12 +184,13 @@ server runtime (authoritative) and persisted to sessions/turns/scores.
 
 Client → Server: `room:create`, `room:join`, `room:leave`, `room:ready`,
 `room:kick`, `room:transfer-host`, `room:update-settings`, `game:start`,
-`game:choose-type`, `game:deal-random`, `game:deal-custom`, `game:regenerate`,
+`game:choose-type`, `game:preview-random`, `game:send-card`, `game:deal-custom`,
 `game:answer`, `game:proof`, `game:review`, `game:skip`, `game:force-skip`, `game:pause`, `game:resume`,
 `game:back-to-lobby`, `game:react`, `chat:message`, `chat:typing`,
 `chat:react`, `chat:delete`, `chat:dm`, `friend:invite`.
 
 Server → Client: `room:update` (full authoritative state), `game:spin`,
+`game:preview` (private random card, dealer only), `game:preview-clear`,
 `game:paused`, `game:reaction`, `game:ended`, `room:kicked`,
 `chat:message`, `chat:history`, `chat:typing`, `chat:reaction-update`,
 `chat:message-deleted`, `chat:dm`, `notification:new`, `error:toast`,

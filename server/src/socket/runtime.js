@@ -108,6 +108,7 @@ function roomView(room) {
                 category: g.card.category || "",
                 difficulty: g.card.difficulty || "",
                 proofType: g.card.proofType || "photo",
+                answerMedium: g.card.answerMedium || "",
               }
             : null,
           submission: g.submission

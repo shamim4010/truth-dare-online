@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  FiCheck, FiCopy, FiFlag, FiLogOut, FiMic, FiPause, FiPlay, FiRefreshCw,
+  FiCheck, FiCopy, FiFlag, FiLogOut, FiMic, FiPause, FiPlay,
   FiSkipForward, FiX,
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
@@ -86,7 +86,7 @@ function LoadingCard({ type }) {
         <p className="mt-4 font-semibold">
           {type === "truth" ? t("room.loadingTruth") : t("room.loadingDare")}
         </p>
-        <p className="mt-1 text-sm text-muted">{t("room.loadingSub")}</p>
+        <p className="mt-1 text-sm text-muted">{t("room.preparingCard")}</p>
         <div className="mt-5 flex justify-center gap-1.5">
           {[0, 1, 2].map((i) => (
             <motion.span
@@ -99,6 +99,29 @@ function LoadingCard({ type }) {
         </div>
       </div>
     </motion.div>
+  );
+}
+
+const MEDIUM_OPTIONS = ["text", "photo", "video", "voice", "any"];
+
+/** Pill selector for an answer medium (text / photo / video / voice / any). */
+function MediumSelector({ value, onChange }) {
+  const t = useT();
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-1.5">
+      {MEDIUM_OPTIONS.map((m) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => onChange(m)}
+          className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+            value === m ? "bg-accent text-white" : "bg-white/5 text-muted hover:bg-white/10"
+          }`}
+        >
+          {t(`medium.${m}`)}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -115,7 +138,10 @@ export default function RoomPage() {
   const [password, setPassword] = useState("");
   const [spinEvent, setSpinEvent] = useState(null);
   const [customText, setCustomText] = useState("");
-  const [customProofType, setCustomProofType] = useState("photo");
+  const [customMedium, setCustomMedium] = useState(null); // null = use the default for the card type
+  const [preview, setPreview] = useState(null); // my private random-card preview (dealer only)
+  const [previewMedium, setPreviewMedium] = useState("text");
+  const [anyChoice, setAnyChoice] = useState(null); // answerer's own pick when the card medium is "any"
   const [answer, setAnswer] = useState("");
   const [proofData, setProofData] = useState("");
   const [recording, setRecording] = useState(false);
@@ -167,12 +193,28 @@ export default function RoomPage() {
       toast(t("room.kicked"), "error");
       router.push("/");
     };
+    const onPreview = ({ card } = {}) => {
+      if (!card) return;
+      setPreview(card);
+      // Preselect the medium: the pool suggestion for dares, text for truths.
+      setPreviewMedium(
+        card.type === "dare"
+          ? (["photo", "video", "voice"].includes(card.proofType) ? card.proofType : "any")
+          : "text"
+      );
+    };
+    const onPreviewClear = () => {
+      setPreview(null);
+      toast(t("room.previewExpired"), "info");
+    };
     sock.on("room:update", onUpdate);
     sock.on("game:spin", onSpin);
     sock.on("error:toast", onToast);
     sock.on("game:reaction", onReaction);
     sock.on("game:ended", onEnded);
     sock.on("room:kicked", onKicked);
+    sock.on("game:preview", onPreview);
+    sock.on("game:preview-clear", onPreviewClear);
     return () => {
       sock.off("connect", onConnect);
       sock.off("room:update", onUpdate);
@@ -181,6 +223,8 @@ export default function RoomPage() {
       sock.off("game:reaction", onReaction);
       sock.off("game:ended", onEnded);
       sock.off("room:kicked", onKicked);
+      sock.off("game:preview", onPreview);
+      sock.off("game:preview-clear", onPreviewClear);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, code]);
@@ -189,6 +233,17 @@ export default function RoomPage() {
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, []);
+
+  // Reset per-turn local state whenever the game phase changes (new turn,
+  // card dealt, submission reviewed...). Hooks stay above the returns below.
+  const phaseKey = room?.game ? `${room.game.turnNumber}:${room.game.phase}` : "";
+  useEffect(() => {
+    setPreview(null);
+    setCustomMedium(null);
+    setAnyChoice(null);
+    setAnswer("");
+    setProofData("");
+  }, [phaseKey]);
 
   const stopStream = () => {
     if (recStreamRef.current) {
@@ -256,10 +311,13 @@ export default function RoomPage() {
   const phase = g?.phase;
   const reviewer = g?.reviewerId ? players.find((p) => p.userId === g.reviewerId) : null;
   const isReviewer = Boolean(g?.reviewerId) && g.reviewerId === me.id;
-  const canRegenerate = Boolean(
-    phase === "answering" && g?.card?.source === "random" && !g?.submission &&
-    (g.card.dealtById === me.id || isHost)
-  );
+  // The medium the sender required for the live card; the answerer's
+  // effective submission format ("any" -> whatever they picked).
+  const cardMedium = g?.card
+    ? (g.card.answerMedium || (g.card.type === "truth" ? "text" : (g.card.proofType || "photo")))
+    : "text";
+  const subMedium = cardMedium === "any" ? anyChoice : cardMedium;
+  const customMediumSel = customMedium ?? (g?.chosenType === "truth" ? "text" : "any");
   const secondsLeft = g?.deadline ? Math.max(0, Math.ceil((g.deadline - now) / 1000)) : null;
 
   const copyInvite = async () => {
@@ -502,25 +560,13 @@ export default function RoomPage() {
                           value={customText}
                           onChange={(e) => setCustomText(e.target.value)}
                         />
-                        {g.chosenType === "dare" && (
-                          <div className="mt-2 flex items-center justify-center gap-2 text-sm">
-                            <span className="text-muted">{t("room.proofType")}:</span>
-                            {["photo", "video", "voice"].map((pt) => (
-                              <button
-                                key={pt}
-                                onClick={() => setCustomProofType(pt)}
-                                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                                  customProofType === pt ? "bg-accent text-white" : "bg-white/5 text-muted hover:bg-white/10"
-                                }`}
-                              >
-                                {t(`proof.${pt}`)}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                        <div className="mt-2 flex flex-col items-center gap-1.5 text-sm">
+                          <span className="text-muted">{t("room.answerFormat")}:</span>
+                          <MediumSelector value={customMediumSel} onChange={setCustomMedium} />
+                        </div>
                         <button
                           onClick={() => {
-                            socket.emit("game:deal-custom", { text: customText, proofType: g.chosenType === "dare" ? customProofType : undefined });
+                            socket.emit("game:deal-custom", { text: customText, medium: customMediumSel });
                             setCustomText("");
                           }}
                           disabled={customText.trim().length < 3}
@@ -528,13 +574,42 @@ export default function RoomPage() {
                         >
                           {g.chosenType === "truth" ? `📨 ${t("room.sendQuestion")}` : `📨 ${t("room.sendTask")}`}
                         </button>
-                        {/* Random deal — BOTTOM */}
+                        {/* Random card — BOTTOM: private preview, then send */}
                         <div className="my-3 flex items-center gap-3 text-xs text-muted">
                           <span className="h-px flex-1 bg-white/10" /> {t("room.orDivider")} <span className="h-px flex-1 bg-white/10" />
                         </div>
-                        <button onClick={() => socket.emit("game:deal-random")} className="btn-primary w-full">
-                          {g.chosenType === "truth" ? t("room.dealRandomQuestion") : t("room.dealRandomChallenge")}
-                        </button>
+                        {preview ? (
+                          <div className="rounded-2xl border border-primary/40 bg-primary/10 p-4 text-left">
+                            <p className="text-center text-xs font-bold uppercase tracking-widest text-muted">
+                              {t("room.previewTitle")}
+                            </p>
+                            <p className="mt-2 text-center text-lg font-bold leading-snug">{preview.text}</p>
+                            <p className="mt-1 text-center text-xs text-muted">
+                              {preview.type === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`}
+                              {preview.category ? ` · ${preview.category}` : ""}
+                            </p>
+                            <p className="mt-2 text-center text-xs text-muted">{t("room.previewOnlyYou")}</p>
+                            <div className="mt-3 flex flex-col items-center gap-1.5 text-sm">
+                              <span className="text-muted">{t("room.answerFormat")}:</span>
+                              <MediumSelector value={previewMedium} onChange={setPreviewMedium} />
+                            </div>
+                            <div className="mt-3 flex gap-2">
+                              <button onClick={() => socket.emit("game:preview-random")} className="btn-ghost flex-1">
+                                {t("room.previewGenerateAgain")}
+                              </button>
+                              <button
+                                onClick={() => { socket.emit("game:send-card", { medium: previewMedium }); setPreview(null); }}
+                                className="btn-primary flex-1"
+                              >
+                                {t("room.sendCard")}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button onClick={() => socket.emit("game:preview-random")} className="btn-primary w-full">
+                            {t("room.previewGenerate")}
+                          </button>
+                        )}
                         <p className="mt-2 text-xs text-muted">{t("room.firstWins")}</p>
                       </div>
                     )}
@@ -555,26 +630,31 @@ export default function RoomPage() {
                       <p className="text-xs font-bold uppercase tracking-widest text-muted">
                         {g.card.type === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`} · {t("room.cardFor", { name: current?.username || "" })}
                         {g.card.source === "custom" ? ` · ${t("room.customCard")}` : g.card.category ? ` · ${g.card.category}` : ""}
-                        {g.card.type === "dare" ? ` · ${t(`proof.${g.card.proofType || "photo"}`)}` : ""}
+                        {` · ${t(`medium.${cardMedium}`)}`}
                       </p>
                       <p className="mt-3 text-xl font-bold leading-snug">{g.card.text}</p>
                     </div>
 
-                    {canRegenerate && (
-                      <div className="mt-3 text-center">
-                        <button
-                          onClick={() => socket.emit("game:regenerate")}
-                          className="btn-ghost px-4 py-2 text-sm"
-                        >
-                          <FiRefreshCw /> {t("room.regenerate")}
-                        </button>
-                        <p className="mt-1 text-xs text-muted">{t("room.regenerateHint")}</p>
-                      </div>
-                    )}
-
                     {isMyTurn ? (
                       <div className="mt-4 space-y-3">
-                        {g.card.type === "truth" ? (
+                        {cardMedium === "any" && !subMedium && (
+                          <div className="space-y-2 text-center">
+                            <p className="text-sm font-semibold">{t("room.pickMedium")}</p>
+                            <MediumSelector value="" onChange={(m) => { setAnyChoice(m); setProofData(""); }} />
+                          </div>
+                        )}
+                        {cardMedium === "any" && subMedium && (
+                          <div className="text-center">
+                            <button
+                              type="button"
+                              className="btn-ghost px-3 py-1 text-xs"
+                              onClick={() => { setAnyChoice(null); setProofData(""); setAnswer(""); }}
+                            >
+                              {t("room.changeMedium")} · {t(`medium.${subMedium}`)}
+                            </button>
+                          </div>
+                        )}
+                        {subMedium === "text" ? (
                           <>
                             <textarea
                               className="input"
@@ -593,18 +673,18 @@ export default function RoomPage() {
                             </button>
                             <p className="text-center text-xs text-muted">{t("room.goesToReview")}</p>
                           </>
-                        ) : (
+                        ) : subMedium ? (
                           <>
                             {proofData ? (
-                              <ProofMedia data={proofData} mediaType={g.card.proofType || "photo"} />
+                              <ProofMedia data={proofData} mediaType={subMedium} />
                             ) : (
                               <p className="text-center text-sm text-muted">
-                                {(g.card.proofType || "photo") === "photo" && t("room.proofPhotoHelp")}
-                                {g.card.proofType === "video" && t("room.proofVideoHelp")}
-                                {g.card.proofType === "voice" && t("room.proofVoiceHelp")}
+                                {subMedium === "photo" && t("room.proofPhotoHelp")}
+                                {subMedium === "video" && t("room.proofVideoHelp")}
+                                {subMedium === "voice" && t("room.proofVoiceHelp")}
                               </p>
                             )}
-                            {(g.card.proofType || "photo") === "photo" && (
+                            {subMedium === "photo" && (
                               <label className="btn-ghost w-full cursor-pointer">
                                 📷 {proofData ? t("room.changePhoto") : t("room.uploadPhoto")}
                                 <input
@@ -615,7 +695,7 @@ export default function RoomPage() {
                                 />
                               </label>
                             )}
-                            {g.card.proofType === "video" && (
+                            {subMedium === "video" && (
                               <label className="btn-ghost w-full cursor-pointer">
                                 🎥 {proofData ? t("room.changeVideo") : t("room.uploadVideo")}
                                 <input
@@ -626,7 +706,7 @@ export default function RoomPage() {
                                 />
                               </label>
                             )}
-                            {g.card.proofType === "voice" && (
+                            {subMedium === "voice" && (
                               <>
                                 <button
                                   type="button"
@@ -649,13 +729,13 @@ export default function RoomPage() {
                             <button
                               className="btn-accent w-full"
                               disabled={!proofData || recording}
-                              onClick={() => { socket.emit("game:proof", { data: proofData }); setProofData(""); }}
+                              onClick={() => { socket.emit("game:proof", { data: proofData, mediaType: subMedium }); setProofData(""); }}
                             >
                               {t("room.submitProof")}
                             </button>
                             <p className="text-center text-xs text-muted">{t("room.goesToReview")}</p>
                           </>
-                        )}
+                        ) : null}
                         <button
                           className="btn-ghost w-full text-muted"
                           onClick={() => socket.emit("game:skip")}
@@ -666,7 +746,7 @@ export default function RoomPage() {
                       </div>
                     ) : (
                       <p className="mt-4 text-center text-sm text-muted">
-                        {g.card.type === "truth"
+                        {cardMedium === "text"
                           ? t("room.waitingAnswer", { name: current?.username || "" })
                           : t("room.waitingProof", { name: current?.username || "" })}
                       </p>
@@ -693,6 +773,11 @@ export default function RoomPage() {
                         {g.card.type === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`} · {t("room.cardFor", { name: current?.username || "" })}
                       </p>
                       <p className="mt-2 text-center text-lg font-bold leading-snug">{g.card.text}</p>
+                      <p className="mt-2 text-center text-xs font-semibold text-amber-200/90">
+                        {t("room.submissionMedium", {
+                          medium: t(`medium.${g.submission.kind === "answer" ? "text" : (g.submission.mediaType || "photo")}`),
+                        })}
+                      </p>
                       <div className="mt-5 rounded-2xl bg-black/25 p-4">
                         <p className="mb-2 text-center text-xs font-semibold uppercase tracking-wide text-muted">
                           {g.submission.kind === "answer"
