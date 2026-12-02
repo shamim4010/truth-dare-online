@@ -1,0 +1,273 @@
+const express = require("express");
+const { z } = require("zod");
+const { db } = require("../data");
+const { newId, publicUser } = require("../utils");
+const { requireAuth } = require("../middleware/auth");
+const runtime = require("../socket/runtime");
+const { notify } = require("../services/progression");
+
+const router = express.Router();
+const C = () => db.collections;
+
+// ---------- profile ----------
+router.get("/me/profile", requireAuth, async (req, res) => {
+  const profile = await C().profiles.findOne({ userId: req.user.id });
+  const achievements = await C().userAchievements.find({ userId: req.user.id }, { sort: { unlockedAt: -1 } });
+  const defs = await C().achievementDefs.find({});
+  const defMap = Object.fromEntries(defs.map((d) => [d.key, d]));
+  res.json({
+    user: publicUser(req.user),
+    profile,
+    achievements: achievements.map((a) => ({ ...a, def: defMap[a.achievementKey] || null })),
+    online: runtime.isOnline(req.user.id),
+  });
+});
+
+router.patch("/me/profile", requireAuth, async (req, res) => {
+  const schema = z.object({
+    bio: z.string().max(200).optional(),
+    avatarColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    avatarUrl: z.string().max(500).optional(),
+    displayName: z.string().min(1).max(40).optional(),
+    settings: z.object({
+      notifications: z.boolean().optional(),
+      sound: z.boolean().optional(),
+      language: z.enum(["en", "bn", "mixed"]).optional(),
+    }).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const { displayName, settings, ...userPatch } = parsed.data;
+  if (Object.keys(userPatch).length) {
+    await C().users.update(req.user.id, userPatch);
+  }
+  const profile = await C().profiles.findOne({ userId: req.user.id });
+  if (profile) {
+    const patch = {};
+    if (displayName !== undefined) patch.displayName = displayName;
+    if (settings) patch.settings = { ...(profile.settings || {}), ...settings };
+    if (Object.keys(patch).length) await C().profiles.update(profile.id, patch);
+  }
+  const user = await C().users.get(req.user.id);
+  res.json({ user: publicUser(user) });
+});
+
+router.get("/profile/:username", async (req, res) => {
+  const user = await C().users.findOne({ usernameLower: String(req.params.username).toLowerCase() });
+  if (!user) return res.status(404).json({ error: "User not found." });
+  const achievements = await C().userAchievements.find({ userId: user.id }, { sort: { unlockedAt: -1 } });
+  res.json({
+    user: publicUser(user),
+    achievements,
+    online: runtime.isOnline(user.id),
+  });
+});
+
+// ---------- game history ----------
+router.get("/me/history", requireAuth, async (req, res) => {
+  const sessions = await C().sessions.find(
+    { playerIds: { $in: [req.user.id] } },
+    { sort: { startedAt: -1 }, limit: 30 }
+  );
+  const out = [];
+  for (const s of sessions) {
+    const myScore = await C().scores.findOne({ sessionId: s.id, userId: req.user.id });
+    const winner = s.winnerId ? await C().users.get(s.winnerId) : null;
+    out.push({
+      sessionId: s.id, roomCode: s.roomCode, mode: s.mode, status: s.status,
+      startedAt: s.startedAt, endedAt: s.endedAt, playerCount: (s.playerIds || []).length,
+      myScore: myScore ? myScore.score : 0, won: myScore ? myScore.won : false,
+      winnerName: winner ? winner.username : "",
+    });
+  }
+  res.json({ history: out });
+});
+
+router.get("/me/notifications", requireAuth, async (req, res) => {
+  const items = await C().notifications.find(
+    { userId: req.user.id }, { sort: { createdAt: -1 }, limit: 30 }
+  );
+  res.json({ notifications: items });
+});
+
+router.post("/me/notifications/read", requireAuth, async (req, res) => {
+  const items = await C().notifications.find({ userId: req.user.id, read: false });
+  for (const n of items) await C().notifications.update(n.id, { read: true });
+  res.json({ ok: true, marked: items.length });
+});
+
+// ---------- friends ----------
+router.get("/friends", requireAuth, async (req, res) => {
+  const rels = await C().friendships.find({
+    status: "accepted", requesterId: req.user.id,
+  });
+  const rels2 = await C().friendships.find({
+    status: "accepted", addresseeId: req.user.id,
+  });
+  const ids = new Set();
+  for (const r of [...rels, ...rels2]) {
+    ids.add(r.requesterId === req.user.id ? r.addresseeId : r.requesterId);
+  }
+  const friends = [];
+  for (const id of ids) {
+    const u = await C().users.get(id);
+    if (u) friends.push({ ...publicUser(u), online: runtime.isOnline(u.id) });
+  }
+  const incoming = await C().friendships.find({ status: "pending", addresseeId: req.user.id });
+  const incomingDetailed = [];
+  for (const r of incoming) {
+    const u = await C().users.get(r.requesterId);
+    if (u) incomingDetailed.push({ requestId: r.id, user: publicUser(u), createdAt: r.createdAt });
+  }
+  const outgoing = await C().friendships.find({ status: "pending", requesterId: req.user.id });
+  res.json({ friends, incoming: incomingDetailed, outgoing });
+});
+
+router.post("/friends/request", requireAuth, async (req, res) => {
+  const username = String(req.body?.username || "").trim();
+  if (!username) return res.status(400).json({ error: "Username is required." });
+  const target = await C().users.findOne({ usernameLower: username.toLowerCase() });
+  if (!target) return res.status(404).json({ error: "User not found." });
+  if (target.id === req.user.id) return res.status(400).json({ error: "You cannot add yourself." });
+  const blocked = await C().blocks.findOne({ userId: target.id, blockedId: req.user.id });
+  if (blocked) return res.status(403).json({ error: "This user has blocked you." });
+  const existing =
+    (await C().friendships.findOne({ requesterId: req.user.id, addresseeId: target.id })) ||
+    (await C().friendships.findOne({ requesterId: target.id, addresseeId: req.user.id }));
+  if (existing) {
+    if (existing.status === "accepted") return res.status(409).json({ error: "Already friends." });
+    if (existing.status === "pending") return res.status(409).json({ error: "Friend request already pending." });
+    await C().friendships.update(existing.id, { status: "pending", requesterId: req.user.id, addresseeId: target.id });
+    return res.json({ ok: true });
+  }
+  await C().friendships.create({
+    _id: newId(), requesterId: req.user.id, addresseeId: target.id, status: "pending",
+  });
+  await notify(target.id, "friend-request", `${req.user.username} sent you a friend request`, "", { fromUserId: req.user.id });
+  res.status(201).json({ ok: true });
+});
+
+router.post("/friends/respond", requireAuth, async (req, res) => {
+  const { requestId, accept } = req.body || {};
+  const rel = await C().friendships.get(String(requestId || ""));
+  if (!rel || rel.addresseeId !== req.user.id || rel.status !== "pending") {
+    return res.status(404).json({ error: "Request not found." });
+  }
+  await C().friendships.update(rel.id, { status: accept ? "accepted" : "rejected" });
+  if (accept) {
+    await notify(rel.requesterId, "friend-accepted", `${req.user.username} accepted your friend request`, "", {});
+  }
+  res.json({ ok: true });
+});
+
+router.post("/friends/remove", requireAuth, async (req, res) => {
+  const userId = String(req.body?.userId || "");
+  const rel =
+    (await C().friendships.findOne({ requesterId: req.user.id, addresseeId: userId, status: "accepted" })) ||
+    (await C().friendships.findOne({ requesterId: userId, addresseeId: req.user.id, status: "accepted" }));
+  if (rel) await C().friendships.remove(rel.id);
+  res.json({ ok: true });
+});
+
+// ---------- recent players ----------
+router.get("/me/recent-players", requireAuth, async (req, res) => {
+  const sessions = await C().sessions.find(
+    { playerIds: { $in: [req.user.id] } }, { sort: { startedAt: -1 }, limit: 10 }
+  );
+  const ids = new Set();
+  for (const s of sessions) for (const id of s.playerIds || []) if (id !== req.user.id) ids.add(id);
+  const players = [];
+  for (const id of [...ids].slice(0, 20)) {
+    const u = await C().users.get(id);
+    if (u) players.push({ ...publicUser(u), online: runtime.isOnline(u.id) });
+  }
+  res.json({ players });
+});
+
+// ---------- report & block ----------
+router.post("/report", requireAuth, async (req, res) => {
+  const targetUserId = String(req.body?.targetUserId || "");
+  const reason = String(req.body?.reason || "").trim().slice(0, 500);
+  const roomCode = String(req.body?.roomCode || "").slice(0, 10);
+  if (!reason) return res.status(400).json({ error: "Please describe the issue." });
+  if (targetUserId && targetUserId === req.user.id) {
+    return res.status(400).json({ error: "You cannot report yourself." });
+  }
+  const report = await C().reports.create({
+    _id: newId(), reporterId: req.user.id, targetUserId, roomCode, reason, status: "open",
+  });
+  res.status(201).json({ ok: true, reportId: report.id });
+});
+
+router.post("/block", requireAuth, async (req, res) => {
+  const userId = String(req.body?.userId || "");
+  if (!userId || userId === req.user.id) return res.status(400).json({ error: "Invalid user." });
+  const target = await C().users.get(userId);
+  if (!target) return res.status(404).json({ error: "User not found." });
+  const existing = await C().blocks.findOne({ userId: req.user.id, blockedId: userId });
+  if (!existing) await C().blocks.create({ _id: newId(), userId: req.user.id, blockedId: userId });
+  res.json({ ok: true });
+});
+
+router.post("/unblock", requireAuth, async (req, res) => {
+  const userId = String(req.body?.userId || "");
+  const existing = await C().blocks.findOne({ userId: req.user.id, blockedId: userId });
+  if (existing) await C().blocks.remove(existing.id);
+  res.json({ ok: true });
+});
+
+router.get("/me/blocks", requireAuth, async (req, res) => {
+  const blocks = await C().blocks.find({ userId: req.user.id });
+  const out = [];
+  for (const b of blocks) {
+    const u = await C().users.get(b.blockedId);
+    if (u) out.push(publicUser(u));
+  }
+  res.json({ blocked: out });
+});
+
+// ---------- DM history ----------
+router.get("/me/conversations", requireAuth, async (req, res) => {
+  const msgs = await C().messages.find(
+    { conversationId: { $exists: true } },
+    { sort: { createdAt: -1 }, limit: 500 }
+  );
+  const mine = msgs.filter((m) => m.conversationId && m.conversationId.split(":").includes(req.user.id));
+  const seen = new Map();
+  for (const m of mine) {
+    if (!seen.has(m.conversationId)) seen.set(m.conversationId, m);
+  }
+  const out = [];
+  for (const [conversationId, last] of seen.entries()) {
+    const otherId = conversationId.split(":").find((x) => x !== req.user.id);
+    const other = otherId ? await C().users.get(otherId) : null;
+    if (other) out.push({ conversationId, user: publicUser(other), lastMessage: last });
+  }
+  res.json({ conversations: out });
+});
+
+router.get("/me/conversations/:userId/messages", requireAuth, async (req, res) => {
+  const otherId = String(req.params.userId);
+  const conversationId = [req.user.id, otherId].sort().join(":");
+  const msgs = await C().messages.find({ conversationId }, { sort: { createdAt: 1 }, limit: 100 });
+  res.json({ messages: msgs });
+});
+
+// ---------- leaderboard ----------
+router.get("/leaderboard", async (req, res) => {
+  const users = await C().users.find(
+    { banned: false },
+    { sort: { "stats.totalScore": -1 }, limit: 50 }
+  );
+  res.json({
+    leaderboard: users
+      .filter((u) => (u.stats?.totalScore || 0) > 0 || (u.stats?.gamesPlayed || 0) > 0)
+      .map((u, i) => ({
+        rank: i + 1,
+        user: publicUser(u),
+        online: runtime.isOnline(u.id),
+      })),
+  });
+});
+
+module.exports = router;

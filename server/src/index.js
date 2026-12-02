@@ -1,0 +1,83 @@
+require("dotenv").config();
+const http = require("http");
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
+const { Server } = require("socket.io");
+
+const config = require("./config");
+const { initDb, db } = require("./data");
+const { socketAuth } = require("./middleware/auth");
+const { registerSocketHandlers } = require("./socket");
+const { seedAchievementDefs } = require("./services/progression");
+
+const authRoutes = require("./routes/auth");
+const userRoutes = require("./routes/users");
+const roomRoutes = require("./routes/rooms");
+const adminRoutes = require("./routes/admin");
+const tournamentRoutes = require("./routes/tournaments");
+
+async function main() {
+  await initDb();
+  await seedAchievementDefs();
+  // Auto-seed the card pools on first boot (either data layer) so a fresh
+  // deployment is playable immediately. `npm run seed` re-fills on demand.
+  const { seedPoolsIfEmpty } = require("./seedPools");
+  await seedPoolsIfEmpty();
+
+  const app = express();
+  app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+  app.use(cors({
+    origin(origin, cb) {
+      if (!origin || config.clientUrls.includes(origin)) return cb(null, true);
+      return cb(null, false);
+    },
+    credentials: true,
+  }));
+  app.use(express.json({ limit: "3mb" }));
+
+  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false });
+  app.use("/api/auth", authLimiter, authRoutes);
+  app.use("/api/users", userRoutes);
+  app.use("/api/rooms", roomRoutes);
+  app.use("/api/admin", adminRoutes);
+  app.use("/api/tournaments", tournamentRoutes);
+
+  app.get("/api/health", (req, res) => {
+    res.json({ ok: true, dataLayer: db.mode, googleAuth: config.googleEnabled, time: Date.now() });
+  });
+
+  app.use((req, res) => res.status(404).json({ error: "Not found." }));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    console.error("[api] error:", err.message);
+    res.status(500).json({ error: "Internal server error." });
+  });
+
+  const server = http.createServer(app);
+  const io = new Server(server, {
+    cors: {
+      origin: config.clientUrls,
+      methods: ["GET", "POST"],
+      credentials: true,
+    },
+    maxHttpBufferSize: 3e6, // proof images are base64, compressed client-side
+  });
+
+  if (config.useRedisAdapter && config.redisUrl) {
+    console.log("[socket] REDIS adapter requested — install @socket.io/redis-adapter and configure REDIS_URL to enable horizontal scaling. Continuing single-process.");
+  }
+
+  io.use(socketAuth);
+  registerSocketHandlers(io);
+
+  server.listen(config.port, () => {
+    console.log(`[server] TRUTH & DARE API + Socket.IO listening on :${config.port} (data layer: ${db.mode})`);
+  });
+}
+
+main().catch((err) => {
+  console.error("[server] Fatal:", err);
+  process.exit(1);
+});

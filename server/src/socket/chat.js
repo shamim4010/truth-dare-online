@@ -1,0 +1,173 @@
+const { db } = require("../data");
+const { newId, filterProfanity } = require("../utils");
+const runtime = require("./runtime");
+
+/**
+ * Room chat + DMs over Socket.IO.
+ * - rate limited (6 messages / 5s per user)
+ * - basic profanity masking
+ * - slash commands: /help /players /rules /score (answered privately)
+ * - emoji reactions on messages, typing indicators, timestamps
+ */
+
+const rateBuckets = new Map(); // userId -> number[] timestamps
+
+function rateLimited(userId, limit = 6, windowMs = 5000) {
+  const now = Date.now();
+  const arr = (rateBuckets.get(userId) || []).filter((t) => now - t < windowMs);
+  arr.push(now);
+  rateBuckets.set(userId, arr);
+  return arr.length > limit;
+}
+
+function messageView(m) {
+  return {
+    id: m.id,
+    roomCode: m.roomCode || "",
+    conversationId: m.conversationId || "",
+    senderId: m.senderId,
+    senderName: m.senderName,
+    text: m.text,
+    kind: m.kind,
+    reactions: m.reactions || {},
+    replyToId: m.replyToId || "",
+    createdAt: m.createdAt,
+  };
+}
+
+async function saveRoomMessage(room, sender, text, kind = "chat", replyToId = "") {
+  const msg = await db.collections.messages.create({
+    _id: newId(),
+    roomCode: room.code,
+    conversationId: "",
+    senderId: sender ? sender.id : "system",
+    senderName: sender ? sender.username : "System",
+    text,
+    kind,
+    reactions: {},
+    replyToId,
+    deleted: false,
+  });
+  return messageView(msg);
+}
+
+async function roomHistory(code, limit = 50) {
+  const msgs = await db.collections.messages.find(
+    { roomCode: code },
+    { sort: { createdAt: -1 }, limit }
+  );
+  return msgs.reverse().map(messageView);
+}
+
+function handleCommand(io, socket, room, text) {
+  const cmd = text.split(/\s+/)[0].toLowerCase();
+  const players = [...room.players.values()].filter((p) => !p.spectator);
+  let reply = null;
+  if (cmd === "/help") {
+    reply = "Commands: /help — this help · /players — list players · /rules — game rules · /score — current scores";
+  } else if (cmd === "/players") {
+    reply = "Players: " + players.map((p) => `${p.username}${p.connected ? "" : " (offline)"}`).join(", ");
+  } else if (cmd === "/rules") {
+    reply = `Rules: Spin picks a player. They choose Truth or Dare. Others deal a Random or Custom card. Truth = written answer (+5). Dare = photo proof (+5). Skip = -5 (limit ${room.settings.skipLimit}). First to ${room.settings.winScore} wins!`;
+  } else if (cmd === "/score") {
+    reply = players.length
+      ? "Scores: " + [...players].sort((a, b) => (b.score || 0) - (a.score || 0)).map((p) => `${p.username}: ${p.score || 0}`).join(" · ")
+      : "No scores yet.";
+  }
+  if (reply) {
+    socket.emit("chat:message", {
+      id: newId(), roomCode: room.code, senderId: "system", senderName: "System",
+      text: reply, kind: "command", reactions: {}, replyToId: "", createdAt: Date.now(),
+    });
+    return true;
+  }
+  return false;
+}
+
+function registerChat(io, socket) {
+  const user = socket.user;
+
+  socket.on("chat:message", async ({ roomCode, text, replyToId } = {}) => {
+    const room = runtime.getRoom(roomCode);
+    if (!room || !room.players.has(user.id)) return;
+    const raw = String(text || "").trim();
+    if (!raw || raw.length > 500) return;
+    if (rateLimited(user.id)) {
+      socket.emit("error:toast", { message: "You are sending messages too fast." });
+      return;
+    }
+    if (raw.startsWith("/") && handleCommand(io, socket, room, raw)) return;
+    const msg = await saveRoomMessage(room, user, filterProfanity(raw), "chat", String(replyToId || ""));
+    io.to(room.code).emit("chat:message", msg);
+  });
+
+  socket.on("chat:typing", ({ roomCode, isTyping } = {}) => {
+    const room = runtime.getRoom(roomCode);
+    if (!room || !room.players.has(user.id)) return;
+    socket.to(room.code).emit("chat:typing", {
+      userId: user.id, username: user.username, isTyping: Boolean(isTyping),
+    });
+  });
+
+  socket.on("chat:react", async ({ roomCode, messageId, emoji } = {}) => {
+    const room = runtime.getRoom(roomCode);
+    if (!room || !room.players.has(user.id)) return;
+    const e = String(emoji || "").slice(0, 4);
+    if (!e) return;
+    const msg = await db.collections.messages.get(String(messageId || ""));
+    if (!msg || msg.roomCode !== room.code) return;
+    const reactions = { ...(msg.reactions || {}) };
+    const list = new Set(reactions[e] || []);
+    if (list.has(user.id)) list.delete(user.id); else list.add(user.id);
+    if (list.size) reactions[e] = [...list]; else delete reactions[e];
+    await db.collections.messages.update(msg.id, { reactions });
+    io.to(room.code).emit("chat:reaction-update", { messageId: msg.id, reactions });
+  });
+
+  socket.on("chat:delete", async ({ roomCode, messageId } = {}) => {
+    const room = runtime.getRoom(roomCode);
+    if (!room || !room.players.has(user.id)) return;
+    const msg = await db.collections.messages.get(String(messageId || ""));
+    if (!msg || msg.roomCode !== room.code) return;
+    if (msg.senderId !== user.id && room.hostId !== user.id) return;
+    await db.collections.messages.update(msg.id, { deleted: true, text: "" });
+    io.to(room.code).emit("chat:message-deleted", { messageId: msg.id });
+  });
+
+  // ---- Direct messages ----
+  socket.on("chat:dm", async ({ toUserId, text } = {}) => {
+    const raw = String(text || "").trim();
+    if (!raw || raw.length > 500 || !toUserId || toUserId === user.id) return;
+    if (rateLimited(user.id)) {
+      socket.emit("error:toast", { message: "You are sending messages too fast." });
+      return;
+    }
+    const target = await db.collections.users.get(String(toUserId));
+    if (!target) return;
+    const blocked = await db.collections.blocks.findOne({ userId: target.id, blockedId: user.id });
+    if (blocked) {
+      socket.emit("error:toast", { message: "This user has blocked you." });
+      return;
+    }
+    const conversationId = [user.id, target.id].sort().join(":");
+    const msg = await db.collections.messages.create({
+      _id: newId(),
+      roomCode: "",
+      conversationId,
+      senderId: user.id,
+      senderName: user.username,
+      text: filterProfanity(raw),
+      kind: "chat",
+      reactions: {},
+      replyToId: "",
+      deleted: false,
+    });
+    const view = messageView(msg);
+    socket.emit("chat:dm", view);
+    for (const sid of runtime.socketsOf(target.id)) {
+      io.to(sid).emit("chat:dm", view);
+    }
+  });
+}
+
+module.exports = { registerChat, roomHistory, saveRoomMessage, messageView };

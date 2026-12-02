@@ -1,0 +1,114 @@
+const crypto = require("crypto");
+
+function newId() {
+  return crypto.randomUUID();
+}
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function roomCode() {
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += CODE_CHARS[crypto.randomInt(0, CODE_CHARS.length)];
+  }
+  return code;
+}
+
+const AVATAR_COLORS = [
+  "#8B5CF6", "#06B6D4", "#EC4899", "#F59E0B", "#10B981",
+  "#EF4444", "#3B82F6", "#F97316", "#14B8A6", "#A855F7",
+];
+function randomColor() {
+  return AVATAR_COLORS[crypto.randomInt(0, AVATAR_COLORS.length)];
+}
+
+// Small built-in profanity list (EN + common romanized Bangla slang). Filtered
+// words are masked, messages are never silently dropped.
+const PROFANITY = [
+  "fuck", "shit", "bitch", "bastard", "asshole", "dick", "pussy",
+  "whore", "slut", "nigger", "faggot", "khanki", "magi", "choda",
+  "bokachoda", "harami", "kutta", "shuor",
+];
+const PROFANITY_RE = new RegExp(
+  "\\b(" + PROFANITY.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b",
+  "gi"
+);
+function filterProfanity(text) {
+  return String(text).replace(PROFANITY_RE, (m) => "*".repeat(Math.max(3, m.length)));
+}
+
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function getField(doc, key) {
+  if (!key.includes(".")) return doc[key];
+  return key.split(".").reduce((acc, part) => (acc == null ? acc : acc[part]), doc);
+}
+
+/** Simple equality/operator matcher used by the in-memory data layer.
+ * Supports: equality, $in, $ne, $gte, $lte, $gt, $lt, $nin, dot paths,
+ * and array-valued fields for $in/$nin. */
+function matches(doc, filter) {
+  for (const [key, cond] of Object.entries(filter || {})) {
+    const val = getField(doc, key);
+    if (cond && typeof cond === "object" && !Array.isArray(cond) && !(cond instanceof Date)) {
+      for (const [op, operand] of Object.entries(cond)) {
+        if (op === "$in") {
+          if (Array.isArray(val)) { if (!operand.some((o) => val.includes(o))) return false; }
+          else if (!operand.includes(val)) return false;
+        }
+        else if (op === "$nin") {
+          if (Array.isArray(val)) { if (operand.some((o) => val.includes(o))) return false; }
+          else if (operand.includes(val)) return false;
+        }
+        else if (op === "$ne") { if (val === operand) return false; }
+        else if (op === "$gte") { if (!(val >= operand)) return false; }
+        else if (op === "$lte") { if (!(val <= operand)) return false; }
+        else if (op === "$gt") { if (!(val > operand)) return false; }
+        else if (op === "$lt") { if (!(val < operand)) return false; }
+        else if (op === "$exists") { if ((val !== undefined) !== operand) return false; }
+        else return false;
+      }
+    } else if (val !== cond) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sortDocs(docs, sort) {
+  if (!sort) return docs;
+  const entries = Object.entries(sort);
+  return [...docs].sort((a, b) => {
+    for (const [field, dir] of entries) {
+      const av = getField(a, field); const bv = getField(b, field);
+      if (av === bv) continue;
+      const cmp = av > bv ? 1 : -1;
+      return dir < 0 ? -cmp : cmp;
+    }
+    return 0;
+  });
+}
+
+function publicUser(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.isGuest ? undefined : user.email,
+    isGuest: Boolean(user.isGuest),
+    avatarColor: user.avatarColor,
+    avatarUrl: user.avatarUrl || "",
+    bio: user.bio || "",
+    isAdmin: Boolean(user.isAdmin),
+    banned: Boolean(user.banned),
+    stats: user.stats || {},
+    createdAt: user.createdAt,
+    lastSeenAt: user.lastSeenAt,
+  };
+}
+
+module.exports = {
+  newId, roomCode, randomColor, filterProfanity, escapeRegex,
+  matches, sortDocs, publicUser, getField,
+};

@@ -1,0 +1,144 @@
+/**
+ * In-memory authoritative runtime state.
+ * Live rooms and socket presence live here (single-process). For horizontal
+ * scaling, run the Socket.IO Redis adapter (see index.js) and move this
+ * store behind Redis — the game engine only touches rooms through this API.
+ */
+
+const rooms = new Map(); // code -> room
+const userSockets = new Map(); // userId -> Set<socketId>
+
+function trackSocket(userId, socketId) {
+  if (!userSockets.has(userId)) userSockets.set(userId, new Set());
+  userSockets.get(userId).add(socketId);
+}
+function untrackSocket(userId, socketId) {
+  const set = userSockets.get(userId);
+  if (!set) return;
+  set.delete(socketId);
+  if (set.size === 0) userSockets.delete(userId);
+}
+function isOnline(userId) {
+  return userSockets.has(userId) && userSockets.get(userId).size > 0;
+}
+function socketsOf(userId) {
+  return [...(userSockets.get(userId) || [])];
+}
+
+function createRoomRecord({ code, name, host, settings, passwordHash }) {
+  const room = {
+    code,
+    name: name || "Truth & Dare Room",
+    hostId: host.id,
+    passwordHash: passwordHash || "",
+    isPublic: settings.isPublic !== false,
+    settings,
+    players: new Map(),
+    status: "lobby", // lobby | playing | finished
+    game: null,
+    createdAt: Date.now(),
+  };
+  rooms.set(code, room);
+  return room;
+}
+
+function getRoom(code) {
+  return rooms.get(String(code || "").toUpperCase()) || null;
+}
+function deleteRoom(code) {
+  rooms.delete(code);
+}
+function allRooms() {
+  return [...rooms.values()];
+}
+
+function playerView(p) {
+  return {
+    userId: p.userId,
+    username: p.username,
+    avatarColor: p.avatarColor,
+    avatarUrl: p.avatarUrl || "",
+    isHost: p.isHost,
+    ready: p.ready,
+    connected: p.connected,
+    spectator: Boolean(p.spectator),
+    score: p.score || 0,
+    skipsUsed: p.skipsUsed || 0,
+    truths: p.truths || 0,
+    dares: p.dares || 0,
+  };
+}
+
+function roomView(room) {
+  const players = [...room.players.values()].map(playerView);
+  const g = room.game;
+  return {
+    code: room.code,
+    name: room.name,
+    hostId: room.hostId,
+    isPublic: room.isPublic,
+    hasPassword: Boolean(room.passwordHash),
+    status: room.status,
+    settings: {
+      maxPlayers: room.settings.maxPlayers,
+      minPlayers: room.settings.minPlayers,
+      mode: room.settings.mode,
+      language: room.settings.language,
+      difficulty: room.settings.difficulty,
+      categories: room.settings.categories,
+      turnTimerSec: room.settings.turnTimerSec,
+      skipLimit: room.settings.skipLimit,
+      winScore: room.settings.winScore,
+    },
+    players,
+    playerCount: players.filter((p) => !p.spectator).length,
+    game: g
+      ? {
+          phase: g.phase,
+          paused: Boolean(g.paused),
+          currentPlayerId: g.currentPlayerId,
+          spinTargetId: g.spinTargetId,
+          chosenType: g.chosenType,
+          card: g.card
+            ? {
+                type: g.card.type,
+                text: g.card.text,
+                source: g.card.source,
+                dealtById: g.card.dealtById,
+                category: g.card.category || "",
+                difficulty: g.card.difficulty || "",
+              }
+            : null,
+          lastAnswer: g.lastAnswer || null,
+          lastProof: g.lastProof || null,
+          turnNumber: g.turnNumber,
+          deadline: g.deadline || null,
+          winnerId: g.winnerId || null,
+          history: (g.history || []).slice(-30),
+        }
+      : null,
+  };
+}
+
+function publicRoomView(room) {
+  const v = roomView(room);
+  return {
+    code: v.code,
+    name: v.name,
+    hostId: v.hostId,
+    hasPassword: v.hasPassword,
+    status: v.status,
+    mode: v.settings.mode,
+    language: v.settings.language,
+    playerCount: v.playerCount,
+    maxPlayers: v.settings.maxPlayers,
+    players: v.players.map((p) => ({
+      userId: p.userId, username: p.username, avatarColor: p.avatarColor,
+    })),
+  };
+}
+
+module.exports = {
+  rooms, userSockets, trackSocket, untrackSocket, isOnline, socketsOf,
+  createRoomRecord, getRoom, deleteRoom, allRooms, roomView, publicRoomView,
+};

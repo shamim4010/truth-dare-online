@@ -1,0 +1,214 @@
+const mongoose = require("mongoose");
+
+/**
+ * All MongoDB models for TRUTH & DARE.
+ * `_id` is a string UUID so the in-memory dev data layer and Mongo layer
+ * expose identical document shapes.
+ */
+
+const base = {
+  _id: { type: String, required: true },
+  createdAt: { type: Number, default: () => Date.now() },
+  updatedAt: { type: Number, default: () => Date.now() },
+};
+
+function define(name, fields, indexes = []) {
+  if (mongoose.models[name]) return mongoose.models[name];
+  const schema = new mongoose.Schema({ ...base, ...fields }, { versionKey: false });
+  for (const idx of indexes) schema.index(idx);
+  return mongoose.model(name, schema);
+}
+
+const statsShape = {
+  gamesPlayed: { type: Number, default: 0 },
+  gamesWon: { type: Number, default: 0 },
+  truthsAnswered: { type: Number, default: 0 },
+  daresCompleted: { type: Number, default: 0 },
+  skipsUsed: { type: Number, default: 0 },
+  totalScore: { type: Number, default: 0 },
+  xp: { type: Number, default: 0 },
+  level: { type: Number, default: 1 },
+  winStreak: { type: Number, default: 0 },
+  bestStreak: { type: Number, default: 0 },
+  coins: { type: Number, default: 0 },
+};
+
+const User = define("User", {
+  username: { type: String, required: true, trim: true, minlength: 3, maxlength: 24 },
+  usernameLower: { type: String, required: true },
+  email: { type: String, trim: true, lowercase: true, default: "" },
+  passwordHash: { type: String, default: "" },
+  googleId: { type: String, default: "" },
+  isGuest: { type: Boolean, default: false },
+  avatarColor: { type: String, default: "#8B5CF6" },
+  avatarUrl: { type: String, default: "" },
+  bio: { type: String, default: "", maxlength: 200 },
+  isAdmin: { type: Boolean, default: false },
+  banned: { type: Boolean, default: false },
+  lastSeenAt: { type: Number, default: () => Date.now() },
+  stats: { type: Object, default: () => ({ ...Object.fromEntries(Object.entries(statsShape).map(([k, v]) => [k, v.default])) }) },
+}, [
+  { usernameLower: 1 },
+  { email: 1 },
+  { googleId: 1 },
+  { "stats.totalScore": -1 },
+]);
+
+const Profile = define("Profile", {
+  userId: { type: String, required: true },
+  displayName: { type: String, default: "" },
+  avatarUrl: { type: String, default: "" },
+  bannerColor: { type: String, default: "#151522" },
+  badges: { type: [String], default: [] },
+  settings: { type: Object, default: () => ({ notifications: true, sound: true, language: "en" }) },
+}, [{ userId: 1 }]);
+
+const Friendship = define("Friendship", {
+  requesterId: { type: String, required: true },
+  addresseeId: { type: String, required: true },
+  status: { type: String, enum: ["pending", "accepted", "rejected"], default: "pending" },
+}, [{ requesterId: 1, addresseeId: 1 }, { addresseeId: 1, status: 1 }]);
+
+const Block = define("Block", {
+  userId: { type: String, required: true },
+  blockedId: { type: String, required: true },
+}, [{ userId: 1, blockedId: 1 }]);
+
+const RoomRecord = define("RoomRecord", {
+  code: { type: String, required: true },
+  name: { type: String, default: "" },
+  hostId: { type: String, required: true },
+  isPublic: { type: Boolean, default: true },
+  hasPassword: { type: Boolean, default: false },
+  status: { type: String, enum: ["lobby", "playing", "finished", "closed"], default: "lobby" },
+  mode: { type: String, default: "classic" },
+  playerCount: { type: Number, default: 0 },
+  maxPlayers: { type: Number, default: 8 },
+}, [{ code: 1 }, { isPublic: 1, status: 1 }]);
+
+const RoomMember = define("RoomMember", {
+  roomCode: { type: String, required: true },
+  userId: { type: String, required: true },
+  role: { type: String, enum: ["host", "player"], default: "player" },
+  joinedAt: { type: Number, default: () => Date.now() },
+  leftAt: { type: Number, default: 0 },
+}, [{ roomCode: 1, userId: 1 }]);
+
+const Message = define("Message", {
+  roomCode: { type: String, default: "" },
+  conversationId: { type: String, default: "" },
+  senderId: { type: String, required: true },
+  senderName: { type: String, default: "" },
+  text: { type: String, default: "", maxlength: 1000 },
+  kind: { type: String, enum: ["chat", "system", "command"], default: "chat" },
+  reactions: { type: Object, default: () => ({}) },
+  replyToId: { type: String, default: "" },
+  deleted: { type: Boolean, default: false },
+}, [{ roomCode: 1, createdAt: 1 }, { conversationId: 1, createdAt: 1 }]);
+
+const Conversation = define("Conversation", {
+  participantIds: { type: [String], default: [] },
+  lastMessageAt: { type: Number, default: 0 },
+}, [{ participantIds: 1 }]);
+
+const GameSession = define("GameSession", {
+  roomCode: { type: String, required: true },
+  mode: { type: String, default: "classic" },
+  playerIds: { type: [String], default: [] },
+  winnerId: { type: String, default: "" },
+  winScore: { type: Number, default: 50 },
+  startedAt: { type: Number, default: () => Date.now() },
+  endedAt: { type: Number, default: 0 },
+  status: { type: String, enum: ["active", "finished", "abandoned"], default: "active" },
+}, [{ roomCode: 1 }, { playerIds: 1, startedAt: -1 }]);
+
+const GameTurn = define("GameTurn", {
+  sessionId: { type: String, required: true },
+  roomCode: { type: String, default: "" },
+  turnNumber: { type: Number, default: 0 },
+  playerId: { type: String, required: true },
+  type: { type: String, enum: ["truth", "dare"], default: "truth" },
+  cardText: { type: String, default: "" },
+  cardSource: { type: String, enum: ["random", "custom"], default: "random" },
+  dealtById: { type: String, default: "" },
+  answer: { type: String, default: "" },
+  proofImage: { type: String, default: "" },
+  outcome: { type: String, enum: ["completed", "skipped", "timeout", "pending"], default: "pending" },
+  points: { type: Number, default: 0 },
+}, [{ sessionId: 1, turnNumber: 1 }]);
+
+const cardFields = {
+  textEn: { type: String, required: true },
+  textBn: { type: String, default: "" },
+  category: { type: String, required: true },
+  difficulty: { type: String, enum: ["easy", "medium", "hard"], default: "easy" },
+  adult: { type: Boolean, default: false },
+  active: { type: Boolean, default: true },
+};
+const TruthQuestion = define("TruthQuestion", cardFields, [{ category: 1, difficulty: 1, active: 1 }]);
+const DareChallenge = define("DareChallenge", cardFields, [{ category: 1, difficulty: 1, active: 1 }]);
+
+const PlayerScore = define("PlayerScore", {
+  sessionId: { type: String, required: true },
+  userId: { type: String, required: true },
+  score: { type: Number, default: 0 },
+  truths: { type: Number, default: 0 },
+  dares: { type: Number, default: 0 },
+  skips: { type: Number, default: 0 },
+  won: { type: Boolean, default: false },
+}, [{ sessionId: 1 }, { userId: 1, score: -1 }]);
+
+const AchievementDef = define("AchievementDef", {
+  key: { type: String, required: true },
+  name: { type: String, required: true },
+  description: { type: String, default: "" },
+  icon: { type: String, default: "🏆" },
+}, [{ key: 1 }]);
+
+const UserAchievement = define("UserAchievement", {
+  userId: { type: String, required: true },
+  achievementKey: { type: String, required: true },
+  unlockedAt: { type: Number, default: () => Date.now() },
+}, [{ userId: 1, achievementKey: 1 }]);
+
+const Notification = define("Notification", {
+  userId: { type: String, required: true },
+  kind: { type: String, default: "info" },
+  title: { type: String, default: "" },
+  body: { type: String, default: "" },
+  data: { type: Object, default: () => ({}) },
+  read: { type: Boolean, default: false },
+}, [{ userId: 1, read: 1, createdAt: -1 }]);
+
+const Report = define("Report", {
+  reporterId: { type: String, required: true },
+  targetUserId: { type: String, default: "" },
+  roomCode: { type: String, default: "" },
+  reason: { type: String, default: "", maxlength: 500 },
+  status: { type: String, enum: ["open", "reviewed", "actioned", "dismissed"], default: "open" },
+}, [{ status: 1, createdAt: -1 }]);
+
+const Tournament = define("Tournament", {
+  name: { type: String, required: true, maxlength: 80 },
+  hostId: { type: String, required: true },
+  mode: { type: String, default: "classic" },
+  maxPlayers: { type: Number, default: 8 },
+  status: { type: String, enum: ["registration", "running", "finished"], default: "registration" },
+  winnerId: { type: String, default: "" },
+  startsAt: { type: Number, default: 0 },
+}, [{ status: 1, createdAt: -1 }]);
+
+const TournamentParticipant = define("TournamentParticipant", {
+  tournamentId: { type: String, required: true },
+  userId: { type: String, required: true },
+  seed: { type: Number, default: 0 },
+  wins: { type: Number, default: 0 },
+  eliminated: { type: Boolean, default: false },
+}, [{ tournamentId: 1, userId: 1 }]);
+
+module.exports = {
+  User, Profile, Friendship, Block, RoomRecord, RoomMember, Message,
+  Conversation, GameSession, GameTurn, TruthQuestion, DareChallenge,
+  PlayerScore, AchievementDef, UserAchievement, Notification, Report,
+  Tournament, TournamentParticipant,
+};

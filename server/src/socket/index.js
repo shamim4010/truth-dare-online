@@ -1,0 +1,354 @@
+const bcrypt = require("bcryptjs");
+const config = require("../config");
+const { db } = require("../data");
+const { newId, roomCode, filterProfanity } = require("../utils");
+const runtime = require("./runtime");
+const game = require("./game");
+const { registerChat, roomHistory, saveRoomMessage } = require("./chat");
+const { notify } = require("../services/progression");
+
+const DEFAULT_SETTINGS = {
+  maxPlayers: 8,
+  minPlayers: 2,
+  mode: "classic",
+  language: "mixed",
+  difficulty: "mixed",
+  categories: [],
+  turnTimerSec: 0,
+  skipLimit: config.defaultSkipLimit,
+  winScore: config.winScore,
+  isPublic: true,
+};
+
+function sanitizeSettings(input = {}) {
+  const s = { ...DEFAULT_SETTINGS, ...input };
+  s.maxPlayers = Math.min(20, Math.max(2, parseInt(s.maxPlayers, 10) || 8));
+  s.minPlayers = Math.min(s.maxPlayers, Math.max(2, parseInt(s.minPlayers, 10) || 2));
+  if (!game.MODE_CATEGORIES[s.mode] && s.mode !== "custom") s.mode = "classic";
+  if (!["en", "bn", "mixed"].includes(s.language)) s.language = "mixed";
+  if (!["easy", "medium", "hard", "mixed"].includes(s.difficulty)) s.difficulty = "mixed";
+  s.categories = Array.isArray(s.categories)
+    ? s.categories.filter((c) => game.ALL_CATEGORIES.includes(c))
+    : [];
+  s.turnTimerSec = Math.min(300, Math.max(0, parseInt(s.turnTimerSec, 10) || 0));
+  s.skipLimit = Math.min(10, Math.max(0, parseInt(s.skipLimit, 10) || config.defaultSkipLimit));
+  s.winScore = [25, 50, 75, 100].includes(parseInt(s.winScore, 10)) ? parseInt(s.winScore, 10) : 50;
+  s.isPublic = s.isPublic !== false;
+  return s;
+}
+
+function addPlayer(room, user, { spectator = false } = {}) {
+  const existing = room.players.get(user.id);
+  if (existing) {
+    existing.connected = true;
+    existing.username = user.username;
+    return existing;
+  }
+  const p = {
+    userId: user.id,
+    username: user.username,
+    avatarColor: user.avatarColor,
+    avatarUrl: user.avatarUrl || "",
+    isHost: room.hostId === user.id,
+    ready: room.hostId === user.id,
+    connected: true,
+    spectator,
+    score: 0,
+    skipsUsed: 0,
+    truths: 0,
+    dares: 0,
+  };
+  room.players.set(user.id, p);
+  return p;
+}
+
+async function persistRoomRecord(room) {
+  try {
+    const existing = await db.collections.roomRecords.findOne({ code: room.code });
+    const data = {
+      name: room.name, hostId: room.hostId, isPublic: room.isPublic,
+      hasPassword: Boolean(room.passwordHash), status: room.status,
+      mode: room.settings.mode,
+      playerCount: [...room.players.values()].filter((p) => !p.spectator).length,
+      maxPlayers: room.settings.maxPlayers,
+    };
+    if (existing) await db.collections.roomRecords.update(existing.id, data);
+    else await db.collections.roomRecords.create({ _id: newId(), code: room.code, ...data });
+  } catch { /* best-effort */ }
+}
+
+async function removePlayer(io, room, userId, { explicit = false } = {}) {
+  const player = room.players.get(userId);
+  if (!player) return;
+  const wasCurrent = room.game && room.game.currentPlayerId === userId;
+  room.players.delete(userId);
+  try {
+    const member = await db.collections.roomMembers.findOne({ roomCode: room.code, userId, leftAt: 0 });
+    if (member) await db.collections.roomMembers.update(member.id, { leftAt: Date.now() });
+  } catch { /* best-effort */ }
+
+  if (room.players.size === 0) {
+    if (room.game) clearTimeout(room.game.timerHandle);
+    runtime.deleteRoom(room.code);
+    await persistRoomRecord({ ...room, status: "closed", players: new Map() }).catch(() => {});
+    return;
+  }
+  if (room.hostId === userId) {
+    const next = [...room.players.values()].find((p) => !p.spectator) || [...room.players.values()][0];
+    room.hostId = next.userId;
+    next.isHost = true;
+    next.ready = true;
+    const msg = await saveRoomMessage(room, null, `${next.username} is now the host.`);
+    io.to(room.code).emit("chat:message", msg);
+  }
+  if (wasCurrent && room.status === "playing") {
+    await game.onCurrentPlayerGone(io, room);
+  }
+  if (room.status === "playing" && gameActiveCount(room) < 2) {
+    const top = [...room.players.values()].sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+    await game.endGame(io, room, top ? top.userId : null, "finished");
+  }
+  game.emitRoom(io, room);
+  void persistRoomRecord(room);
+  void explicit;
+}
+
+function gameActiveCount(room) {
+  return [...room.players.values()].filter((p) => !p.spectator).length;
+}
+
+function registerSocketHandlers(io) {
+  const nsp = io.of("/");
+  nsp.on("connection", (socket) => {
+    const user = socket.user;
+    runtime.trackSocket(user.id, socket.id);
+    db.collections.users.update(user.id, { lastSeenAt: Date.now() }).catch(() => {});
+
+    socket.emit("presence:online", { userIds: [...runtime.userSockets.keys()] });
+
+    // ---------- rooms ----------
+    socket.on("room:create", async ({ name, password, settings } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      let code = roomCode();
+      while (runtime.getRoom(code)) code = roomCode();
+      const cleanSettings = sanitizeSettings(settings);
+      const passwordHash = password ? await bcrypt.hash(String(password), 10) : "";
+      const room = runtime.createRoomRecord({
+        code,
+        name: filterProfanity(String(name || "").trim()).slice(0, 60) || `${user.username}'s Room`,
+        host: user,
+        settings: cleanSettings,
+        passwordHash,
+      });
+      addPlayer(room, user);
+      socket.join(code);
+      socket.data.roomCode = code;
+      await db.collections.roomMembers.create({
+        _id: newId(), roomCode: code, userId: user.id, role: "host", joinedAt: Date.now(), leftAt: 0,
+      }).catch(() => {});
+      await persistRoomRecord(room);
+      reply({ ok: true, code });
+      game.emitRoom(io, room);
+    });
+
+    socket.on("room:join", async ({ code, password } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      const room = runtime.getRoom(code);
+      if (!room) return reply({ ok: false, error: "Room not found." });
+      const existing = room.players.get(user.id);
+      if (!existing) {
+        if (room.passwordHash) {
+          const ok = password ? await bcrypt.compare(String(password), room.passwordHash) : false;
+          if (!ok) return reply({ ok: false, error: "Incorrect room password." });
+        }
+        const blockedByHost = await db.collections.blocks.findOne({ userId: room.hostId, blockedId: user.id });
+        const blockedHost = await db.collections.blocks.findOne({ userId: user.id, blockedId: room.hostId });
+        if (blockedByHost || blockedHost) {
+          return reply({ ok: false, error: "You cannot join this room." });
+        }
+        if (gameActiveCount(room) >= room.settings.maxPlayers && room.status === "lobby") {
+          return reply({ ok: false, error: "Room is full." });
+        }
+      }
+      const spectator = !existing && room.status === "playing";
+      addPlayer(room, user, { spectator });
+      socket.join(room.code);
+      socket.data.roomCode = room.code;
+      await db.collections.roomMembers.create({
+        _id: newId(), roomCode: room.code, userId: user.id,
+        role: room.hostId === user.id ? "host" : "player", joinedAt: Date.now(), leftAt: 0,
+      }).catch(() => {});
+      reply({ ok: true, code: room.code, spectator });
+      socket.emit("chat:history", await roomHistory(room.code));
+      const msg = await saveRoomMessage(room, null, `${user.username} joined the room.`);
+      io.to(room.code).emit("chat:message", msg);
+      game.emitRoom(io, room);
+      void persistRoomRecord(room);
+    });
+
+    socket.on("room:leave", async () => {
+      const code = socket.data.roomCode;
+      if (!code) return;
+      const room = runtime.getRoom(code);
+      socket.leave(code);
+      socket.data.roomCode = null;
+      if (room) await removePlayer(io, room, user.id, { explicit: true });
+    });
+
+    socket.on("room:ready", ({ ready } = {}) => {
+      const room = runtime.getRoom(socket.data.roomCode);
+      if (!room || room.status !== "lobby") return;
+      const p = room.players.get(user.id);
+      if (!p) return;
+      p.ready = Boolean(ready);
+      game.emitRoom(io, room);
+    });
+
+    socket.on("room:kick", async ({ userId } = {}) => {
+      const room = runtime.getRoom(socket.data.roomCode);
+      if (!room || room.hostId !== user.id || userId === user.id) return;
+      const target = room.players.get(String(userId));
+      if (!target) return;
+      for (const sid of runtime.socketsOf(target.userId)) {
+        const s = nsp.sockets.get(sid);
+        if (s && s.data.roomCode === room.code) {
+          s.emit("room:kicked", { code: room.code });
+          s.leave(room.code);
+          s.data.roomCode = null;
+        }
+      }
+      await removePlayer(io, room, target.userId, { explicit: true });
+    });
+
+    socket.on("room:transfer-host", ({ userId } = {}) => {
+      const room = runtime.getRoom(socket.data.roomCode);
+      if (!room || room.hostId !== user.id) return;
+      const target = room.players.get(String(userId));
+      if (!target || target.spectator) return;
+      const old = room.players.get(room.hostId);
+      if (old) old.isHost = false;
+      room.hostId = target.userId;
+      target.isHost = true;
+      target.ready = true;
+      game.emitRoom(io, room);
+      void persistRoomRecord(room);
+    });
+
+    socket.on("room:update-settings", ({ settings } = {}) => {
+      const room = runtime.getRoom(socket.data.roomCode);
+      if (!room || room.hostId !== user.id || room.status !== "lobby") return;
+      room.settings = sanitizeSettings({ ...room.settings, ...settings });
+      room.isPublic = room.settings.isPublic;
+      game.emitRoom(io, room);
+      void persistRoomRecord(room);
+    });
+
+    // ---------- game actions (server-validated in game.js) ----------
+    const inRoom = () => runtime.getRoom(socket.data.roomCode);
+    socket.on("game:start", () => { const r = inRoom(); if (r) void game.startGame(io, r, user, socket); });
+    socket.on("game:choose-type", ({ type } = {}) => { const r = inRoom(); if (r) game.chooseType(io, r, user, socket, type); });
+    socket.on("game:deal-random", () => { const r = inRoom(); if (r) void game.dealRandom(io, r, user, socket); });
+    socket.on("game:deal-custom", ({ text } = {}) => { const r = inRoom(); if (r) game.dealCustom(io, r, user, socket, text); });
+    socket.on("game:answer", ({ text } = {}) => { const r = inRoom(); if (r) void game.submitAnswer(io, r, user, socket, text); });
+    socket.on("game:proof", ({ image } = {}) => { const r = inRoom(); if (r) void game.submitProof(io, r, user, socket, image); });
+    socket.on("game:skip", () => { const r = inRoom(); if (r) void game.skipTurn(io, r, user, socket); });
+    socket.on("game:force-skip", () => {
+      const r = inRoom();
+      if (r && r.hostId === user.id) void game.skipTurn(io, r, user, socket, { forced: true });
+    });
+    socket.on("game:pause", () => { const r = inRoom(); if (r) game.setPaused(io, r, user, socket, true); });
+    socket.on("game:resume", () => { const r = inRoom(); if (r) game.setPaused(io, r, user, socket, false); });
+    socket.on("game:back-to-lobby", () => { const r = inRoom(); if (r) game.backToLobby(io, r, user, socket); });
+
+    const reactBuckets = new Map();
+    socket.on("game:react", ({ emoji } = {}) => {
+      const r = inRoom();
+      if (!r || !r.players.has(user.id)) return;
+      const now = Date.now();
+      if (now - (reactBuckets.get(user.id) || 0) < 700) return;
+      reactBuckets.set(user.id, now);
+      io.to(r.code).emit("game:reaction", {
+        userId: user.id, username: user.username, emoji: String(emoji || "❤️").slice(0, 4), at: now,
+      });
+    });
+
+    // ---------- friend invite ----------
+    socket.on("friend:invite", async ({ toUserId, roomCode: code } = {}) => {
+      const room = runtime.getRoom(code || socket.data.roomCode);
+      if (!room || !room.players.has(user.id)) return;
+      const targetId = String(toUserId || "");
+      const friendship = await db.collections.friendships.findOne({
+        status: "accepted", requesterId: user.id, addresseeId: targetId,
+      }) || await db.collections.friendships.findOne({
+        status: "accepted", requesterId: targetId, addresseeId: user.id,
+      });
+      if (!friendship) return;
+      await notify(targetId, "room-invite", `${user.username} invited you to a room`,
+        `Join room ${room.code} (${room.name})`, { roomCode: room.code });
+      for (const sid of runtime.socketsOf(targetId)) {
+        io.to(sid).emit("notification:new", {
+          kind: "room-invite", title: `${user.username} invited you to a room`, roomCode: room.code,
+        });
+      }
+    });
+
+    registerChat(io, socket);
+
+    // ---------- disconnect / reconnect grace ----------
+    socket.on("disconnect", () => {
+      runtime.untrackSocket(user.id, socket.id);
+      const code = socket.data.roomCode;
+      if (!code) return;
+      const room = runtime.getRoom(code);
+      if (!room) return;
+      const p = room.players.get(user.id);
+      if (p) p.connected = false;
+      game.emitRoom(io, room);
+      // Lobby players who stay disconnected for 2 minutes are removed.
+      setTimeout(async () => {
+        const r2 = runtime.getRoom(code);
+        if (!r2) return;
+        const p2 = r2.players.get(user.id);
+        if (p2 && !p2.connected && r2.status === "lobby" && !runtime.isOnline(user.id)) {
+          await removePlayer(io, r2, user.id);
+        }
+      }, 120000);
+    });
+  });
+
+  // ---------- WebRTC signaling namespace (Phase 2: voice/video) ----------
+  // Relay-only signaling. Media is peer-to-peer; TURN/STUN infra is provided
+  // by deployment env. Clients must ask for mic/camera permission in the UI
+  // before emitting rtc:join.
+  const rtc = io.of("/rtc");
+  rtc.use((socket, next) => {
+    const { socketAuth } = require("../middleware/auth");
+    socketAuth(socket, next);
+  });
+  rtc.on("connection", (socket) => {
+    socket.on("rtc:join", ({ roomCode } = {}) => {
+      const room = runtime.getRoom(roomCode);
+      if (!room || !room.players.has(socket.user.id)) return;
+      socket.join(room.code);
+      socket.data.roomCode = room.code;
+      socket.to(room.code).emit("rtc:peer-joined", { userId: socket.user.id });
+    });
+    socket.on("rtc:signal", ({ toUserId, data } = {}) => {
+      const code = socket.data.roomCode;
+      if (!code) return;
+      for (const sid of runtime.socketsOf(String(toUserId))) {
+        rtc.to(sid).emit("rtc:signal", { fromUserId: socket.user.id, data });
+      }
+    });
+    socket.on("rtc:leave", () => {
+      const code = socket.data.roomCode;
+      if (code) socket.to(code).emit("rtc:peer-left", { userId: socket.user.id });
+    });
+    socket.on("disconnect", () => {
+      const code = socket.data.roomCode;
+      if (code) socket.to(code).emit("rtc:peer-left", { userId: socket.user.id });
+    });
+  });
+}
+
+module.exports = { registerSocketHandlers, sanitizeSettings, DEFAULT_SETTINGS };
