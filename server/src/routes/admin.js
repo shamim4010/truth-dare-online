@@ -56,6 +56,7 @@ const cardSchema = z.object({
   textBn: z.string().max(300).optional().default(""),
   category: z.string().min(2).max(30),
   difficulty: z.enum(["easy", "medium", "hard"]).default("easy"),
+  proofType: z.enum(["photo", "video", "voice"]).optional().default("photo"),
 });
 
 function cardRoutes(kind) {
@@ -80,6 +81,7 @@ function cardRoutes(kind) {
     if (typeof req.body.active === "boolean") patch.active = req.body.active;
     if (typeof req.body.textEn === "string") patch.textEn = req.body.textEn.slice(0, 300);
     if (typeof req.body.textBn === "string") patch.textBn = req.body.textBn.slice(0, 300);
+    if (["photo", "video", "voice"].includes(req.body.proofType)) patch.proofType = req.body.proofType;
     const updated = await coll().update(item.id, patch);
     res.json({ item: updated });
   });

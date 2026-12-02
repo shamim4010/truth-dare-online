@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { FiSend, FiTrash2 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
 
 const QUICK_EMOJIS = ["❤️", "😂", "😮", "👍", "🔥"];
 
 export default function ChatPanel({ socket, roomCode, meId, hostId }) {
   const toast = useStore((s) => s.toast);
+  const t = useT();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState({});
@@ -68,11 +70,11 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
 
   return (
     <div className="card flex h-full min-h-[420px] flex-col p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Room Chat</h3>
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{t("chat.title")}</h3>
       <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto pr-1" style={{ maxHeight: 460 }}>
         {messages.length === 0 && (
           <p className="py-6 text-center text-sm text-muted">
-            No messages yet. Say hello! Try /help, /players, /score.
+            {t("chat.empty")}
           </p>
         )}
         {messages.map((m) => (
@@ -86,17 +88,17 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
                 <button
                   className="ml-auto hidden text-muted hover:text-red-400 group-hover:block"
                   onClick={() => socket.emit("chat:delete", { roomCode, messageId: m.id })}
-                  aria-label="Delete message"
+                  aria-label={t("chat.delete")}
                 >
                   <FiTrash2 size={13} />
                 </button>
               )}
             </div>
             {m.replyToId && (
-              <p className="text-[11px] italic text-muted">↩ replying to a message</p>
+              <p className="text-[11px] italic text-muted">{t("chat.replyingGeneric")}</p>
             )}
             <p className="whitespace-pre-wrap break-words text-sm">
-              {m.deleted ? <span className="italic text-muted">message deleted</span> : m.text}
+              {m.deleted ? <span className="italic text-muted">{t("chat.deleted")}</span> : m.text}
             </p>
             {!m.deleted && m.kind === "chat" && (
               <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -117,7 +119,7 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
                     </button>
                   ))}
                   <button className="ml-1 text-xs text-muted hover:text-white" onClick={() => setReplyTo(m)}>
-                    Reply
+                    {t("chat.reply")}
                   </button>
                 </span>
               </div>
@@ -126,28 +128,28 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
         ))}
       </div>
       {typingNames.length > 0 && (
-        <p className="pt-2 text-xs italic text-muted">{typingNames.join(", ")} typing…</p>
+        <p className="pt-2 text-xs italic text-muted">{t("chat.typing", { names: typingNames.join(", ") })}</p>
       )}
       {replyTo && (
         <div className="mt-2 flex items-center justify-between rounded-lg bg-white/5 px-3 py-1.5 text-xs">
-          <span className="truncate">Replying to <b>{replyTo.senderName}</b>: {replyTo.text.slice(0, 60)}</span>
+          <span className="truncate">{t("chat.replyingTo")} <b>{replyTo.senderName}</b>: {replyTo.text.slice(0, 60)}</span>
           <button onClick={() => setReplyTo(null)} className="text-muted hover:text-white">✕</button>
         </div>
       )}
       <div className="mt-3 flex gap-2">
         <input
           className="input"
-          placeholder="Message… (/help for commands)"
+          placeholder={t("chat.placeholder")}
           maxLength={500}
           value={input}
           onChange={onType}
           onKeyDown={(e) => { if (e.key === "Enter") send(); }}
         />
-        <button onClick={send} className="btn-primary shrink-0 px-4" aria-label="Send message">
+        <button onClick={send} className="btn-primary shrink-0 px-4" aria-label={t("chat.send")}>
           <FiSend />
         </button>
       </div>
-      <p className="mt-2 text-[11px] text-muted">Be kind. Messages are filtered and rate-limited.</p>
+      <p className="mt-2 text-[11px] text-muted">{t("chat.footer")}</p>
       <span className="hidden">{toast ? "" : ""}</span>
     </div>
   );

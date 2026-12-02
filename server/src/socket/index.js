@@ -248,9 +248,11 @@ function registerSocketHandlers(io) {
     socket.on("game:start", () => { const r = inRoom(); if (r) void game.startGame(io, r, user, socket); });
     socket.on("game:choose-type", ({ type } = {}) => { const r = inRoom(); if (r) game.chooseType(io, r, user, socket, type); });
     socket.on("game:deal-random", () => { const r = inRoom(); if (r) void game.dealRandom(io, r, user, socket); });
-    socket.on("game:deal-custom", ({ text } = {}) => { const r = inRoom(); if (r) game.dealCustom(io, r, user, socket, text); });
+    socket.on("game:deal-custom", ({ text, proofType } = {}) => { const r = inRoom(); if (r) game.dealCustom(io, r, user, socket, text, proofType); });
+    socket.on("game:regenerate", () => { const r = inRoom(); if (r) void game.regenerateCard(io, r, user, socket); });
     socket.on("game:answer", ({ text } = {}) => { const r = inRoom(); if (r) void game.submitAnswer(io, r, user, socket, text); });
-    socket.on("game:proof", ({ image } = {}) => { const r = inRoom(); if (r) void game.submitProof(io, r, user, socket, image); });
+    socket.on("game:proof", (payload = {}) => { const r = inRoom(); if (r) void game.submitProof(io, r, user, socket, payload); });
+    socket.on("game:review", ({ accept } = {}) => { const r = inRoom(); if (r) void game.reviewSubmission(io, r, user, socket, Boolean(accept)); });
     socket.on("game:skip", () => { const r = inRoom(); if (r) void game.skipTurn(io, r, user, socket); });
     socket.on("game:force-skip", () => {
       const r = inRoom();

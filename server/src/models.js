@@ -146,7 +146,10 @@ const cardFields = {
   active: { type: Boolean, default: true },
 };
 const TruthQuestion = define("TruthQuestion", cardFields, [{ category: 1, difficulty: 1, active: 1 }]);
-const DareChallenge = define("DareChallenge", cardFields, [{ category: 1, difficulty: 1, active: 1 }]);
+const DareChallenge = define("DareChallenge", {
+  ...cardFields,
+  proofType: { type: String, enum: ["photo", "video", "voice"], default: "photo" },
+}, [{ category: 1, difficulty: 1, active: 1 }]);
 
 const PlayerScore = define("PlayerScore", {
   sessionId: { type: String, required: true },

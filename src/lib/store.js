@@ -7,6 +7,22 @@ export const useStore = create((set, get) => ({
   user: null,
   authLoading: true,
   toasts: [],
+  lang: "bn",
+
+  initLang() {
+    try {
+      const saved = window.localStorage.getItem("td-lang");
+      if (saved === "en" || saved === "bn") set({ lang: saved });
+    } catch { /* storage unavailable */ }
+  },
+
+  setLang(lang) {
+    if (lang !== "en" && lang !== "bn") return;
+    set({ lang });
+    try {
+      window.localStorage.setItem("td-lang", lang);
+    } catch { /* storage unavailable */ }
+  },
 
   toast(message, kind = "info") {
     const id = ++toastId;

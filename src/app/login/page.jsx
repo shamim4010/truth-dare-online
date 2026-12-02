@@ -6,10 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FiEye, FiEyeOff, FiUser } from "react-icons/fi";
 import { api, API_URL } from "@/lib/api";
 import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
+import { LangToggle } from "@/components/Navbar";
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="py-16 text-center text-muted">Loading…</div>}>
+    <Suspense fallback={<div className="py-16 text-center text-muted">…</div>}>
       <LoginForm />
     </Suspense>
   );
@@ -21,6 +23,7 @@ function LoginForm() {
   const setSession = useStore((s) => s.setSession);
   const user = useStore((s) => s.user);
   const toast = useStore((s) => s.toast);
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -95,16 +98,17 @@ function LoginForm() {
             TRUTH &amp; DARE
           </span>
         </h1>
-        <p className="mt-2 text-center text-sm text-muted">Log in to play with friends in real time.</p>
+        <p className="mt-2 text-center text-sm text-muted">{t("auth.loginTagline")}</p>
+        <div className="mt-3 flex justify-center"><LangToggle /></div>
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="label" htmlFor="email">Email</label>
+            <label className="label" htmlFor="email">{t("auth.email")}</label>
             <input id="email" type="email" required className="input" value={email}
               onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </div>
           <div>
-            <label className="label" htmlFor="password">Password</label>
+            <label className="label" htmlFor="password">{t("auth.password")}</label>
             <div className="relative">
               <input id="password" type={showPw ? "text" : "password"} required className="input pr-11"
                 value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
@@ -114,35 +118,35 @@ function LoginForm() {
               </button>
             </div>
           </div>
-          <button type="submit" disabled={busy} className="btn-primary w-full">Log In</button>
+          <button type="submit" disabled={busy} className="btn-primary w-full">{t("auth.loginBtn")}</button>
         </form>
 
         {googleEnabled ? (
           <a href={`${API_URL}/api/auth/google`} className="btn-ghost mt-3 w-full">
-            Continue with Google
+            {t("auth.google")}
           </a>
         ) : (
           <p className="mt-3 text-center text-xs text-muted">
-            Google login is disabled on this server (no OAuth keys configured).
+            {t("auth.googleDisabled")}
           </p>
         )}
 
         <div className="my-5 flex items-center gap-3 text-xs text-muted">
-          <span className="h-px flex-1 bg-white/10" /> or play instantly <span className="h-px flex-1 bg-white/10" />
+          <span className="h-px flex-1 bg-white/10" /> {t("auth.orPlay")} <span className="h-px flex-1 bg-white/10" />
         </div>
 
         <div className="flex gap-2">
           <div className="relative flex-1">
             <FiUser className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input className="input pl-9" placeholder="Guest name (optional)" maxLength={24}
+            <input className="input pl-9" placeholder={t("auth.guestName")} maxLength={24}
               value={guestName} onChange={(e) => setGuestName(e.target.value)} />
           </div>
-          <button onClick={guest} disabled={busy} className="btn-secondary">Guest</button>
+          <button onClick={guest} disabled={busy} className="btn-secondary">{t("auth.guestBtn")}</button>
         </div>
 
         <p className="mt-6 text-center text-sm text-muted">
-          New here?{" "}
-          <Link href="/register" className="font-semibold text-primary hover:underline">Create an account</Link>
+          {t("auth.newHere")}{" "}
+          <Link href="/register" className="font-semibold text-primary hover:underline">{t("auth.createAccountLink")}</Link>
         </p>
       </div>
     </div>

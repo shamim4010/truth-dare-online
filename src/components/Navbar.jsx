@@ -8,22 +8,45 @@ import {
   FiUser, FiUsers, FiClock, FiAward,
 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import Avatar from "./Avatar";
 
 const LINKS = [
-  { href: "/", label: "Dashboard", icon: FiHome },
-  { href: "/leaderboard", label: "Leaderboard", icon: FiStar },
-  { href: "/friends", label: "Friends", icon: FiUsers },
-  { href: "/tournaments", label: "Tournaments", icon: FiAward },
-  { href: "/history", label: "History", icon: FiClock },
-  { href: "/profile", label: "Profile", icon: FiUser },
-  { href: "/settings", label: "Settings", icon: FiSettings },
+  { href: "/", labelKey: "nav.dashboard", icon: FiHome },
+  { href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar },
+  { href: "/friends", labelKey: "nav.friends", icon: FiUsers },
+  { href: "/tournaments", labelKey: "nav.tournaments", icon: FiAward },
+  { href: "/history", labelKey: "nav.history", icon: FiClock },
+  { href: "/profile", labelKey: "nav.profile", icon: FiUser },
+  { href: "/settings", labelKey: "nav.settings", icon: FiSettings },
 ];
+
+export function LangToggle() {
+  const lang = useStore((s) => s.lang);
+  const setLang = useStore((s) => s.setLang);
+  return (
+    <div className="flex overflow-hidden rounded-full border border-white/10 text-xs font-bold" role="group" aria-label="Language">
+      <button
+        onClick={() => setLang("en")}
+        className={`px-2.5 py-1.5 transition ${lang === "en" ? "bg-primary text-white" : "text-muted hover:text-white"}`}
+      >
+        EN
+      </button>
+      <button
+        onClick={() => setLang("bn")}
+        className={`px-2.5 py-1.5 transition ${lang === "bn" ? "bg-primary text-white" : "text-muted hover:text-white"}`}
+      >
+        বাং
+      </button>
+    </div>
+  );
+}
 
 export default function Navbar() {
   const user = useStore((s) => s.user);
   const logout = useStore((s) => s.logout);
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const [unread, setUnread] = useState(0);
@@ -67,7 +90,7 @@ export default function Navbar() {
           </span>
         </Link>
         <nav className="ml-4 hidden items-center gap-1 lg:flex">
-          {LINKS.map(({ href, label, icon: Icon }) => (
+          {LINKS.map(({ href, labelKey, icon: Icon }) => (
             <Link
               key={href}
               href={href}
@@ -75,7 +98,7 @@ export default function Navbar() {
                 pathname === href ? "bg-white/10 text-white" : "text-muted hover:bg-white/5 hover:text-white"
               }`}
             >
-              <Icon size={15} /> {label}
+              <Icon size={15} /> {t(labelKey)}
             </Link>
           ))}
           {user.isAdmin && (
@@ -85,13 +108,14 @@ export default function Navbar() {
                 pathname === "/admin" ? "bg-white/10 text-white" : "text-muted hover:bg-white/5 hover:text-white"
               }`}
             >
-              <FiShield size={15} /> Admin
+              <FiShield size={15} /> {t("nav.admin")}
             </Link>
           )}
         </nav>
         <div className="ml-auto flex items-center gap-3">
+          <LangToggle />
           <div className="relative">
-            <button onClick={openNotifs} className="relative rounded-full p-2 text-muted transition hover:bg-white/5 hover:text-white" aria-label="Notifications">
+            <button onClick={openNotifs} className="relative rounded-full p-2 text-muted transition hover:bg-white/5 hover:text-white" aria-label={t("nav.notifications")}>
               <FiBell size={19} />
               {unread > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
@@ -101,7 +125,7 @@ export default function Navbar() {
             </button>
             {showNotifs && (
               <div className="card absolute right-0 top-11 w-80 p-2">
-                {notifs.length === 0 && <p className="p-3 text-sm text-muted">No notifications yet.</p>}
+                {notifs.length === 0 && <p className="p-3 text-sm text-muted">{t("nav.noNotifications")}</p>}
                 {notifs.slice(0, 10).map((n) => (
                   <button
                     key={n.id}
@@ -129,14 +153,14 @@ export default function Navbar() {
           <button
             onClick={() => { logout(); router.push("/login"); }}
             className="rounded-full p-2 text-muted transition hover:bg-white/5 hover:text-white"
-            aria-label="Log out"
+            aria-label={t("nav.logout")}
           >
             <FiLogOut size={18} />
           </button>
         </div>
       </div>
       <nav className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
-        {LINKS.map(({ href, label, icon: Icon }) => (
+        {LINKS.map(({ href, labelKey, icon: Icon }) => (
           <Link
             key={href}
             href={href}
@@ -144,12 +168,12 @@ export default function Navbar() {
               pathname === href ? "bg-white/10 text-white" : "text-muted hover:bg-white/5"
             }`}
           >
-            <Icon size={15} /> {label}
+            <Icon size={15} /> {t(labelKey)}
           </Link>
         ))}
         {user.isAdmin && (
           <Link href="/admin" className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted">
-            <FiShield size={15} /> Admin
+            <FiShield size={15} /> {t("nav.admin")}
           </Link>
         )}
       </nav>

@@ -107,10 +107,26 @@ function roomView(room) {
                 dealtById: g.card.dealtById,
                 category: g.card.category || "",
                 difficulty: g.card.difficulty || "",
+                proofType: g.card.proofType || "photo",
               }
             : null,
+          submission: g.submission
+            ? {
+                kind: g.submission.kind,
+                text: g.submission.kind === "answer" ? g.submission.text : "",
+                data: g.submission.kind === "proof" ? g.submission.data : "",
+                mediaType: g.submission.mediaType || "",
+                byId: g.submission.byId,
+                at: g.submission.at || 0,
+              }
+            : null,
+          reviewerId: g.card
+            ? (room.players.has(g.card.dealtById) ? g.card.dealtById : room.hostId)
+            : null,
           lastAnswer: g.lastAnswer || null,
-          lastProof: g.lastProof || null,
+          lastProof: g.lastProof
+            ? { ...g.lastProof, mediaType: g.lastProof.mediaType || "photo" }
+            : null,
           turnNumber: g.turnNumber,
           deadline: g.deadline || null,
           winnerId: g.winnerId || null,

@@ -62,7 +62,7 @@ async function main() {
       methods: ["GET", "POST"],
       credentials: true,
     },
-    maxHttpBufferSize: 3e6, // proof images are base64, compressed client-side
+    maxHttpBufferSize: 30 * 1024 * 1024, // dare proofs can be video/voice data URLs (~30 MB cap; validated per type in game.js)
   });
 
   if (config.useRedisAdapter && config.redisUrl) {

@@ -17,26 +17,40 @@ dashboard.
 2. Players join, tap **Ready**, and the host starts the game.
 3. A **bottle spin** picks a player — the *server* picks; clients animate.
 4. The selected player chooses **Truth** or **Dare**.
-5. The **other players** deal the card: a **Random** card drawn by the server
+5. The **other players** deal the card (custom form on top, random at the
+   bottom of the deal panel): a **Random** card drawn by the server
    from the database pool (category/difficulty/language filtered, no repeats
    until the pool cycles) — or a **Custom** card they type themselves
-   (first submission wins). The selected player sees an animated
-   **loading card** meanwhile.
-6. **Truth:** the player must submit a **written answer**, visible to
-   everyone → **+5 points**.
-   **Dare:** the player must submit a **photo proof** (compressed in the
-   browser, size-limited on the server) before completion is accepted
-   → **+5 points**.
-7. **Skip:** −5 points, with a configurable per-player limit.
-8. **First to the win score (default 50) wins.** The server validates every
+   (first submission wins; the send button reads **Send Question** /
+   **Send Task**, and custom dares pick a proof type). The selected player
+   sees an animated **loading card** meanwhile.
+   If a **Random** card doesn't suit, the player who dealt it (or the host)
+   can **Generate again** for a different card — until a submission is made.
+6. **Truth:** the player submits a **written answer**.
+   **Dare:** the player submits a **proof matching the card's proof type** —
+   📷 photo (compressed in the browser), 🎥 video upload, or 🎤 voice
+   (in-browser recording or audio upload). Payloads are size-validated on
+   the server.
+7. **Review board:** the submission is shown LARGE to everyone on the
+   **Answer Board**. The dealer (host as fallback) taps **Accept** → the
+   answerer gets **+5 points** and the turn closes — or **Reject (বাতিল)** →
+   the submission is cleared and the answerer must submit again for the
+   same card. No points move before an accept.
+8. **Skip:** −5 points, with a configurable per-player limit (not available
+   once a submission is under review).
+9. **First to the win score (default 50) wins.** The server validates every
    action, score and turn — clients only send intents.
-9. Game-end summary, full turn history, XP/levels/coins and achievements
-   are recorded to the database.
+10. Game-end summary, full turn history, XP/levels/coins and achievements
+    are recorded to the database.
 
 Extras: emoji reactions that float across everyone's screen, pause/resume
 (host), turn timer (optional), spectators for mid-game joins, reconnect
 handling, room chat with slash commands, direct messages, friends,
 notifications, reports/blocks, and an admin dashboard.
+
+**Bilingual UI:** the whole interface ships in **English and বাংলা** — use
+the **EN | বাং** toggle in the navbar (persisted per browser, Bangla by
+default). Server feed messages stay as authored.
 
 ---
 
@@ -166,8 +180,8 @@ server runtime (authoritative) and persisted to sessions/turns/scores.
 
 Client → Server: `room:create`, `room:join`, `room:leave`, `room:ready`,
 `room:kick`, `room:transfer-host`, `room:update-settings`, `game:start`,
-`game:choose-type`, `game:deal-random`, `game:deal-custom`, `game:answer`,
-`game:proof`, `game:skip`, `game:force-skip`, `game:pause`, `game:resume`,
+`game:choose-type`, `game:deal-random`, `game:deal-custom`, `game:regenerate`,
+`game:answer`, `game:proof`, `game:review`, `game:skip`, `game:force-skip`, `game:pause`, `game:resume`,
 `game:back-to-lobby`, `game:react`, `chat:message`, `chat:typing`,
 `chat:react`, `chat:delete`, `chat:dm`, `friend:invite`.
 
