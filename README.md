@@ -246,3 +246,17 @@ string into `MONGODB_URI`. Run `npm run seed` once against production
 | root | `npm run dev` / `npm run build` / `npm start` | Frontend |
 | server | `npm run dev` (watch) / `npm start` | Backend |
 | server | `npm run seed` | Fill card pools + achievement defs |
+
+## Live deployment (2026-12-02)
+
+| Part | URL |
+|---|---|
+| Frontend (Vercel) | https://truth-dare-online-shamim4010s-projects.vercel.app |
+| Backend (Render, free) | https://truth-dare-server-6dsb.onrender.com |
+| Database | MongoDB Atlas, project `truth-dare-online`, cluster `truthdare` (M0 free, Singapore) |
+
+Frontend env: `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SOCKET_URL` both point to the
+backend URL. Backend env is configured in the Render dashboard (MONGODB_URI,
+JWT_SECRET, ADMIN_EMAILS, CLIENT_URL = the frontend URL above). Note: the Render
+free instance spins down when idle, so the first request after a quiet period can
+take ~50 seconds to wake.
