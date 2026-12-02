@@ -190,6 +190,23 @@ export default function RoomPage() {
     return () => clearInterval(t);
   }, []);
 
+  const stopStream = () => {
+    if (recStreamRef.current) {
+      recStreamRef.current.getTracks().forEach((tr) => tr.stop());
+      recStreamRef.current = null;
+    }
+  };
+
+  // NOTE: all hooks must stay above the conditional returns below,
+  // otherwise React throws "Rendered more hooks than during the previous render".
+  useEffect(() => () => {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      try { recorderRef.current.stop(); } catch { /* noop */ }
+    }
+    stopStream();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (!user) return <AuthGuard><span /></AuthGuard>;
   const me = user;
 
@@ -260,13 +277,6 @@ export default function RoomPage() {
     router.push("/");
   };
 
-  const stopStream = () => {
-    if (recStreamRef.current) {
-      recStreamRef.current.getTracks().forEach((tr) => tr.stop());
-      recStreamRef.current = null;
-    }
-  };
-
   const toggleRecording = async () => {
     if (recording) {
       recorderRef.current?.stop();
@@ -295,14 +305,6 @@ export default function RoomPage() {
       toast(t("room.micDenied"), "error");
     }
   };
-
-  useEffect(() => () => {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      try { recorderRef.current.stop(); } catch { /* noop */ }
-    }
-    stopStream();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const pickProofFile = async (file, kind) => {
     if (!file) return;
