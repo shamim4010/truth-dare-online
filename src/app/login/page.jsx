@@ -32,9 +32,12 @@ function LoginForm() {
   const [guestName, setGuestName] = useState("");
 
   useEffect(() => {
-    // Google OAuth redirect lands here with ?token=
-    const token = params.get("token");
+    // Google OAuth returns the short-lived app session in the URL fragment,
+    // which is not sent in HTTP Referer headers or server access logs.
+    const fragmentParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const token = fragmentParams.get("token") || params.get("token"); // query fallback for older deployments
     if (token) {
+      window.history.replaceState({}, "", window.location.pathname);
       (async () => {
         try {
           const data = await api("/api/auth/me", { token });
@@ -91,8 +94,8 @@ function LoginForm() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-10">
-      <div className="card p-8">
+    <div className="mx-auto max-w-md py-7 sm:py-12">
+      <div className="auth-shell p-6 sm:p-8">
         <h1 className="text-center text-3xl font-extrabold">
           <span className="bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
             TRUTH &amp; DARE

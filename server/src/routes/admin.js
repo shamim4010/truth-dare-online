@@ -32,7 +32,12 @@ router.get("/stats", async (req, res) => {
 
 router.get("/users", async (req, res) => {
   const users = await C().users.find({}, { sort: { createdAt: -1 }, limit: 100 });
-  res.json({ users: users.map(publicUser) });
+  res.json({ users: users.map((user) => ({
+    ...publicUser(user),
+    email: user.isGuest ? "" : user.email,
+    isAdmin: Boolean(user.isAdmin),
+    banned: Boolean(user.banned),
+  })) });
 });
 
 router.post("/users/:id/ban", async (req, res) => {
@@ -40,6 +45,18 @@ router.post("/users/:id/ban", async (req, res) => {
   if (!user) return res.status(404).json({ error: "User not found." });
   if (user.isAdmin) return res.status(400).json({ error: "Cannot ban an admin." });
   await C().users.update(user.id, { banned: true });
+  // Immediately revoke active realtime connections as well as blocking future
+  // HTTP/Socket.IO authentication attempts.
+  const io = req.app.get("io");
+  if (io) {
+    const [mainSockets, rtcSockets] = await Promise.all([
+      io.fetchSockets(),
+      io.of("/rtc").fetchSockets(),
+    ]);
+    for (const socket of [...mainSockets, ...rtcSockets]) {
+      if (socket.data?.userId === user.id || socket.user?.id === user.id) socket.disconnect(true);
+    }
+  }
   res.json({ ok: true });
 });
 

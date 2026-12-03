@@ -61,8 +61,8 @@ export default function RegisterPage() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="mx-auto max-w-md py-10">
-      <div className="card p-8">
+    <div className="mx-auto max-w-md py-7 sm:py-12">
+      <div className="auth-shell p-6 sm:p-8">
         <h1 className="text-center text-2xl font-extrabold">{t("auth.createTitle")}</h1>
         <p className="mt-2 text-center text-sm text-muted">{t("auth.joinTagline")}</p>
         <div className="mt-3 flex justify-center"><LangToggle /></div>
@@ -83,7 +83,7 @@ export default function RegisterPage() {
           </div>
           <div>
             <label className="label" htmlFor="password">{t("auth.passwordMin")}</label>
-            <input id="password" type="password" required minLength={6} maxLength={72} className="input" value={form.password} onChange={set("password")} placeholder="••••••••" />
+            <input id="password" type="password" required minLength={8} maxLength={72} className="input" value={form.password} onChange={set("password")} placeholder="••••••••" />
           </div>
           <div>
             <label className="label" htmlFor="confirm">{t("auth.confirmPassword")}</label>

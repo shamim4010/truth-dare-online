@@ -1,25 +1,39 @@
 require("dotenv").config();
 
+const nodeEnv = process.env.NODE_ENV || "development";
+const clientUrls = (process.env.CLIENT_URL || (nodeEnv === "production" ? "" : "http://localhost:3000"))
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+const jwtSecret = process.env.JWT_SECRET || (nodeEnv === "production" ? "" : "dev-secret-change-me");
+const mongoUri = process.env.MONGODB_URI || "";
+
+// Fail fast instead of silently starting an insecure or ephemeral production server.
+if (nodeEnv === "production") {
+  const problems = [];
+  if (!mongoUri) problems.push("MONGODB_URI is required in production.");
+  if (jwtSecret.length < 32) problems.push("JWT_SECRET must contain at least 32 characters in production.");
+  if (!clientUrls.length) problems.push("CLIENT_URL must contain at least one trusted frontend origin in production.");
+  if (problems.length) {
+    throw new Error(`[config] Invalid production configuration: ${problems.join(" ")}`);
+  }
+}
+
 const config = {
   port: parseInt(process.env.PORT || "4000", 10),
-  nodeEnv: process.env.NODE_ENV || "development",
-  mongoUri: process.env.MONGODB_URI || "",
-  jwtSecret: process.env.JWT_SECRET || "dev-secret-change-me",
+  nodeEnv,
+  mongoUri,
+  jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
   adminEmails: (process.env.ADMIN_EMAILS || "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean),
-  clientUrls: (process.env.CLIENT_URL || "http://localhost:3000")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
+  clientUrls,
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID || "",
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-    callbackUrl:
-      process.env.GOOGLE_CALLBACK_URL ||
-      "http://localhost:4000/api/auth/google/callback",
+    callbackUrl: process.env.GOOGLE_CALLBACK_URL || "http://localhost:4000/api/auth/google/callback",
   },
   redisUrl: process.env.REDIS_URL || "",
   useRedisAdapter: process.env.USE_REDIS_ADAPTER === "true",
@@ -28,5 +42,4 @@ const config = {
 };
 
 config.googleEnabled = Boolean(config.google.clientId && config.google.clientSecret);
-
 module.exports = config;

@@ -4,8 +4,11 @@ import Navbar from "@/components/Navbar";
 import Toasts from "@/components/Toasts";
 
 export const metadata = {
-  title: "TRUTH & DARE — Online Multiplayer Party Game",
-  description: "Play Truth & Dare online with friends in real time. Spin the bottle, answer truths, complete dares with photo proof, and race to 50 points.",
+  title: { default: "TRUTH & DARE — Play Together", template: "%s | TRUTH & DARE" },
+  description: "Create a room, invite friends and play Truth & Dare online in real time. Spin the bottle, answer truths and take on fun dares.",
+  applicationName: "TRUTH & DARE",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://truth-dare-online-shamim4010s-projects.vercel.app"),
+  openGraph: { title: "TRUTH & DARE — Play Together", description: "A real-time online Truth & Dare party game.", type: "website" },
 };
 
 export default function RootLayout({ children }) {

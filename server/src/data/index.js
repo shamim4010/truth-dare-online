@@ -156,19 +156,24 @@ for (const name of Object.keys(COLLECTIONS)) {
 
 async function initDb() {
   if (!config.mongoUri) {
-    console.log("[db] MONGODB_URI not set — using in-memory data layer (dev fallback).");
+    if (config.nodeEnv === "production") {
+      throw new Error("MONGODB_URI is required in production; refusing to start with volatile in-memory storage.");
+    }
+    console.log("[db] MONGODB_URI not set — using in-memory data layer (development only).");
     db.mode = "memory";
     return db;
   }
   try {
-    await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });
+    await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000 });
     for (const [name, model] of Object.entries(COLLECTIONS)) {
       db.collections[name] = new MongoCollection(model);
     }
     db.mode = "mongo";
     console.log("[db] Connected to MongoDB.");
   } catch (err) {
-    console.error("[db] MongoDB connection failed, falling back to in-memory:", err.message);
+    console.error("[db] MongoDB connection failed:", err.message);
+    if (config.nodeEnv === "production") throw err;
+    console.warn("[db] Development fallback: using volatile in-memory storage.");
     db.mode = "memory";
   }
   return db;

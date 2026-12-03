@@ -27,35 +27,41 @@ const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic
 
 function Landing() {
   const t = useT();
+  const features = [
+    { icon: "🎡", title: t("land.f1t"), body: t("land.f1b"), tone: "from-violet-500/20 to-indigo-500/5" },
+    { icon: "🃏", title: t("land.f2t"), body: t("land.f2b"), tone: "from-cyan-500/15 to-sky-500/5" },
+    { icon: "🏆", title: t("land.f3t"), body: t("land.f3b"), tone: "from-pink-500/15 to-rose-500/5" },
+  ];
   return (
-    <div className="py-14 text-center">
-      <motion.h1
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="text-5xl font-black tracking-tight sm:text-6xl"
-      >
-        <span className="bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
-          TRUTH &amp; DARE
-        </span>
-      </motion.h1>
-      <p className="mx-auto mt-4 max-w-xl text-muted">{t("land.tagline")}</p>
-      <div className="mt-8 flex justify-center gap-3">
-        <Link href="/register" className="btn-primary px-7 py-3">{t("land.createAccount")}</Link>
-        <Link href="/login" className="btn-ghost px-7 py-3">{t("land.loginGuest")}</Link>
-      </div>
-      <div className="mx-auto mt-12 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
-        {[
-          ["🎡", t("land.f1t"), t("land.f1b")],
-          ["🃏", t("land.f2t"), t("land.f2b")],
-          ["🏆", t("land.f3t"), t("land.f3b")],
-        ].map(([icon, title, body]) => (
-          <div key={title} className="card p-5">
-            <div className="text-3xl">{icon}</div>
-            <h3 className="mt-2 font-bold">{title}</h3>
-            <p className="mt-1 text-sm text-muted">{body}</p>
+    <div className="mx-auto max-w-6xl py-8 sm:py-14">
+      <section className="dashboard-hero px-5 py-12 text-center sm:px-12 sm:py-20">
+        <div className="relative z-10 mx-auto max-w-3xl">
+          <div className="eyebrow mb-5 inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-violet-300/[.07] px-4 py-2">
+            <span className="status-dot" /> REAL-TIME PARTY GAME
           </div>
+          <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="text-5xl font-black leading-[1.02] tracking-tight sm:text-7xl">
+            <span className="text-gradient">TRUTH <span className="text-white/75">&amp;</span> DARE</span>
+          </motion.h1>
+          <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-zinc-300 sm:text-lg">{t("land.tagline")}</p>
+          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link href="/register" className="btn-primary px-7 py-3.5">{t("land.createAccount")} <FiPlay /></Link>
+            <Link href="/login" className="btn-ghost px-7 py-3.5">{t("land.loginGuest")}</Link>
+          </div>
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-zinc-400">
+            <span className="inline-flex items-center gap-2"><span className="status-dot" /> Live multiplayer</span>
+            <span>✦ Private rooms</span><span>✦ English + বাংলা</span>
+          </div>
+        </div>
+      </section>
+      <section className="mt-6 grid gap-4 sm:grid-cols-3">
+        {features.map((feature, index) => (
+          <motion.article key={feature.title} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .08 }} className={`card card-hover bg-gradient-to-br ${feature.tone} p-5 sm:p-6`}>
+            <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[.06] text-2xl">{feature.icon}</div>
+            <h2 className="font-bold text-white">{feature.title}</h2>
+            <p className="mt-2 text-sm leading-6 text-muted">{feature.body}</p>
+          </motion.article>
         ))}
-      </div>
+      </section>
     </div>
   );
 }
@@ -67,6 +73,8 @@ function Dashboard() {
   const router = useRouter();
   const [stats, setStats] = useState(null);
   const [rooms, setRooms] = useState([]);
+  const [roomsLoading, setRoomsLoading] = useState(true);
+  const [roomsError, setRoomsError] = useState("");
   const [friends, setFriends] = useState([]);
   const [joinCode, setJoinCode] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -82,7 +90,12 @@ function Dashboard() {
       const [r, s] = await Promise.all([api("/api/rooms/public"), api("/api/rooms/meta/stats")]);
       setRooms(r.rooms || []);
       setStats(s);
-    } catch { /* ignore */ }
+      setRoomsError("");
+    } catch (error) {
+      setRoomsError(error?.message || "Could not load public rooms.");
+    } finally {
+      setRoomsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -95,6 +108,10 @@ function Dashboard() {
   }, [loadRooms]);
 
   const createRoom = () => {
+    if (form.name.trim().length > 60 || form.maxPlayers < 2 || form.maxPlayers > 20) {
+      toast("Please check the room name and player limit.", "error");
+      return;
+    }
     setCreating(true);
     const sock = getSocket();
     const payload = {
@@ -102,13 +119,20 @@ function Dashboard() {
       password: form.password || undefined,
       settings: { ...form, isPublic: form.isPublic },
     };
-    const send = () => {
-      sock.emit("room:create", payload, (res) => {
-        setCreating(false);
-        if (res?.ok) router.push(`/room/${res.code}`);
-        else toast(res?.error || "Could not create the room.", "error");
-      });
+    let settled = false;
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      sock.off("connect", send);
+      setCreating(false);
+      if (res?.ok) router.push(`/room/${res.code}`);
+      else toast(res?.error || "Could not create the room.", "error");
     };
+    const send = () => {
+      sock.emit("room:create", payload, finish);
+    };
+    const timeout = setTimeout(() => finish({ error: "Connection timed out. Please try again." }), 12000);
     if (sock.connected) send();
     else sock.once("connect", send);
   };
@@ -124,7 +148,7 @@ function Dashboard() {
 
   const set = (k) => (e) => {
     const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setForm((f) => ({ ...f, [k]: e.target.type === "number" ? Number(v) : v }));
+    setForm((f) => ({ ...f, [k]: e.target.type === "number" ? Math.max(Number(e.target.min || 0), Math.min(Number(e.target.max || 9999), Number(v))) : v }));
   };
   const toggleCat = (c) =>
     setForm((f) => ({
@@ -134,28 +158,32 @@ function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <section className="dashboard-hero flex flex-wrap items-center justify-between gap-5 px-5 py-6 sm:px-7 sm:py-7">
+        <div className="relative z-10">
+          <p className="eyebrow mb-2">YOUR GAME SPACE</p>
+          <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: user.username })}</h1>
+          <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · 🪙 {user.stats?.coins || 0}</p>
+        </div>
+        <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
+          <div className="stat-tile text-center"><p className="text-xl font-black text-cyan-300">{stats?.onlinePlayers ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-black text-violet-300">{stats?.activeRooms ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-black text-pink-300">{stats?.gamesInProgress ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
+        </div>
+      </section>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold">{t("dash.hey", { name: user.username })}</h1>
-          <p className="text-sm text-muted">
-            {t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · 🪙 {user.stats?.coins || 0}
-          </p>
+          <p className="eyebrow mb-1">DISCOVER & PLAY</p>
+          <h2 className="text-xl font-extrabold sm:text-2xl">{t("dash.publicRooms")}</h2>
         </div>
-        {stats && (
-          <div className="flex gap-4 text-center text-sm">
-            <div><p className="text-lg font-bold text-secondary">{stats.onlinePlayers}</p><p className="text-muted">{t("dash.online")}</p></div>
-            <div><p className="text-lg font-bold text-primary">{stats.activeRooms}</p><p className="text-muted">{t("dash.rooms")}</p></div>
-            <div><p className="text-lg font-bold text-accent">{stats.gamesInProgress}</p><p className="text-muted">{t("dash.inGame")}</p></div>
-          </div>
-        )}
+        <span className="text-xs text-muted">Live room list · refreshes automatically</span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <button onClick={() => setShowCreate((v) => !v)} className="btn-primary py-3.5"><FiPlus /> {t("dash.createRoom")}</button>
         <button onClick={quickMatch} className="btn-secondary py-3.5"><FiZap /> {t("dash.quickMatch")}</button>
         <div className="flex gap-2">
-          <input className="input uppercase" placeholder={t("dash.roomCode")} maxLength={6}
-            value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} />
+          <input className="input min-w-0 uppercase tracking-[.18em]" aria-label={t("dash.roomCode")} placeholder={t("dash.roomCode")} maxLength={6}
+            value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase())} />
           <button
             className="btn-ghost shrink-0"
             disabled={joinCode.trim().length < 4}
@@ -248,11 +276,22 @@ function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="card p-5">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between">
             <h2 className="font-bold">{t("dash.publicRooms")}</h2>
             <button onClick={loadRooms} className="btn-ghost px-2.5 py-1.5 text-xs"><FiRefreshCw /> {t("dash.refresh")}</button>
           </div>
-          {rooms.length === 0 && (
+          {roomsLoading && rooms.length === 0 && (
+            <div className="grid gap-2 py-4" aria-label="Loading public rooms">
+              {[0, 1, 2].map((item) => <div key={item} className="h-[68px] animate-pulse rounded-2xl bg-white/[.045]" />)}
+            </div>
+          )}
+          {!roomsLoading && roomsError && rooms.length === 0 && (
+            <div className="rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm">
+              <p className="text-rose-200">{roomsError}</p>
+              <button onClick={loadRooms} className="mt-3 text-xs font-bold text-violet-200 hover:text-white">Try again</button>
+            </div>
+          )}
+          {!roomsLoading && !roomsError && rooms.length === 0 && (
             <div className="py-10 text-center text-muted">
               <FiUsers className="mx-auto mb-2 text-3xl" />
               <p>{t("dash.noRooms")}</p>
@@ -260,7 +299,7 @@ function Dashboard() {
           )}
           <div className="space-y-2">
             {rooms.map((r) => (
-              <div key={r.code} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-3">
+              <div key={r.code} className="room-row flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{r.name} {r.hasPassword && "🔒"}</p>
                   <p className="text-xs text-muted">

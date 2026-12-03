@@ -27,7 +27,12 @@ async function main() {
   await seedPoolsIfEmpty();
 
   const app = express();
-  app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+  if (config.nodeEnv === "production") app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    referrerPolicy: { policy: "no-referrer" },
+  }));
   app.use(cors({
     origin(origin, cb) {
       if (!origin || config.clientUrls.includes(origin)) return cb(null, true);
@@ -37,8 +42,15 @@ async function main() {
   }));
   app.use(express.json({ limit: "3mb" }));
 
-  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false });
-  app.use("/api/auth", authLimiter, authRoutes);
+  const apiLimiter = rateLimit({ windowMs: 60 * 1000, max: 300, standardHeaders: true, legacyHeaders: false });
+  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
+  const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
+  const guestLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+  app.use("/api", apiLimiter);
+  app.use("/api/auth", authLimiter);
+  app.use("/api/auth/login", loginLimiter);
+  app.use("/api/auth/guest", guestLimiter);
+  app.use("/api/auth", authRoutes);
   app.use("/api/users", userRoutes);
   app.use("/api/rooms", roomRoutes);
   app.use("/api/admin", adminRoutes);
@@ -62,8 +74,10 @@ async function main() {
       methods: ["GET", "POST"],
       credentials: true,
     },
-    maxHttpBufferSize: 30 * 1024 * 1024, // dare proofs can be video/voice data URLs (~30 MB cap; validated per type in game.js)
+    maxHttpBufferSize: 30 * 1024 * 1024, // Required by current video-proof limits; keep proof-specific validation in game.js.
   });
+
+  app.set("io", io);
 
   if (config.useRedisAdapter && config.redisUrl) {
     console.log("[socket] REDIS adapter requested — install @socket.io/redis-adapter and configure REDIS_URL to enable horizontal scaling. Continuing single-process.");

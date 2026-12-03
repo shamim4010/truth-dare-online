@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   FiBell, FiHome, FiLogOut, FiSettings, FiShield, FiStar,
-  FiUser, FiUsers, FiClock, FiAward,
+  FiUser, FiUsers, FiClock, FiAward, FiGift,
 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -82,21 +82,18 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/5 bg-bg/80 backdrop-blur-xl">
+    <header className="app-header sticky top-0 z-50">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-          <span className="bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
-            TRUTH &amp; DARE
-          </span>
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-base font-black tracking-tight">
+          <span className="brand-mark"><FiGift size={17} /></span>
+          <span className="text-gradient">TRUTH <span className="text-white/65">&amp;</span> DARE</span>
         </Link>
         <nav className="ml-4 hidden items-center gap-1 lg:flex">
           {LINKS.map(({ href, labelKey, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition ${
-                pathname === href ? "bg-white/10 text-white" : "text-muted hover:bg-white/5 hover:text-white"
-              }`}
+              className={`nav-link ${pathname === href ? "active" : ""}`}
             >
               <Icon size={15} /> {t(labelKey)}
             </Link>
@@ -104,9 +101,7 @@ export default function Navbar() {
           {user.isAdmin && (
             <Link
               href="/admin"
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition ${
-                pathname === "/admin" ? "bg-white/10 text-white" : "text-muted hover:bg-white/5 hover:text-white"
-              }`}
+              className={`nav-link ${pathname === "/admin" ? "active" : ""}`}
             >
               <FiShield size={15} /> {t("nav.admin")}
             </Link>
@@ -159,20 +154,18 @@ export default function Navbar() {
           </button>
         </div>
       </div>
-      <nav className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
+      <nav className="flex gap-1 overflow-x-auto border-t border-white/[0.04] px-3 py-2 lg:hidden">
         {LINKS.map(({ href, labelKey, icon: Icon }) => (
           <Link
             key={href}
             href={href}
-            className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition ${
-              pathname === href ? "bg-white/10 text-white" : "text-muted hover:bg-white/5"
-            }`}
+            className={`nav-link ${pathname === href ? "active" : ""}`}
           >
             <Icon size={15} /> {t(labelKey)}
           </Link>
         ))}
         {user.isAdmin && (
-          <Link href="/admin" className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted">
+          <Link href="/admin" className={`nav-link ${pathname === "/admin" ? "active" : ""}`}>
             <FiShield size={15} /> {t("nav.admin")}
           </Link>
         )}

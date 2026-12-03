@@ -75,7 +75,7 @@ function LoadingCard({ type }) {
       className="mx-auto w-full max-w-sm"
       style={{ perspective: 800 }}
     >
-      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-primary/30 via-surface2 to-secondary/20 p-8 text-center shadow-glow">
+      <div className="challenge-card relative overflow-hidden p-7 text-center sm:p-9">
         <motion.div
           animate={{ rotateY: [0, 180, 360] }}
           transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
@@ -216,6 +216,10 @@ export default function RoomPage() {
     sock.on("game:preview", onPreview);
     sock.on("game:preview-clear", onPreviewClear);
     return () => {
+      // Leave the old room when navigating away or switching room codes.
+      // The server preserves membership if another tab is still in this room.
+      if (joinedRef.current) sock.emit("room:leave");
+      joinedRef.current = false;
       sock.off("connect", onConnect);
       sock.off("room:update", onUpdate);
       sock.off("game:spin", onSpin);

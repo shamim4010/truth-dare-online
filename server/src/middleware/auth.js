@@ -6,14 +6,14 @@ function signToken(user) {
   return jwt.sign(
     { sub: user.id, username: user.username, isGuest: Boolean(user.isGuest) },
     config.jwtSecret,
-    { expiresIn: config.jwtExpiresIn }
+    { expiresIn: config.jwtExpiresIn, algorithm: "HS256" }
   );
 }
 
 async function userFromToken(token) {
   if (!token) return null;
   try {
-    const payload = jwt.verify(token, config.jwtSecret);
+    const payload = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
     const user = await db.collections.users.get(payload.sub);
     if (!user || user.banned) return null;
     return user;
@@ -24,21 +24,29 @@ async function userFromToken(token) {
 
 /** Express middleware: requires a valid Bearer token. Attaches req.user. */
 async function requireAuth(req, res, next) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  const user = await userFromToken(token);
-  if (!user) return res.status(401).json({ error: "Unauthorized. Please log in." });
-  req.user = user;
-  req.token = token;
-  next();
+  try {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    const user = await userFromToken(token);
+    if (!user) return res.status(401).json({ error: "Unauthorized. Please log in." });
+    req.user = user;
+    req.token = token;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
 }
 
 /** Express middleware: attaches req.user if a valid token is present. */
 async function optionalAuth(req, res, next) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  req.user = token ? await userFromToken(token) : null;
-  next();
+  try {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    req.user = token ? await userFromToken(token) : null;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
 }
 
 /** Express middleware: admin only (email in ADMIN_EMAILS or isAdmin flag). */
@@ -58,6 +66,7 @@ function socketAuth(socket, next) {
     .then((user) => {
       if (!user) return next(new Error("Unauthorized"));
       socket.user = user;
+      socket.data.userId = user.id;
       next();
     })
     .catch(() => next(new Error("Unauthorized")));

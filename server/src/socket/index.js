@@ -7,6 +7,15 @@ const game = require("./game");
 const { registerChat, roomHistory, saveRoomMessage } = require("./chat");
 const { notify } = require("../services/progression");
 
+const joinRateBuckets = new Map();
+function roomJoinRateLimited(userId, limit = 8, windowMs = 60_000) {
+  const now = Date.now();
+  const recent = (joinRateBuckets.get(userId) || []).filter((time) => now - time < windowMs);
+  recent.push(now);
+  joinRateBuckets.set(userId, recent);
+  return recent.length > limit;
+}
+
 const DEFAULT_SETTINGS = {
   maxPlayers: 8,
   minPlayers: 2,
@@ -129,6 +138,9 @@ function registerSocketHandlers(io) {
     // ---------- rooms ----------
     socket.on("room:create", async ({ name, password, settings } = {}, ack) => {
       const reply = typeof ack === "function" ? ack : () => {};
+      if (password && Buffer.byteLength(String(password), "utf8") > 72) {
+        return reply({ ok: false, error: "Room password must be 72 bytes or fewer." });
+      }
       let code = roomCode();
       while (runtime.getRoom(code)) code = roomCode();
       const cleanSettings = sanitizeSettings(settings);
@@ -153,6 +165,12 @@ function registerSocketHandlers(io) {
 
     socket.on("room:join", async ({ code, password } = {}, ack) => {
       const reply = typeof ack === "function" ? ack : () => {};
+      if (roomJoinRateLimited(user.id)) {
+        return reply({ ok: false, error: "Too many room join attempts. Please wait a minute." });
+      }
+      if (password && Buffer.byteLength(String(password), "utf8") > 72) {
+        return reply({ ok: false, error: "Room password must be 72 bytes or fewer." });
+      }
       const room = runtime.getRoom(code);
       if (!room) return reply({ ok: false, error: "Room not found." });
       const existing = room.players.get(user.id);
@@ -192,7 +210,12 @@ function registerSocketHandlers(io) {
       const room = runtime.getRoom(code);
       socket.leave(code);
       socket.data.roomCode = null;
-      if (room) await removePlayer(io, room, user.id, { explicit: true });
+      if (!room) return;
+      // A player may have the same room open in multiple tabs/devices. Only
+      // remove their shared room membership after their final room socket leaves.
+      const remainingRoomSockets = await io.in(code).fetchSockets();
+      if (remainingRoomSockets.some((peer) => peer.user?.id === user.id)) return;
+      await removePlayer(io, room, user.id, { explicit: true });
     });
 
     socket.on("room:ready", ({ ready } = {}) => {
@@ -302,12 +325,16 @@ function registerSocketHandlers(io) {
     registerChat(io, socket);
 
     // ---------- disconnect / reconnect grace ----------
-    socket.on("disconnect", () => {
+    socket.on("disconnect", async () => {
       runtime.untrackSocket(user.id, socket.id);
       const code = socket.data.roomCode;
       if (!code) return;
       const room = runtime.getRoom(code);
       if (!room) return;
+      // Presence is room-scoped: a socket in another room must not keep this
+      // room's player marked connected, while another tab in this room should.
+      const remainingRoomSockets = await io.in(code).fetchSockets();
+      if (remainingRoomSockets.some((peer) => peer.user?.id === user.id)) return;
       const p = room.players.get(user.id);
       if (p) p.connected = false;
       game.emitRoom(io, room);
@@ -316,7 +343,9 @@ function registerSocketHandlers(io) {
         const r2 = runtime.getRoom(code);
         if (!r2) return;
         const p2 = r2.players.get(user.id);
-        if (p2 && !p2.connected && r2.status === "lobby" && !runtime.isOnline(user.id)) {
+        if (!p2 || p2.connected || r2.status !== "lobby") return;
+        const activeRoomSockets = await io.in(code).fetchSockets();
+        if (!activeRoomSockets.some((peer) => peer.user?.id === user.id)) {
           await removePlayer(io, r2, user.id);
         }
       }, 120000);
@@ -333,23 +362,58 @@ function registerSocketHandlers(io) {
     socketAuth(socket, next);
   });
   rtc.on("connection", (socket) => {
-    socket.on("rtc:join", ({ roomCode } = {}) => {
+    socket.on("rtc:join", ({ roomCode } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
       const room = runtime.getRoom(roomCode);
-      if (!room || !room.players.has(socket.user.id)) return;
+      if (!room || !room.players.has(socket.user.id)) {
+        reply({ ok: false, error: "You are not a member of this room." });
+        return;
+      }
+      const previousCode = socket.data.roomCode;
+      if (previousCode && previousCode !== room.code) socket.leave(previousCode);
       socket.join(room.code);
       socket.data.roomCode = room.code;
+      reply({ ok: true, roomCode: room.code });
       socket.to(room.code).emit("rtc:peer-joined", { userId: socket.user.id });
     });
-    socket.on("rtc:signal", ({ toUserId, data } = {}) => {
+
+    socket.on("rtc:signal", async ({ toUserId, data } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
       const code = socket.data.roomCode;
-      if (!code) return;
-      for (const sid of runtime.socketsOf(String(toUserId))) {
-        rtc.to(sid).emit("rtc:signal", { fromUserId: socket.user.id, data });
+      const room = code ? runtime.getRoom(code) : null;
+      const recipientId = String(toUserId || "");
+      if (!room || !room.players.has(socket.user.id) || !recipientId || recipientId === socket.user.id || !room.players.has(recipientId)) {
+        reply({ ok: false, error: "Invalid signaling recipient." });
+        return;
       }
+      const isCandidate = data && typeof data === "object" && !Array.isArray(data) &&
+        Object.keys(data).length === 1 && data.candidate && typeof data.candidate === "object";
+      const isDescription = data && typeof data === "object" && !Array.isArray(data) &&
+        Object.keys(data).length === 1 && data.sdp && typeof data.sdp === "object" &&
+        ["offer", "answer", "pranswer", "rollback"].includes(data.sdp.type) && typeof data.sdp.sdp === "string";
+      if ((!isCandidate && !isDescription) || Buffer.byteLength(JSON.stringify(data), "utf8") > 65536) {
+        reply({ ok: false, error: "Invalid signaling payload." });
+        return;
+      }
+      const peerSockets = await rtc.in(code).fetchSockets();
+      const targets = peerSockets.filter((peer) => peer.user?.id === recipientId);
+      if (!targets.length) {
+        reply({ ok: false, error: "Recipient is not connected to voice chat in this room." });
+        return;
+      }
+      for (const peer of targets) {
+        rtc.to(peer.id).emit("rtc:signal", { fromUserId: socket.user.id, data });
+      }
+      reply({ ok: true });
     });
+
     socket.on("rtc:leave", () => {
       const code = socket.data.roomCode;
-      if (code) socket.to(code).emit("rtc:peer-left", { userId: socket.user.id });
+      if (code) {
+        socket.leave(code);
+        socket.to(code).emit("rtc:peer-left", { userId: socket.user.id });
+      }
+      socket.data.roomCode = null;
     });
     socket.on("disconnect", () => {
       const code = socket.data.roomCode;

@@ -92,23 +92,33 @@ function sortDocs(docs, sort) {
 
 function publicUser(user) {
   if (!user) return null;
+  // Public profiles and social/game payloads must never expose account email
+  // or internal moderation/privilege flags.
   return {
     id: user.id,
     username: user.username,
-    email: user.isGuest ? undefined : user.email,
     isGuest: Boolean(user.isGuest),
     avatarColor: user.avatarColor,
     avatarUrl: user.avatarUrl || "",
     bio: user.bio || "",
-    isAdmin: Boolean(user.isAdmin),
-    banned: Boolean(user.banned),
     stats: user.stats || {},
     createdAt: user.createdAt,
     lastSeenAt: user.lastSeenAt,
   };
 }
 
+function privateUser(user) {
+  if (!user) return null;
+  return {
+    ...publicUser(user),
+    email: user.isGuest ? undefined : user.email,
+    isAdmin: Boolean(user.isAdmin),
+    banned: Boolean(user.banned),
+    hasPassword: Boolean(user.passwordHash),
+  };
+}
+
 module.exports = {
   newId, roomCode, randomColor, filterProfanity, escapeRegex,
-  matches, sortDocs, publicUser, getField,
+  matches, sortDocs, publicUser, privateUser, getField,
 };

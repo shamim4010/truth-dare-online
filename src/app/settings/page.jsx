@@ -13,6 +13,7 @@ function SettingsView() {
   const [settings, setSettings] = useState({ notifications: true, sound: true, language: "en" });
   const [blocked, setBlocked] = useState([]);
   const [password, setPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [forgotEmail, setForgotEmail] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -35,9 +36,10 @@ function SettingsView() {
 
   const changePassword = async () => {
     try {
-      await api("/api/auth/reset-password", { method: "POST", body: { password } });
+      await api("/api/auth/reset-password", { method: "POST", body: { password, currentPassword } });
       toast("Password updated.", "success");
       setPassword("");
+      setCurrentPassword("");
     } catch (e) { toast(e.message, "error"); }
   };
 
@@ -88,10 +90,16 @@ function SettingsView() {
       {!user.isGuest && (
         <div className="card p-6">
           <h2 className="font-bold">Change password</h2>
-          <div className="mt-3 flex gap-2">
-            <input type="password" className="input" placeholder="New password (min 6)" value={password}
-              onChange={(e) => setPassword(e.target.value)} />
-            <button className="btn-secondary shrink-0" disabled={password.length < 6} onClick={changePassword}>Update</button>
+          <div className="mt-3 space-y-2">
+            {user.hasPassword && (
+              <input type="password" className="input" placeholder="Current password" value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)} />
+            )}
+            <div className="flex gap-2">
+              <input type="password" className="input" placeholder="New password (min 8)" value={password}
+                onChange={(e) => setPassword(e.target.value)} />
+              <button className="btn-secondary shrink-0" disabled={password.length < 8 || (Boolean(user.hasPassword) && !currentPassword)} onClick={changePassword}>Update</button>
+            </div>
           </div>
           <div className="mt-5 border-t border-white/5 pt-4">
             <p className="text-sm font-semibold">Forgot password</p>

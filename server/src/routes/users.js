@@ -1,7 +1,7 @@
 const express = require("express");
 const { z } = require("zod");
 const { db } = require("../data");
-const { newId, publicUser } = require("../utils");
+const { newId, publicUser, privateUser } = require("../utils");
 const { requireAuth } = require("../middleware/auth");
 const runtime = require("../socket/runtime");
 const { notify } = require("../services/progression");
@@ -16,7 +16,7 @@ router.get("/me/profile", requireAuth, async (req, res) => {
   const defs = await C().achievementDefs.find({});
   const defMap = Object.fromEntries(defs.map((d) => [d.key, d]));
   res.json({
-    user: publicUser(req.user),
+    user: privateUser(req.user),
     profile,
     achievements: achievements.map((a) => ({ ...a, def: defMap[a.achievementKey] || null })),
     online: runtime.isOnline(req.user.id),
@@ -49,7 +49,7 @@ router.patch("/me/profile", requireAuth, async (req, res) => {
     if (Object.keys(patch).length) await C().profiles.update(profile.id, patch);
   }
   const user = await C().users.get(req.user.id);
-  res.json({ user: publicUser(user) });
+  res.json({ user: privateUser(user) });
 });
 
 router.get("/profile/:username", async (req, res) => {
