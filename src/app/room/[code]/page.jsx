@@ -140,6 +140,7 @@ export default function RoomPage() {
   const [needPassword, setNeedPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [spinEvent, setSpinEvent] = useState(null);
+  const lastSpinIdRef = useRef(0); // highest server spinId already turned into a spinEvent
   const [customText, setCustomText] = useState("");
   const [customMedium, setCustomMedium] = useState(null); // null = use the default for the card type
   const [preview, setPreview] = useState(null); // my private random-card preview (dealer only)
@@ -184,7 +185,13 @@ export default function RoomPage() {
     sock.on("connect", onConnect);
     if (sock.connected) doJoin(sock, password);
     const onUpdate = (r) => setRoom(r);
-    const onSpin = (e) => setSpinEvent({ ...e, at: Date.now() });
+    const onSpin = (e) => {
+      if (e && typeof e.spinId === "number") {
+        if (e.spinId <= lastSpinIdRef.current) return; // already handled (see state-derived trigger below)
+        lastSpinIdRef.current = e.spinId;
+      }
+      setSpinEvent({ ...e, at: Date.now() });
+    };
     const onToast = ({ message }) => toast(message, "error");
     const onReaction = (r) => {
       const id = Math.random().toString(36).slice(2);
@@ -265,6 +272,26 @@ export default function RoomPage() {
     setAnswer("");
     setProofData("");
   }, [phaseKey]);
+
+  // State-derived spin trigger: the room state itself carries the spin
+  // (phase "spinning" + monotonic spinId + spinTargetId), so synthesize the
+  // spin event from it whenever the socket event was missed, arrived before
+  // the bottle stage mounted, or we reconnected mid-spin. The bottle
+  // components key their animation on spinId, so duplicates never re-spin.
+  const stateSpinId = room?.game?.spinId || 0;
+  const stateSpinPhase = room?.game?.phase;
+  const stateSpinTarget = room?.game?.spinTargetId;
+  useEffect(() => {
+    if (!room?.game) {
+      // New game in this room restarts spinId from 0 — forget the old high mark.
+      lastSpinIdRef.current = 0;
+      return;
+    }
+    if (stateSpinPhase === "spinning" && stateSpinTarget && stateSpinId > lastSpinIdRef.current) {
+      lastSpinIdRef.current = stateSpinId;
+      setSpinEvent({ targetId: stateSpinTarget, spinId: stateSpinId, at: Date.now() });
+    }
+  }, [room?.game, stateSpinPhase, stateSpinId, stateSpinTarget]);
 
   const stopStream = () => {
     if (recStreamRef.current) {
@@ -529,6 +556,7 @@ export default function RoomPage() {
                     </span>
                   )}
                   <span className="text-muted">
+                    {phase === "awaitingSpin" && t("room.awaitingSpin")}
                     {phase === "spinning" && t("room.spinning")}
                     {phase === "chooseType" && t("room.choosingPhase", { name: current?.username || "" })}
                     {phase === "dealing" && t("room.dealingPhase")}
@@ -540,8 +568,20 @@ export default function RoomPage() {
                   </span>
                 </div>
 
-                {(phase === "spinning" || phase === "chooseType" || phase === "dealing") && (
+                {(phase === "awaitingSpin" || phase === "spinning" || phase === "chooseType" || phase === "dealing") && (
                   <Bottle players={active} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
+                )}
+
+                {phase === "awaitingSpin" && (
+                  <div className="mt-4 text-center">
+                    {isHost ? (
+                      <button onClick={() => socket.emit("game:spin")} className="btn-primary px-8 py-3 text-lg">
+                        🍾 {t("room.spinBottle")}
+                      </button>
+                    ) : (
+                      <p className="text-muted">{t("room.waitingSpin")}</p>
+                    )}
+                  </div>
                 )}
 
                 {phase === "chooseType" && (
@@ -929,6 +969,12 @@ export default function RoomPage() {
                     />
                   </div>
                   <span className="w-14 text-right text-sm font-bold">{p.score} {t("room.pts")}</span>
+                  {isHost && p.userId !== me.id && (
+                    <button className="btn-ghost px-2 py-1 text-xs" title={t("room.makeHost")}
+                      onClick={() => socket.emit("room:transfer-host", { userId: p.userId })}>
+                      {t("room.makeHost")}
+                    </button>
+                  )}
                   {p.userId !== me.id && (
                     <button className="text-muted hover:text-red-400" title="Report player"
                       onClick={() => setReportTarget(p.userId)}>

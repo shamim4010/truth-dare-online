@@ -34,13 +34,21 @@ function SpinningBottle({ players, spinEvent, currentIdx, quality, onSettled, on
   const group = useRef();
   const anim = useRef(null);
   const rot = useRef(-(Math.max(currentIdx, 0) / Math.max(players.length, 1)) * TAU);
-  const lastSpin = useRef(spinEvent || null);
+  // IMPORTANT: start as null, NOT as the incoming spinEvent. The stage mounts
+  // lazily (dynamic import + WebGL probe) and usually mounts AFTER the
+  // server's spin event already reached the page — seeding the ref with that
+  // event marks it "already seen" and the bottle never spins.
+  const lastSpin = useRef(null);
   const lastSeat = useRef(null);
   const n = Math.max(players.length, 1);
 
   useEffect(() => {
-    if (!spinEvent || spinEvent === lastSpin.current) return;
-    lastSpin.current = spinEvent;
+    if (!spinEvent) return;
+    // Key spins by the server's monotonic spinId so every spin — including
+    // one that arrived before this component mounted — animates exactly once.
+    const key = spinEvent.spinId != null ? spinEvent.spinId : spinEvent;
+    if (key === lastSpin.current) return;
+    lastSpin.current = key;
     const idx = players.findIndex((p) => p.userId === spinEvent.targetId);
     if (idx < 0) return;
     const target = -(idx / n) * TAU;

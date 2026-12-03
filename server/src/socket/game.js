@@ -49,7 +49,8 @@ function reviewerId(room) {
  * Server-authoritative Truth & Dare game engine.
  *
  * Flow (the user's proven design):
- *   host starts -> bottle spin (server picks the player) -> selected player
+ *   host starts -> game waits for the host to press Spin -> bottle spin
+ *   (server picks the player) -> selected player
  *   chooses Truth or Dare -> the OTHER players deal a card: either a Custom
  *   card (typed in, first submission wins) or a Random card — random cards
  *   are drawn as a PRIVATE preview that only the requesting dealer can see;
@@ -146,10 +147,11 @@ async function startGame(io, room, byUser, socket) {
   room.status = "playing";
   room.game = {
     sessionId: session.id,
-    phase: "spinning",
+    phase: "awaitingSpin",
     paused: false,
     currentPlayerId: null,
     spinTargetId: null,
+    spinId: 0,
     chosenType: null,
     card: null,
     previews: new Map(), // userId -> server-held random card preview (dealing phase only)
@@ -166,7 +168,8 @@ async function startGame(io, room, byUser, socket) {
     lastPlayerId: null,
   };
   emitRoom(io, room);
-  schedule(room, () => doSpin(io, room), 500);
+  // No automatic spin: the game waits in "awaitingSpin" until the host
+  // presses the Spin button (game:spin -> requestSpin).
 }
 
 function doSpin(io, room) {
@@ -180,6 +183,7 @@ function doSpin(io, room) {
   if (!candidates.length) candidates = pool;
   const target = candidates[crypto.randomInt(0, candidates.length)];
   g.phase = "spinning";
+  g.spinId = (g.spinId || 0) + 1;
   g.spinTargetId = target.userId;
   g.currentPlayerId = null;
   g.chosenType = null;
@@ -189,7 +193,7 @@ function doSpin(io, room) {
   g.submission = null;
   g.deadline = null;
   emitRoom(io, room);
-  io.to(room.code).emit("game:spin", { targetId: target.userId, durationMs: 3000 });
+  io.to(room.code).emit("game:spin", { targetId: target.userId, durationMs: 3000, spinId: g.spinId });
   schedule(room, () => {
     if (!room.game || room.game.phase !== "spinning") return;
     g.phase = "chooseType";
@@ -198,6 +202,22 @@ function doSpin(io, room) {
     g.turnNumber += 1;
     emitRoom(io, room);
   }, 3200);
+}
+
+/**
+ * Host-triggered spin. The game idles in the "awaitingSpin" phase (after
+ * start and after every round) until the HOST presses the Spin button;
+ * anyone else's request is rejected. The server still picks the target.
+ */
+function requestSpin(io, room, user, socket) {
+  const g = room.game;
+  if (!g || room.status !== "playing") return;
+  if (room.hostId !== user.id) return fail(socket, "Only the host can spin the bottle.");
+  if (g.paused) return;
+  if (g.phase !== "awaitingSpin") {
+    return fail(socket, "The bottle can only be spun at the start of a round.");
+  }
+  doSpin(io, room);
 }
 
 // ---------------- turn actions ----------------
@@ -438,7 +458,12 @@ async function completeTurn(io, room, { outcome, points, answer = "", proof = nu
   g.currentPlayerId = null;
   g.deadline = null;
   emitRoom(io, room);
-  schedule(room, () => doSpin(io, room), 3500);
+  // Show the round result briefly, then wait for the host to spin again.
+  schedule(room, () => {
+    if (!room.game || room.game.phase !== "roundEnd") return;
+    room.game.phase = "awaitingSpin";
+    emitRoom(io, room);
+  }, 3500);
 }
 
 /** Move the active card into the REVIEW phase with a pending submission. */
@@ -648,7 +673,7 @@ async function onCurrentPlayerGone(io, room) {
 }
 
 module.exports = {
-  ALL_CATEGORIES, MODE_CATEGORIES, emitRoom, startGame, doSpin, chooseType,
+  ALL_CATEGORIES, MODE_CATEGORIES, emitRoom, startGame, doSpin, requestSpin, chooseType,
   previewRandom, sendCard, dealCustom, submitAnswer, submitProof,
   reviewSubmission, reviewerId, skipTurn, endGame,
   backToLobby, setPaused, onCurrentPlayerGone, fail,

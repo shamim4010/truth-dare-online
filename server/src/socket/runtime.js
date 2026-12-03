@@ -98,6 +98,7 @@ function roomView(room) {
           paused: Boolean(g.paused),
           currentPlayerId: g.currentPlayerId,
           spinTargetId: g.spinTargetId,
+          spinId: g.spinId || 0,
           chosenType: g.chosenType,
           card: g.card
             ? {

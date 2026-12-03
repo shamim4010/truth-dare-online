@@ -243,7 +243,7 @@ function registerSocketHandlers(io) {
       await removePlayer(io, room, target.userId, { explicit: true });
     });
 
-    socket.on("room:transfer-host", ({ userId } = {}) => {
+    socket.on("room:transfer-host", async ({ userId } = {}) => {
       const room = runtime.getRoom(socket.data.roomCode);
       if (!room || room.hostId !== user.id) return;
       const target = room.players.get(String(userId));
@@ -255,6 +255,9 @@ function registerSocketHandlers(io) {
       target.ready = true;
       game.emitRoom(io, room);
       void persistRoomRecord(room);
+      // Room-visible notice (same style as the automatic host handover).
+      const msg = await saveRoomMessage(room, null, `${target.username} is now the host.`);
+      io.to(room.code).emit("chat:message", msg);
     });
 
     socket.on("room:update-settings", ({ settings } = {}) => {
@@ -269,6 +272,7 @@ function registerSocketHandlers(io) {
     // ---------- game actions (server-validated in game.js) ----------
     const inRoom = () => runtime.getRoom(socket.data.roomCode);
     socket.on("game:start", () => { const r = inRoom(); if (r) void game.startGame(io, r, user, socket); });
+    socket.on("game:spin", () => { const r = inRoom(); if (r) game.requestSpin(io, r, user, socket); });
     socket.on("game:choose-type", ({ type } = {}) => { const r = inRoom(); if (r) game.chooseType(io, r, user, socket, type); });
     socket.on("game:preview-random", () => { const r = inRoom(); if (r) void game.previewRandom(io, r, user, socket); });
     socket.on("game:send-card", ({ medium } = {}) => { const r = inRoom(); if (r) game.sendCard(io, r, user, socket, medium); });

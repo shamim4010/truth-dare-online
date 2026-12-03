@@ -151,6 +151,9 @@ export const STRINGS = {
     "room.startGame": "Start Game ({ready}/{total} ready)",
     // phases
     "room.turn": "Turn {n}",
+    "room.spinBottle": "Spin the Bottle",
+    "room.awaitingSpin": "Time to spin the bottle!",
+    "room.waitingSpin": "Waiting for the host to spin the bottle…",
     "room.spinning": "Spinning the bottle…",
     "room.choosingPhase": "{name} is choosing",
     "room.dealingPhase": "Dealing a card…",
@@ -401,6 +404,9 @@ export const STRINGS = {
     "room.startGame": "খেলা শুরু করো ({ready}/{total} রেডি)",
     // phases
     "room.turn": "টার্ন {n}",
+    "room.spinBottle": "বোতল ঘোরান",
+    "room.awaitingSpin": "বোতল ঘোরানোর সময়!",
+    "room.waitingSpin": "হোস্টের বোতল ঘোরানোর অপেক্ষা…",
     "room.spinning": "বোতল ঘুরছে…",
     "room.choosingPhase": "{name} বেছে নিচ্ছে",
     "room.dealingPhase": "কার্ড দেওয়া হচ্ছে…",

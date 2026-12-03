@@ -3,18 +3,26 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import Avatar from "./Avatar";
+import { useStore } from "@/lib/store";
 
 /**
  * Spin-the-bottle stage. The server picks the target; clients animate the
  * bottle rotating to the target's seat. Players sit evenly around a circle.
  */
 export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
+  const quality = useStore((s) => s.quality);
   const [rotation, setRotation] = useState(0);
   const lastSpinRef = useRef(null);
 
   useEffect(() => {
-    if (!spinEvent || spinEvent === lastSpinRef.current) return;
-    lastSpinRef.current = spinEvent;
+    if (!spinEvent) return;
+    // Key spins by the server's monotonic spinId so every spin animates
+    // exactly once — even one that arrived before this component mounted
+    // (the ref deliberately starts null; see BottleStage for the bug this
+    // pattern avoids).
+    const key = spinEvent.spinId != null ? spinEvent.spinId : spinEvent;
+    if (key === lastSpinRef.current) return;
+    lastSpinRef.current = key;
     const idx = players.findIndex((p) => p.userId === spinEvent.targetId);
     if (idx < 0) return;
     const per = 360 / players.length;
@@ -65,7 +73,7 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
         className="absolute left-1/2 top-1/2"
         style={{ x: "-50%", y: "-50%" }}
         animate={{ rotate: rotation }}
-        transition={{ duration: 3, ease: [0.15, 0.9, 0.25, 1] }}
+        transition={{ duration: quality === "off" ? 0.7 : 3, ease: [0.15, 0.9, 0.25, 1] }}
       >
         <svg width="54" height="150" viewBox="0 0 54 150" aria-label="Spinning bottle">
           <rect x="21" y="0" width="12" height="14" rx="2" fill="#EC4899" />
