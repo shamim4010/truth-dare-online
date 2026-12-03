@@ -1,3 +1,42 @@
+# V2 upgrade: design system, 3D, production polish
+
+## Design direction
+A late-night house party around one table. Palette: plum ink `#170C1F`, amber glass `#F4B53F` (bottle, primary actions), ice `#7FD0FF` (Truth), flare `#FF5535` (Dare), paper `#F4EADB` (cards).
+Fonts: Bricolage Grotesque (display + UI) with Hind Siliguri for Bangla, loaded through `next/font`.
+
+## 3D (three.js via @react-three/fiber + drei)
+- `components/three/BottleStage.jsx`: room table with a glass bottle. The server still picks the target; the client animates a 3.3s decelerating spin, ticks per seat, and only highlights the chosen player after the bottle lands.
+- `components/three/HeroScene.jsx`: landing hero with a draggable, throwable bottle and floating Truth/Dare cards.
+- Lazy-loaded (`ssr: false`), so the 3D code is not in first-load JS.
+- Automatic fallback to the original 2D bottle when WebGL is missing, the render crashes, or Settings > Visual effects is "Off" (also the default for prefers-reduced-motion).
+- Quality modes: High (light transmission glass), Light, Off.
+
+## New features
+- Dealt cards are paper playing cards that flip in 3D and tilt toward the pointer.
+- Synthesized sound effects (no audio files) and haptics, with Settings toggles. Sounds fire for spin ticks, landing, card deal, accept, reject, win.
+- Confetti on game win.
+- Settings: visual effects level, sound, vibration (persisted in localStorage).
+- Offline banner, error boundary around all pages, skip-to-content link, safe-area insets.
+- PWA manifest and icon (installable on phones).
+- Avatars without a colour now get a stable colour from the username.
+
+## Files added / changed
+Added: `components/three/*`, `Bottle2D.jsx` (the previous bottle), `PlayingCard.jsx`, `Confetti.jsx`, `ErrorBoundary.jsx`, `ConnectionBanner.jsx`, `lib/fx.js`, `public/manifest.webmanifest`, `public/icon.svg`.
+Changed: `tailwind.config.js`, `globals.css`, `layout.jsx`, `page.jsx`, `Bottle.jsx` (now a wrapper), `Avatar.jsx`, `lib/store.js`, `lib/i18n.js`, `settings/page.jsx`, `room/[code]/page.jsx`.
+Dependencies added: `three`, `@react-three/fiber`, `@react-three/drei`. Run `npm install`.
+
+## Verified here
+- `npm run build` compiles and generates all 13 routes.
+- Headless Chromium (software WebGL): landing hero renders on desktop and mobile widths; the table, seat avatars, bottle spin, landing on the target and card flip render with no page errors.
+- The Google Fonts download could not be reached from the build sandbox, so the build was checked with the font import stubbed. It works on a connected machine / Vercel.
+
+## NOT verified (needs you)
+- A real two-browser game against the backend (spin event, choose, deal, review, win, sounds in context).
+- Real GPU performance on low-end Android phones; use Settings > Visual effects > Light/Off if it is slow.
+- The other pages (friends, profile, admin, tournaments, leaderboard) inherit the new colours through shared classes but were not individually reviewed.
+
+---
+
 # TRUTH & DARE — Full Project Upgrade Notes
 
 This upgrade is based on the supplied `TRUTH_DARE_security_testing_pack.zip` source.

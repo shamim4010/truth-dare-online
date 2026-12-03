@@ -8,11 +8,30 @@ export const useStore = create((set, get) => ({
   authLoading: true,
   toasts: [],
   lang: "bn",
+  sound: true,
+  haptics: true,
+  quality: "high", // "high" | "low" | "off" (off = 2D fallback, no WebGL)
 
   initLang() {
     try {
       const saved = window.localStorage.getItem("td-lang");
       if (saved === "en" || saved === "bn") set({ lang: saved });
+      const prefs = JSON.parse(window.localStorage.getItem("td-prefs") || "{}");
+      const next = {};
+      if (typeof prefs.sound === "boolean") next.sound = prefs.sound;
+      if (typeof prefs.haptics === "boolean") next.haptics = prefs.haptics;
+      if (["high", "low", "off"].includes(prefs.quality)) next.quality = prefs.quality;
+      else if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) next.quality = "off";
+      set(next);
+    } catch { /* storage unavailable */ }
+  },
+
+  setPref(key, value) {
+    if (!["sound", "haptics", "quality"].includes(key)) return;
+    set({ [key]: value });
+    try {
+      const { sound, haptics, quality } = get();
+      window.localStorage.setItem("td-prefs", JSON.stringify({ sound, haptics, quality }));
     } catch { /* storage unavailable */ }
   },
 

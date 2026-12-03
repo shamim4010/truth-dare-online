@@ -4,20 +4,22 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        bg: "#09090F",
-        surface: "#151522",
-        surface2: "#1D1D2E",
-        primary: "#8B5CF6",
-        secondary: "#06B6D4",
-        accent: "#EC4899",
-        muted: "#A1A1AA",
+        bg: "#170C1F",        // plum ink — the room at night
+        surface: "#241432",
+        surface2: "#2F1B42",
+        paper: "#F4EADB",     // playing-card stock
+        primary: "#F4B53F",   // amber glass — the bottle, main actions
+        secondary: "#7FD0FF", // truth — ice
+        accent: "#FF5535",    // dare — flare
+        muted: "#B3A4C2",
       },
       boxShadow: {
-        glow: "0 0 40px rgba(139,92,246,0.35)",
-        card: "0 10px 40px rgba(0,0,0,0.45)",
+        glow: "0 0 44px rgba(244,181,63,0.28)",
+        card: "0 14px 44px rgba(7,2,12,0.55)",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        sans: ["var(--font-display)", "var(--font-bn)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-bn)", "system-ui", "sans-serif"],
       },
     },
   },

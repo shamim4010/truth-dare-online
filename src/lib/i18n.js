@@ -11,6 +11,14 @@ import { useStore } from "./store";
 
 export const STRINGS = {
   en: {
+    "land.dragHint": "Drag the bottle to throw it.",
+    "set.effects": "Visual effects",
+    "set.effectsHigh": "High (3D glass)",
+    "set.effectsLow": "Light (3D, faster)",
+    "set.effectsOff": "Off (2D only)",
+    "set.sound": "Sound effects",
+    "set.haptics": "Vibration",
+    "room.revealCard": "Tap to flip the card",
     // navbar
     "nav.dashboard": "Dashboard",
     "nav.leaderboard": "Leaderboard",
@@ -253,6 +261,14 @@ export const STRINGS = {
     "chat.send": "Send message",
   },
   bn: {
+    "land.dragHint": "বোতলটা ড্র্যাগ করে ঘুরিয়ে দেখো।",
+    "set.effects": "ভিজ্যুয়াল ইফেক্ট",
+    "set.effectsHigh": "হাই (৩ডি গ্লাস)",
+    "set.effectsLow": "লাইট (৩ডি, দ্রুত)",
+    "set.effectsOff": "বন্ধ (শুধু ২ডি)",
+    "set.sound": "সাউন্ড ইফেক্ট",
+    "set.haptics": "ভাইব্রেশন",
+    "room.revealCard": "কার্ড উল্টাতে ট্যাপ করো",
     // navbar
     "nav.dashboard": "ড্যাশবোর্ড",
     "nav.leaderboard": "লিডারবোর্ড",

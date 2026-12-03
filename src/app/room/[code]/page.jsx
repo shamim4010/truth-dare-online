@@ -10,6 +10,9 @@ import {
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import Bottle from "@/components/Bottle";
+import PlayingCard from "@/components/PlayingCard";
+import Confetti from "@/components/Confetti";
+import { playFx } from "@/lib/fx";
 import ChatPanel from "@/components/ChatPanel";
 import VoicePanel from "@/components/VoicePanel";
 import { getSocket } from "@/lib/socket";
@@ -241,6 +244,20 @@ export default function RoomPage() {
   // Reset per-turn local state whenever the game phase changes (new turn,
   // card dealt, submission reviewed...). Hooks stay above the returns below.
   const phaseKey = room?.game ? `${room.game.turnNumber}:${room.game.phase}` : "";
+  const sfxSound = useStore((st) => st.sound);
+  const sfxHaptics = useStore((st) => st.haptics);
+  const lastPhaseRef = useRef("");
+  useEffect(() => {
+    const key = room?.status === "finished" ? "finished" : room?.game?.phase || "";
+    if (key === lastPhaseRef.current) return;
+    const prev = lastPhaseRef.current;
+    lastPhaseRef.current = key;
+    if (!prev) return; // do not play sounds when merely loading into a room
+    if (key === "roundEnd") playFx("accept", { sound: sfxSound, haptics: sfxHaptics });
+    if (key === "finished") playFx("win", { sound: sfxSound, haptics: sfxHaptics });
+    if (key === "answering" && prev === "review") playFx("reject", { sound: sfxSound, haptics: sfxHaptics });
+  }, [room?.status, room?.game?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     setPreview(null);
     setCustomMedium(null);
@@ -626,18 +643,14 @@ export default function RoomPage() {
                     animate={{ opacity: 1, y: 0, rotateX: 0 }}
                     className="mx-auto max-w-lg"
                   >
-                    <div className={`rounded-3xl border p-6 text-center shadow-card ${
-                      g.card.type === "truth"
-                        ? "border-secondary/40 bg-gradient-to-br from-secondary/20 to-surface2"
-                        : "border-accent/40 bg-gradient-to-br from-accent/20 to-surface2"
-                    }`}>
+                    <PlayingCard key={`${g.turnNumber}-${g.card.text}`} type={g.card.type}>
                       <p className="text-xs font-bold uppercase tracking-widest text-muted">
                         {g.card.type === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`} · {t("room.cardFor", { name: current?.username || "" })}
                         {g.card.source === "custom" ? ` · ${t("room.customCard")}` : g.card.category ? ` · ${g.card.category}` : ""}
                         {` · ${t(`medium.${cardMedium}`)}`}
                       </p>
                       <p className="mt-3 text-xl font-bold leading-snug">{g.card.text}</p>
-                    </div>
+                    </PlayingCard>
 
                     {isMyTurn ? (
                       <div className="mt-4 space-y-3">
@@ -849,6 +862,7 @@ export default function RoomPage() {
 
             {room.status === "finished" && (
               <div className="text-center">
+                <Confetti />
                 <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-6xl">🏆</motion.div>
                 <h2 className="mt-3 text-2xl font-extrabold">
                   {summary?.winnerId

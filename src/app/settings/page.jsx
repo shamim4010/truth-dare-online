@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -59,6 +60,7 @@ function SettingsView() {
 
   return (
     <div className="space-y-4">
+      <ExperienceCard />
       <div className="card p-6">
         <h2 className="font-bold">Preferences</h2>
         <div className="mt-4 space-y-3">
@@ -131,6 +133,41 @@ function SettingsView() {
         <h2 className="font-bold">Session</h2>
         <p className="mt-1 text-sm text-muted">Signed in as {user.username}{user.isGuest ? " (guest)" : ""}.</p>
         <button onClick={logout} className="btn-accent mt-3">Log Out</button>
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, label }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
+      className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 text-left transition hover:bg-white/[.06]">
+      <span className="font-semibold">{label}</span>
+      <span className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-primary" : "bg-white/15"}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
+      </span>
+    </button>
+  );
+}
+
+function ExperienceCard() {
+  const t = useT();
+  const { quality, sound, haptics, setPref } = useStore((s) => s);
+  const options = [["high", "set.effectsHigh"], ["low", "set.effectsLow"], ["off", "set.effectsOff"]];
+  return (
+    <div className="card p-6">
+      <h2 className="mb-3 font-bold">{t("set.effects")}</h2>
+      <div className="mb-4 grid gap-2 sm:grid-cols-3">
+        {options.map(([value, key]) => (
+          <button key={value} type="button" onClick={() => setPref("quality", value)} aria-pressed={quality === value}
+            className={`rounded-xl border px-4 py-3 text-sm font-semibold transition ${quality === value ? "border-primary bg-primary/15 text-white" : "border-white/10 bg-white/[.03] text-muted hover:text-white"}`}>
+            {t(key)}
+          </button>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <Toggle checked={sound} onChange={(v) => setPref("sound", v)} label={t("set.sound")} />
+        <Toggle checked={haptics} onChange={(v) => setPref("haptics", v)} label={t("set.haptics")} />
       </div>
     </div>
   );

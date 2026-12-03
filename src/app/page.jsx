@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { FiPlay, FiPlus, FiRefreshCw, FiUsers, FiZap } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
@@ -10,6 +11,7 @@ import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
+import { webglSupported } from "@/lib/fx";
 import { useT } from "@/lib/i18n";
 
 const MODES = [
@@ -25,41 +27,42 @@ const MODES = [
 ];
 const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
 
+const HeroScene = dynamic(() => import("@/components/three/HeroScene"), { ssr: false });
+
 function Landing() {
   const t = useT();
+  const quality = useStore((s) => s.quality);
+  const [gl, setGl] = useState(false);
+  useEffect(() => setGl(webglSupported()), []);
+  const show3d = gl && quality !== "off";
   const features = [
-    { icon: "🎡", title: t("land.f1t"), body: t("land.f1b"), tone: "from-violet-500/20 to-indigo-500/5" },
-    { icon: "🃏", title: t("land.f2t"), body: t("land.f2b"), tone: "from-cyan-500/15 to-sky-500/5" },
-    { icon: "🏆", title: t("land.f3t"), body: t("land.f3b"), tone: "from-pink-500/15 to-rose-500/5" },
+    { icon: "🎡", title: t("land.f1t"), body: t("land.f1b") },
+    { icon: "🃏", title: t("land.f2t"), body: t("land.f2b") },
+    { icon: "🏆", title: t("land.f3t"), body: t("land.f3b") },
   ];
   return (
-    <div className="mx-auto max-w-6xl py-8 sm:py-14">
-      <section className="dashboard-hero px-5 py-12 text-center sm:px-12 sm:py-20">
-        <div className="relative z-10 mx-auto max-w-3xl">
-          <div className="eyebrow mb-5 inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-violet-300/[.07] px-4 py-2">
-            <span className="status-dot" /> REAL-TIME PARTY GAME
-          </div>
-          <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="text-5xl font-black leading-[1.02] tracking-tight sm:text-7xl">
-            <span className="text-gradient">TRUTH <span className="text-white/75">&amp;</span> DARE</span>
+    <div className="mx-auto max-w-6xl py-4 sm:py-8">
+      <section className="hero-stage">
+        {show3d ? <HeroScene /> : <div className="hero-fallback" aria-hidden />}
+        <div className="hero-copy">
+          <motion.h1 initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [.2, .8, .2, 1] }} className="hero-title">
+            TRUTH<span className="hero-amp">&amp;</span>DARE
           </motion.h1>
-          <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-zinc-300 sm:text-lg">{t("land.tagline")}</p>
-          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          <p className="mt-4 max-w-md text-base leading-7 text-zinc-200 sm:text-lg">{t("land.tagline")}</p>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <Link href="/register" className="btn-primary px-7 py-3.5">{t("land.createAccount")} <FiPlay /></Link>
             <Link href="/login" className="btn-ghost px-7 py-3.5">{t("land.loginGuest")}</Link>
           </div>
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-zinc-400">
-            <span className="inline-flex items-center gap-2"><span className="status-dot" /> Live multiplayer</span>
-            <span>✦ Private rooms</span><span>✦ English + বাংলা</span>
-          </div>
+          {show3d && <p className="mt-5 text-xs text-muted">{t("land.dragHint")}</p>}
         </div>
       </section>
-      <section className="mt-6 grid gap-4 sm:grid-cols-3">
-        {features.map((feature, index) => (
-          <motion.article key={feature.title} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .08 }} className={`card card-hover bg-gradient-to-br ${feature.tone} p-5 sm:p-6`}>
-            <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[.06] text-2xl">{feature.icon}</div>
+      <section className="mt-5 grid gap-4 sm:grid-cols-3">
+        {features.map((feature) => (
+          <article key={feature.title} className="card card-hover p-5 sm:p-6">
+            <div className="mb-4 text-3xl" aria-hidden>{feature.icon}</div>
             <h2 className="font-bold text-white">{feature.title}</h2>
             <p className="mt-2 text-sm leading-6 text-muted">{feature.body}</p>
-          </motion.article>
+          </article>
         ))}
       </section>
     </div>
