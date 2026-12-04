@@ -562,7 +562,9 @@ async function completeTurn(io, room, { outcome, points = 0, award = null, answe
         cardType: g.card ? g.card.type : "", turnNumber: g.turnNumber,
       }
     : null;
-  emitRoom(io, room);
+  // No emit here: the roundEnd (or endGame) broadcast below already carries
+  // the updated scores + lastAward, so a second full room:update in the same
+  // tick would only make every client render twice per completed turn.
 
   if (player && (player.score || 0) >= room.settings.winScore) {
     return endGame(io, room, player.userId, "finished");

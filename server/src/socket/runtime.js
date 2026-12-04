@@ -52,6 +52,38 @@ function allRooms() {
   return [...rooms.values()];
 }
 
+/**
+ * A room is "active" while it is live and its game has not ended. Rooms are
+ * removed from the map when they close (last player leaves), so a finished
+ * game lingering on the summary screen no longer blocks its host's next
+ * room or holds its name.
+ */
+function isActiveRoom(room) {
+  return Boolean(room) && room.status !== "finished";
+}
+
+function normalizeRoomName(name) {
+  return String(name || "").trim().toLowerCase();
+}
+
+/** The active room this user currently hosts, if any (one-room-per-host rule). */
+function hostedActiveRoom(userId) {
+  for (const room of rooms.values()) {
+    if (room.hostId === userId && isActiveRoom(room)) return room;
+  }
+  return null;
+}
+
+/** The active room using this name (trimmed, case-insensitive), if any. */
+function activeRoomWithName(name) {
+  const wanted = normalizeRoomName(name);
+  if (!wanted) return null;
+  for (const room of rooms.values()) {
+    if (isActiveRoom(room) && normalizeRoomName(room.name) === wanted) return room;
+  }
+  return null;
+}
+
 function playerView(p) {
   return {
     userId: p.userId,
@@ -164,4 +196,5 @@ function publicRoomView(room) {
 module.exports = {
   rooms, userSockets, trackSocket, untrackSocket, isOnline, socketsOf,
   createRoomRecord, getRoom, deleteRoom, allRooms, roomView, publicRoomView,
+  isActiveRoom, normalizeRoomName, hostedActiveRoom, activeRoomWithName,
 };

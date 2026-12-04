@@ -81,6 +81,9 @@ export const STRINGS = {
     "dash.lobbyStatus": "Lobby",
     "dash.inGameStatus": "In game",
     "dash.playersCount": "players",
+    "dash.errAlreadyRoom": "You already have an active room: “{name}” ({code}). Close it before creating a new one — or jump back in.",
+    "dash.goToRoom": "Go to your room",
+    "dash.errNameTaken": "The room name “{name}” is already taken by an active room. Please choose another name.",
     // modes & options
     "mode.classic": "Classic",
     "mode.friends": "Friends Only",
@@ -361,6 +364,9 @@ export const STRINGS = {
     "dash.lobbyStatus": "লবি",
     "dash.inGameStatus": "খেলা চলছে",
     "dash.playersCount": "জন খেলোয়াড়",
+    "dash.errAlreadyRoom": "তোমার ইতিমধ্যে একটি সক্রিয় রুম আছে: “{name}” ({code})। নতুন রুম বানাতে আগে সেটি বন্ধ করো — অথবা আবার ঢুকে যাও।",
+    "dash.goToRoom": "তোমার রুমে যাও",
+    "dash.errNameTaken": "“{name}” নামটি ইতিমধ্যে একটি সক্রিয় রুমে ব্যবহার হচ্ছে। অন্য একটি নাম বেছে নাও।",
     // modes & options
     "mode.classic": "ক্লাসিক",
     "mode.friends": "শুধু বন্ধুরা",

@@ -16,6 +16,7 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
   const [replyTo, setReplyTo] = useState(null);
   const listRef = useRef(null);
   const typingTimeout = useRef(null);
+  const typingSentRef = useRef(false); // true while a "typing" state is outstanding
 
   useEffect(() => {
     if (!socket) return;
@@ -53,15 +54,22 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
     socket.emit("chat:message", { roomCode, text, replyToId: replyTo?.id || "" });
     setInput("");
     setReplyTo(null);
+    clearTimeout(typingTimeout.current);
+    typingSentRef.current = false;
     socket.emit("chat:typing", { roomCode, isTyping: false });
   };
 
   const onType = (e) => {
     setInput(e.target.value);
     if (!socket) return;
-    socket.emit("chat:typing", { roomCode, isTyping: true });
+    // Emit "typing" only on the transition into typing — not per keystroke.
+    if (!typingSentRef.current) {
+      typingSentRef.current = true;
+      socket.emit("chat:typing", { roomCode, isTyping: true });
+    }
     clearTimeout(typingTimeout.current);
     typingTimeout.current = setTimeout(() => {
+      typingSentRef.current = false;
       socket.emit("chat:typing", { roomCode, isTyping: false });
     }, 1500);
   };

@@ -11,6 +11,7 @@ const runtime = require("./runtime");
  */
 
 const rateBuckets = new Map(); // userId -> number[] timestamps
+const typingStates = new Map(); // `${roomCode}:${userId}` -> boolean (last relayed typing state)
 
 function rateLimited(userId, limit = 6, windowMs = 5000) {
   const now = Date.now();
@@ -104,8 +105,15 @@ function registerChat(io, socket) {
   socket.on("chat:typing", ({ roomCode, isTyping } = {}) => {
     const room = runtime.getRoom(roomCode);
     if (!room || !room.players.has(user.id)) return;
+    // Typing state is a toggle, not a stream: clients may emit on every
+    // keystroke, but the room only needs the transitions. Relay changes only.
+    const key = `${room.code}:${user.id}`;
+    const next = Boolean(isTyping);
+    if (typingStates.get(key) === next) return;
+    if (next) typingStates.set(key, true);
+    else typingStates.delete(key);
     socket.to(room.code).emit("chat:typing", {
-      userId: user.id, username: user.username, isTyping: Boolean(isTyping),
+      userId: user.id, username: user.username, isTyping: next,
     });
   });
 

@@ -246,10 +246,17 @@ export default function RoomPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, code]);
 
+  // The 500ms tick exists only to animate the turn countdown (`now` feeds
+  // nothing else), so run it only while a deadline is actually on screen.
+  // Previously the whole room page re-rendered twice a second forever —
+  // even in the lobby or in rooms with the turn timer off.
+  const turnDeadline = room?.game?.deadline || null;
   useEffect(() => {
+    if (!turnDeadline) return undefined;
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
-  }, []);
+  }, [turnDeadline]);
 
   // Reset per-turn local state whenever the game phase changes (new turn,
   // card dealt, submission reviewed...). Hooks stay above the returns below.

@@ -82,6 +82,7 @@ function Dashboard() {
   const [joinCode, setJoinCode] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(null); // { kind: "own" | "taken", code?, name? }
   const [form, setForm] = useState({
     name: "", password: "", isPublic: true, maxPlayers: 8, mode: "classic",
     language: "mixed", difficulty: "mixed", turnTimerSec: 0, skipLimit: 3,
@@ -116,6 +117,7 @@ function Dashboard() {
       return;
     }
     setCreating(true);
+    setCreateError(null);
     const sock = getSocket();
     const payload = {
       name: form.name.trim(),
@@ -130,7 +132,12 @@ function Dashboard() {
       sock.off("connect", send);
       setCreating(false);
       if (res?.ok) router.push(`/room/${res.code}`);
-      else toast(res?.error || "Could not create the room.", "error");
+      else if (res?.errorCode === "already-have-room") {
+        // Server says this user already hosts a live room — show where it is.
+        setCreateError({ kind: "own", code: res.roomCode, name: res.roomName });
+      } else if (res?.errorCode === "room-name-taken") {
+        setCreateError({ kind: "taken", name: res.roomName });
+      } else toast(res?.error || "Could not create the room.", "error");
     };
     const send = () => {
       sock.emit("room:create", payload, finish);
@@ -203,7 +210,7 @@ function Dashboard() {
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="label">{t("dash.roomName")}</label>
-              <input className="input" maxLength={60} placeholder={t("dash.roomNamePh")} value={form.name} onChange={set("name")} />
+              <input className="input" maxLength={60} placeholder={t("dash.roomNamePh")} value={form.name} onChange={(e) => { set("name")(e); setCreateError(null); }} />
             </div>
             <div>
               <label className="label">{t("dash.passwordOpt")}</label>
@@ -268,6 +275,17 @@ function Dashboard() {
             <input type="checkbox" checked={form.isPublic} onChange={set("isPublic")} className="h-4 w-4 accent-violet-500" />
             {t("dash.publicRoom")}
           </label>
+          {createError?.kind === "own" && (
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/20 bg-amber-400/[.06] p-4 text-sm">
+              <p className="min-w-0 flex-1 text-amber-100">{t("dash.errAlreadyRoom", { name: createError.name, code: createError.code })}</p>
+              <Link href={`/room/${createError.code}`} className="btn-primary shrink-0 px-4 py-2 text-sm">{t("dash.goToRoom")}</Link>
+            </div>
+          )}
+          {createError?.kind === "taken" && (
+            <div className="mt-4 rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm text-rose-200">
+              {t("dash.errNameTaken", { name: createError.name })}
+            </div>
+          )}
           <div className="mt-5 flex gap-2">
             <button onClick={createRoom} disabled={creating} className="btn-primary">
               {creating ? t("dash.creating") : t("dash.createEnter")}

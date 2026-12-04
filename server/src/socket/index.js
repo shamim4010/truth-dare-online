@@ -141,13 +141,43 @@ function registerSocketHandlers(io) {
       if (password && Buffer.byteLength(String(password), "utf8") > 72) {
         return reply({ ok: false, error: "Room password must be 72 bytes or fewer." });
       }
+      // One active room per host: if this user already hosts a live room
+      // (lobby or playing), they must close it before creating another.
+      // The ack carries errorCode + the existing room's name/code so the UI
+      // can localise the message and offer a "go to your room" action.
+      const mine = runtime.hostedActiveRoom(user.id);
+      if (mine) {
+        return reply({
+          ok: false,
+          errorCode: "already-have-room",
+          roomCode: mine.code,
+          roomName: mine.name,
+          error: `You already have an active room: "${mine.name}" (${mine.code}). Close it before creating a new one.`,
+        });
+      }
       let code = roomCode();
       while (runtime.getRoom(code)) code = roomCode();
       const cleanSettings = sanitizeSettings(settings);
+      const requestedName = filterProfanity(String(name || "").trim()).slice(0, 60);
+      let roomName = requestedName || `${user.username}'s Room`;
+      // Room names are unique among active rooms (trimmed, case-insensitive).
+      // An explicitly typed name that clashes is rejected; an auto-generated
+      // default name is disambiguated with the room code instead.
+      if (runtime.activeRoomWithName(roomName)) {
+        if (requestedName) {
+          return reply({
+            ok: false,
+            errorCode: "room-name-taken",
+            roomName,
+            error: `The room name "${roomName}" is already taken. Please choose another name.`,
+          });
+        }
+        roomName = `${roomName} (${code})`;
+      }
       const passwordHash = password ? await bcrypt.hash(String(password), 10) : "";
       const room = runtime.createRoomRecord({
         code,
-        name: filterProfanity(String(name || "").trim()).slice(0, 60) || `${user.username}'s Room`,
+        name: roomName,
         host: user,
         settings: cleanSettings,
         passwordHash,
