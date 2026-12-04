@@ -40,8 +40,8 @@ dashboard.
    answerer gets **+5 points** and the turn closes — or **Reject (বাতিল)** →
    the submission is cleared and the answerer must submit again for the
    same card. No points move before an accept.
-8. **Skip:** −5 points, with a configurable per-player limit (not available
-   once a submission is under review).
+8. **Skip:** first skip −2, later skips −5 (streak resets), with a configurable
+   per-player limit (not available once a submission is under review).
 9. **First to the win score (default 50) wins.** The server validates every
    action, score and turn — clients only send intents.
 10. Game-end summary, full turn history, XP/levels/coins and achievements
@@ -55,6 +55,36 @@ notifications, reports/blocks, and an admin dashboard.
 **Bilingual UI:** the whole interface ships in **English and বাংলা** — use
 the **EN | বাং** toggle in the navbar (persisted per browser, Bangla by
 default). Server feed messages stay as authored.
+
+### Scoring (V3)
+
+An accepted card is worth a base amount plus bonuses, capped at 14 per turn.
+The server computes it; clients only display the breakdown.
+
+| Part | Points |
+| --- | --- |
+| Base: easy / medium / hard / custom card | 4 / 5 / 7 / 5 |
+| Video-proof dare | +1 |
+| Dare with a ⚡ Twist | +2 |
+| Streak (2nd / 3rd / 4th+ completed turn in a row) | +1 / +2 / +3 |
+| Quick answer (first 35% of the timer, or within 25 s without a timer) | +2 (+1 without a timer) |
+| Comeback (last place, 3+ players, 10+ behind the leader) | +2 |
+| Skip: first / later | −2 / −5, streak resets |
+| Timeout | 0, streak resets |
+
+Game-end awards (Truth King, Daredevil, Streak Master, Quickest Draw) are shown
+on the results screen. Tuning lives in `server/src/services/scoring.js`.
+
+### Random cards (V3)
+
+Random cards come from two sources: the curated pool (`seedData.js`) and a
+procedural bilingual generator (`server/src/services/generator.js`, ~27 card
+families, thousands of distinct combinations). About 70% of draws are generated.
+Draws rotate categories (no category three times in a row), ramp difficulty
+with score in "mixed" mode (gentle early, harder late), and generated cards
+can name players in the room. Dares occasionally carry a ⚡ Twist worth bonus
+points. Add new families or word banks in `generator.js`; each slot item is an
+`[English, Bangla]` pair.
 
 ---
 

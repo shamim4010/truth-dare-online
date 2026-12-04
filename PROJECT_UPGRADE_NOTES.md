@@ -1,3 +1,27 @@
+# V3 upgrade: smarter cards, richer scoring, calmer UI
+
+## Random questions
+- New `server/src/services/generator.js`: 27 bilingual card families (would-you-rather, rankings, rate-a-player, scenarios, deep questions, acting, voice styles, ads, speed lists, drawing, tongue twisters, story words, compliments, photo hunts...). Thousands of combinations; no placeholders or untranslated slots in 6,000 sampled cards.
+- ~70% of random draws are generated, the rest come from the curated pool.
+- Category rotation (last 3 categories avoided), difficulty ramp in "mixed" mode, and personalisation with real player names.
+- Dares can carry a ⚡ Twist (worth +2).
+
+## Points
+- Base by difficulty, video-proof, twist, streak, quick-answer and comeback bonuses, capped at 14/turn. First skip is -2, later -5. Details in README "Scoring (V3)".
+- Round-end "Points earned" panel with the breakdown; streak flame and animated counters on the scoreboard; end-of-game titles.
+
+## UI
+- Smoother motion (one easing curve), softer buttons, page transitions (`app/template.jsx`), paper-grain overlay, card difficulty/twist pills, animated leaderboard reordering.
+
+## Verified here
+- `node --check` on all server files; `npm run build` (13 routes; Google Fonts stubbed because the sandbox cannot reach it).
+- A real 3-player game over Socket.IO against the in-memory server: spin, choose, deal random card, answer, review, scoring, skip, comeback, win and titles.
+
+## NOT verified (needs you)
+- Looking at the new UI in a browser (no visual check was run), real-device feel, the Bangla wording of generated cards by a native reader, MongoDB mode, and voice chat.
+
+---
+
 # V2 upgrade: design system, 3D, production polish
 
 ## Design direction

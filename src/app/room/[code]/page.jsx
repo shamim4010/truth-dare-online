@@ -12,6 +12,9 @@ import Avatar from "@/components/Avatar";
 import Bottle from "@/components/Bottle";
 import PlayingCard from "@/components/PlayingCard";
 import Confetti from "@/components/Confetti";
+import AwardPanel from "@/components/AwardPanel";
+import CardMeta from "@/components/CardMeta";
+import AnimatedNumber from "@/components/AnimatedNumber";
 import { playFx } from "@/lib/fx";
 import ChatPanel from "@/components/ChatPanel";
 import VoicePanel from "@/components/VoicePanel";
@@ -649,6 +652,7 @@ export default function RoomPage() {
                               {preview.type === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`}
                               {preview.category ? ` · ${preview.category}` : ""}
                             </p>
+                            <CardMeta card={preview} className="mt-2" />
                             <p className="mt-2 text-center text-xs text-muted">{t("room.previewOnlyYou")}</p>
                             <div className="mt-3 flex flex-col items-center gap-1.5 text-sm">
                               <span className="text-muted">{t("room.answerFormat")}:</span>
@@ -690,6 +694,7 @@ export default function RoomPage() {
                         {` · ${t(`medium.${cardMedium}`)}`}
                       </p>
                       <p className="mt-3 text-xl font-bold leading-snug">{g.card.text}</p>
+                      <CardMeta card={g.card} className="mt-4" />
                     </PlayingCard>
 
                     {isMyTurn ? (
@@ -880,6 +885,7 @@ export default function RoomPage() {
 
                 {phase === "roundEnd" && (
                   <div className="mx-auto max-w-lg text-center">
+                    <AwardPanel award={g.lastAward} />
                     {g.lastAnswer && (
                       <div className="rounded-2xl bg-secondary/10 p-4">
                         <p className="text-sm text-muted">{t("room.answeredLabel", { name: g.lastAnswer.username })}</p>
@@ -920,6 +926,27 @@ export default function RoomPage() {
                     </div>
                   ))}
                 </div>
+                {summary?.titles?.length > 0 && (
+                  <div className="mx-auto mt-5 max-w-md text-left">
+                    <p className="eyebrow mb-2">{t("title.heading")}</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {summary.titles.map((ti) => (
+                        <div key={ti.key} className="title-chip">
+                          <span className="text-lg" aria-hidden>
+                            {ti.key === "truthKing" ? "💬" : ti.key === "daredevil" ? "🔥" : ti.key === "streaker" ? "⚡" : "🎯"}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-xs text-muted">{t(`title.${ti.key}`)}</span>
+                            <span className="block truncate text-sm font-semibold">
+                              {players.find((p) => p.userId === ti.userId)?.username || "—"}
+                            </span>
+                          </span>
+                          <span className="ml-auto text-sm font-bold text-primary">{ti.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {g?.history?.length > 0 && (
                   <details className="mx-auto mt-5 max-w-md text-left">
                     <summary className="cursor-pointer text-sm font-semibold text-muted">{t("room.turnHistory", { n: g.history.length })}</summary>
@@ -954,21 +981,44 @@ export default function RoomPage() {
                 </button>
               ))}
             </div>
-            <div className="mt-4 space-y-2">
-              {[...active].sort((a, b) => b.score - a.score).map((p) => (
-                <div key={p.userId} className="flex items-center gap-3">
+            <motion.div layout className="mt-4 space-y-2">
+              {[...active].sort((a, b) => b.score - a.score).map((p, rank) => (
+                <motion.div
+                  layout
+                  transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                  key={p.userId}
+                  className={`score-row ${rank === 0 && p.score > 0 ? "is-leader" : ""} ${p.userId === g?.currentPlayerId ? "is-turn" : ""}`}
+                >
+                  <span className="w-5 text-center text-xs font-bold text-muted">
+                    {rank === 0 && p.score > 0 ? "👑" : rank + 1}
+                  </span>
                   <Avatar user={p} size={30} />
-                  <span className="w-28 truncate text-sm font-medium">
+                  <span className="w-24 truncate text-sm font-medium sm:w-28">
                     {p.username}
                     {!p.connected && <span className="text-xs text-red-400"> {t("room.offlineTag")}</span>}
                   </span>
-                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                  <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
                     <motion.div
                       className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                      initial={false}
                       animate={{ width: `${Math.min(100, (p.score / room.settings.winScore) * 100)}%` }}
+                      transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
                     />
                   </div>
-                  <span className="w-14 text-right text-sm font-bold">{p.score} {t("room.pts")}</span>
+                  {(p.streak || 0) >= 2 && (
+                    <motion.span
+                      key={p.streak}
+                      initial={{ scale: 0.6, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      className="streak-badge"
+                      title={t("pts.streakN", { n: p.streak })}
+                    >
+                      🔥{p.streak}
+                    </motion.span>
+                  )}
+                  <span className="w-16 text-right text-sm font-bold">
+                    <AnimatedNumber value={p.score} /> <span className="text-xs font-medium text-muted">{t("room.pts")}</span>
+                  </span>
                   {isHost && p.userId !== me.id && (
                     <button className="btn-ghost px-2 py-1 text-xs" title={t("room.makeHost")}
                       onClick={() => socket.emit("room:transfer-host", { userId: p.userId })}>
@@ -981,14 +1031,14 @@ export default function RoomPage() {
                       <FiFlag size={14} />
                     </button>
                   )}
-                </div>
+                </motion.div>
               ))}
               {players.filter((p) => p.spectator).length > 0 && (
                 <p className="pt-1 text-xs text-muted">
                   {t("room.spectating", { names: players.filter((p) => p.spectator).map((p) => p.username).join(", ") })}
                 </p>
               )}
-            </div>
+            </motion.div>
           </div>
 
           <VoicePanel roomCode={room.code} meId={me.id} />

@@ -43,9 +43,12 @@ const SOUNDS = {
   reject: () => tone({ freq: 240, to: 130, dur: 0.28, type: "sawtooth", gain: 0.05 }),
   win: () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone({ freq: f, dur: 0.22, gain: 0.07, delay: i * 0.1 })),
   pop: () => tone({ freq: 520, to: 880, dur: 0.07, gain: 0.05 }),
+  points: () => [784, 988, 1175, 1568].forEach((f, i) => tone({ freq: f, dur: 0.14, gain: 0.05, delay: i * 0.07 })),
+  streak: () => [659, 880, 1318].forEach((f, i) => tone({ freq: f, dur: 0.12, type: "triangle", gain: 0.06, delay: i * 0.06 })),
+  penalty: () => tone({ freq: 330, to: 200, dur: 0.22, type: "triangle", gain: 0.05 }),
 };
 
-const HAPTICS = { tick: 8, land: [30, 40, 30], card: 15, accept: [20, 30, 20], reject: 60, win: [40, 60, 40, 60, 120], pop: 6 };
+const HAPTICS = { tick: 8, land: [30, 40, 30], card: 15, accept: [20, 30, 20], reject: 60, win: [40, 60, 40, 60, 120], pop: 6, points: [15, 25, 15], streak: [20, 20, 40], penalty: 40 };
 
 export function playFx(name, prefs = {}) {
   if (prefs.sound !== false && SOUNDS[name]) SOUNDS[name]();

@@ -4,6 +4,8 @@ const { newId, filterProfanity } = require("../utils");
 const runtime = require("./runtime");
 const { recordGameResults } = require("../services/progression");
 const { saveRoomMessage } = require("./chat");
+const { generateCard } = require("../services/generator");
+const { awardForAccept, awardForSkip, computeTitles } = require("../services/scoring");
 
 const PROOF_TYPES = ["photo", "video", "voice"];
 // Max base64 data-URL lengths per proof type (chars ≈ bytes of payload).
@@ -59,9 +61,9 @@ function reviewerId(room) {
  *   the answer medium (text / photo / video / voice / any) the answerer
  *   must respond with -> selected player sees a loading card meanwhile ->
  *   the answerer submits in that medium -> the submission goes to a REVIEW
- *   board: the dealer (host as fallback) Accepts (+5) or Rejects (বাতিল —
+ *   board: the dealer (host as fallback) Accepts (points: see services/scoring.js) or Rejects (বাতিল —
  *   submission cleared, same card must be answered again)
- *   -> Skip = -5 (configurable limit) -> first to winScore wins.
+ *   -> Skip = -2 first / -5 later (configurable limit) -> first to winScore wins.
  *
  * Every transition is validated here on the server; clients only send
  * intents. Scores/turns are never trusted from the client.
@@ -132,6 +134,7 @@ async function startGame(io, room, byUser, socket) {
   }
   for (const p of players) {
     p.score = 0; p.skipsUsed = 0; p.truths = 0; p.dares = 0;
+    p.streak = 0; p.bestStreak = 0; p.quickAnswers = 0;
   }
   const session = await db.collections.sessions.create({
     _id: newId(),
@@ -166,6 +169,9 @@ async function startGame(io, room, byUser, socket) {
     usedIds: { truth: new Set(), dare: new Set() },
     history: [],
     lastPlayerId: null,
+    recentCategories: [], // last few card categories, so cards rotate
+    answerStartedAt: 0,
+    lastAward: null,
   };
   emitRoom(io, room);
   // No automatic spin: the game waits in "awaitingSpin" until the host
@@ -191,6 +197,7 @@ function doSpin(io, room) {
   if (g.previews) g.previews.clear();
   g.previewSeen = { truth: new Set(), dare: new Set() };
   g.submission = null;
+  g.lastAward = null;
   g.deadline = null;
   emitRoom(io, room);
   io.to(room.code).emit("game:spin", { targetId: target.userId, durationMs: 3000, spinId: g.spinId });
@@ -241,35 +248,123 @@ function chooseType(io, room, user, socket, type) {
  * private previews, so redraws differ while the pool has fresh cards).
  * The caller commits the id via usedIds when the card is actually sent.
  */
+// Share of random cards that come from the procedural generator (the rest
+// come from the curated pool). Generated cards are fresh and can name players.
+const GENERATED_SHARE = 0.7;
+
+function weightedPick(weights) {
+  const entries = Object.entries(weights).filter(([, w]) => w > 0);
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
+  let r = (crypto.randomInt(0, 1_000_000) / 1_000_000) * total;
+  for (const [key, w] of entries) {
+    r -= w;
+    if (r <= 0) return key;
+  }
+  return entries[entries.length - 1][0];
+}
+
+/** Game progress 0..1 from the leader's score (drives the difficulty ramp). */
+function gameProgress(room) {
+  const win = room.settings.winScore || 50;
+  const top = Math.max(0, ...activePlayers(room).map((p) => p.score || 0));
+  return Math.min(1, top / win);
+}
+
+/**
+ * Difficulty for the next card. A fixed room difficulty is honoured; in
+ * "mixed" mode the game starts gentle and gets spicier as scores climb.
+ */
+function targetDifficulty(room) {
+  const d = room.settings.difficulty;
+  if (d && d !== "mixed") return d;
+  const p = gameProgress(room);
+  return weightedPick({ easy: 0.55 - 0.4 * p, medium: 0.35 + 0.05 * p, hard: 0.1 + 0.35 * p });
+}
+
+/** Pick a category, avoiding the last few used so cards keep rotating. */
+function targetCategory(room, cats) {
+  const recent = room.game.recentCategories || [];
+  const fresh = cats.filter((c) => !recent.includes(c));
+  const from = fresh.length ? fresh : cats;
+  return from[crypto.randomInt(0, from.length)];
+}
+
+function otherPlayerName(room, excludeId) {
+  const others = activePlayers(room).filter((p) => p.userId !== excludeId);
+  if (!others.length) return "";
+  return others[crypto.randomInt(0, others.length)].username;
+}
+
+/**
+ * Draw a card WITHOUT committing it to the game's used set. Mixes the curated
+ * pool with generated cards, rotates categories, ramps difficulty, and
+ * personalises generated cards with the current player's name.
+ * `extraExclude` holds ids to avoid on top of the used set (private previews,
+ * so redraws differ). The caller commits the id via usedIds when it is sent.
+ */
 async function drawFromPool(room, kind, extraExclude) {
-  const coll = kind === "truth" ? db.collections.truthQuestions : db.collections.dareChallenges;
+  const g = room.game;
   const cats = categoriesFor(room);
-  let pool = await coll.find({ active: true, adult: false });
-  pool = pool.filter((c) => cats.includes(c.category));
-  if (room.settings.difficulty && room.settings.difficulty !== "mixed") {
-    const byDiff = pool.filter((c) => c.difficulty === room.settings.difficulty);
-    if (byDiff.length) pool = byDiff;
-  }
-  if (!pool.length) return null;
-  const used = room.game.usedIds[kind];
-  let fresh = pool.filter((c) => !used.has(c.id) && !(extraExclude && extraExclude.has(c.id)));
-  if (!fresh.length) fresh = pool.filter((c) => !used.has(c.id));
-  if (!fresh.length) {
-    used.clear();
-    fresh = pool;
-  }
-  const card = fresh[crypto.randomInt(0, fresh.length)];
+  const used = g.usedIds[kind];
+  const exclude = new Set([...used, ...(extraExclude || [])]);
+  const difficulty = targetDifficulty(room);
+  const category = targetCategory(room, cats);
   const lang =
     room.settings.language === "mixed"
-      ? Math.random() < 0.5 ? "en" : "bn"
+      ? (Math.random() < 0.5 ? "en" : "bn")
       : room.settings.language;
-  const text = lang === "bn" ? card.textBn || card.textEn : card.textEn;
-  return {
-    questionId: card.id, text, category: card.category, difficulty: card.difficulty,
-    // Suggestion only (the sender picks the real answer medium at send time).
-    // Pool items seeded before proof types existed default to photo.
-    proofType: PROOF_TYPES.includes(card.proofType) ? card.proofType : "photo",
+  const player = room.players.get(g.currentPlayerId);
+  const playerName = player ? player.username : "";
+  const otherName = otherPlayerName(room, g.currentPlayerId);
+
+  const fromGenerator = () => {
+    // Try the rotated category first, then fall back to every allowed one.
+    const generated =
+      generateCard({ kind, categories: [category], difficulty, player: playerName, other: otherName, excludeIds: exclude }) ||
+      generateCard({ kind, categories: cats, difficulty, player: playerName, other: otherName, excludeIds: exclude });
+    if (!generated) return null;
+    return {
+      questionId: generated.id,
+      text: lang === "bn" ? generated.textBn : generated.textEn,
+      category: generated.category,
+      difficulty: generated.difficulty,
+      proofType: generated.proofType,
+      twist: generated.twist,
+      twistBonus: generated.twistBonus,
+      generated: true,
+    };
   };
+
+  const fromPool = async () => {
+    const coll = kind === "truth" ? db.collections.truthQuestions : db.collections.dareChallenges;
+    let pool = (await coll.find({ active: true, adult: false })).filter((c) => cats.includes(c.category));
+    if (!pool.length) return null;
+    // Prefer the rotated category and target difficulty, relaxing if empty.
+    const narrow = (list, pred) => { const x = list.filter(pred); return x.length ? x : list; };
+    pool = narrow(pool, (c) => c.category === category);
+    pool = narrow(pool, (c) => c.difficulty === difficulty);
+    let fresh = pool.filter((c) => !exclude.has(c.id));
+    if (!fresh.length) fresh = pool.filter((c) => !used.has(c.id));
+    if (!fresh.length) { used.clear(); fresh = pool; }
+    const card = fresh[crypto.randomInt(0, fresh.length)];
+    return {
+      questionId: card.id,
+      text: lang === "bn" ? card.textBn || card.textEn : card.textEn,
+      category: card.category,
+      difficulty: card.difficulty,
+      // Suggestion only (the sender picks the real answer medium at send time).
+      proofType: PROOF_TYPES.includes(card.proofType) ? card.proofType : "photo",
+      twist: false, twistBonus: 0, generated: false,
+    };
+  };
+
+  const useGenerator = Math.random() < GENERATED_SHARE;
+  const first = useGenerator ? fromGenerator() : await fromPool();
+  const drawn = first || (useGenerator ? await fromPool() : fromGenerator());
+  if (!drawn) return null;
+  // Remember the category so the next cards rotate away from it.
+  g.recentCategories = [...(g.recentCategories || []), drawn.category].slice(-3);
+  return drawn;
 }
 
 /** Discard all private previews, telling the other dealers theirs expired. */
@@ -314,6 +409,7 @@ async function previewRandom(io, room, user, socket) {
     card: {
       type: preview.type, text: preview.text, category: preview.category,
       difficulty: preview.difficulty, proofType: preview.proofType,
+      twist: Boolean(preview.twist), twistBonus: preview.twistBonus || 0,
     },
   });
 }
@@ -338,6 +434,7 @@ function sendCard(io, room, user, socket, medium) {
     dealtById: user.id, questionId: preview.questionId,
     category: preview.category, difficulty: preview.difficulty,
     proofType: preview.proofType,
+    twist: Boolean(preview.twist), twistBonus: preview.twistBonus || 0,
     answerMedium,
   };
   beginAnswering(io, room);
@@ -362,6 +459,7 @@ function dealCustom(io, room, user, socket, text, medium) {
 
 function armAnswerTimer(io, room) {
   const g = room.game;
+  g.answerStartedAt = Date.now();
   const timer = room.settings.turnTimerSec || 0;
   if (timer > 0) {
     g.deadline = Date.now() + timer * 1000;
@@ -383,7 +481,7 @@ function beginAnswering(io, room) {
   emitRoom(io, room);
 }
 
-async function recordTurn(room, { playerId, outcome, points, answer = "", proof = null }) {
+async function recordTurn(room, { playerId, outcome, points, breakdown = [], answer = "", proof = null }) {
   const g = room.game;
   const entry = {
     turnNumber: g.turnNumber,
@@ -398,6 +496,9 @@ async function recordTurn(room, { playerId, outcome, points, answer = "", proof 
     proofType: proof ? proof.mediaType : "",
     outcome,
     points,
+    breakdown,
+    twist: Boolean(g.card && g.card.twist),
+    difficulty: g.card ? g.card.difficulty || "" : "",
     at: Date.now(),
   };
   g.history.push(entry);
@@ -423,16 +524,23 @@ async function recordTurn(room, { playerId, outcome, points, answer = "", proof 
   return entry;
 }
 
-async function completeTurn(io, room, { outcome, points, answer = "", proof = null }) {
+async function completeTurn(io, room, { outcome, points = 0, award = null, answer = "", proof = null }) {
   const g = room.game;
   if (!g) return;
   clearTimeout(g.timerHandle);
   if (g.previews) g.previews.clear();
   const player = room.players.get(g.currentPlayerId);
+  const finalPoints = award ? award.points : points;
+  const breakdown = award ? award.breakdown : [];
   if (player) {
     if (outcome === "completed") {
       if (g.card?.type === "truth") player.truths = (player.truths || 0) + 1;
       if (g.card?.type === "dare") player.dares = (player.dares || 0) + 1;
+      player.streak = award ? award.streak : (player.streak || 0) + 1;
+      player.bestStreak = Math.max(player.bestStreak || 0, player.streak);
+      if (breakdown.some((b) => b.key === "quick")) player.quickAnswers = (player.quickAnswers || 0) + 1;
+    } else {
+      player.streak = 0; // skip / timeout breaks the streak
     }
     if (answer) g.lastAnswer = { userId: player.userId, username: player.username, text: answer };
     if (proof) {
@@ -443,10 +551,17 @@ async function completeTurn(io, room, { outcome, points, answer = "", proof = nu
     }
   }
   g.submission = null;
-  await recordTurn(room, { playerId: g.currentPlayerId, outcome, points, answer, proof });
-  if (player && points) {
-    player.score = Math.max(0, (player.score || 0) + points);
+  await recordTurn(room, { playerId: g.currentPlayerId, outcome, points: finalPoints, breakdown, answer, proof });
+  if (player && finalPoints) {
+    player.score = Math.max(0, (player.score || 0) + finalPoints);
   }
+  g.lastAward = player
+    ? {
+        userId: player.userId, username: player.username, outcome,
+        points: finalPoints, breakdown, streak: player.streak || 0,
+        cardType: g.card ? g.card.type : "", turnNumber: g.turnNumber,
+      }
+    : null;
   emitRoom(io, room);
 
   if (player && (player.score || 0) >= room.settings.winScore) {
@@ -557,12 +672,21 @@ async function reviewSubmission(io, room, user, socket, accept) {
     return;
   }
   const sub = g.submission;
-  void feed(io, room, `✅ ${reviewerName} accepted ${answererName}'s ${sub.kind === "answer" ? "answer" : "proof"} (+5 points).`);
+  const award = awardForAccept({
+    card: g.card,
+    player: answerer || { score: 0, streak: 0 },
+    players: activePlayers(room),
+    turnTimerSec: room.settings.turnTimerSec || 0,
+    answerStartedAt: g.answerStartedAt,
+    submittedAt: sub.at || Date.now(),
+  });
+  const bonusNote = award.breakdown.length > 1 ? " with bonuses" : "";
+  void feed(io, room, `✅ ${reviewerName} accepted ${answererName}'s ${sub.kind === "answer" ? "answer" : "proof"} (+${award.points} points${bonusNote}).`);
   if (sub.kind === "answer") {
-    await completeTurn(io, room, { outcome: "completed", points: 5, answer: sub.text });
+    await completeTurn(io, room, { outcome: "completed", award, answer: sub.text });
   } else {
     await completeTurn(io, room, {
-      outcome: "completed", points: 5,
+      outcome: "completed", award,
       proof: { data: sub.data, mediaType: sub.mediaType || "photo" },
     });
   }
@@ -586,7 +710,7 @@ async function skipTurn(io, room, user, socket, { forced = false } = {}) {
     }
     player.skipsUsed = (player.skipsUsed || 0) + 1;
   }
-  await completeTurn(io, room, { outcome: "skipped", points: forced ? 0 : -5 });
+  await completeTurn(io, room, { outcome: "skipped", award: awardForSkip({ player, forced }) });
 }
 
 // ---------------- end / pause ----------------
@@ -638,8 +762,10 @@ async function endGame(io, room, winnerId, status = "finished") {
       .map((p) => ({
         userId: p.userId, username: p.username, score: p.score || 0,
         truths: p.truths || 0, dares: p.dares || 0, skips: p.skipsUsed || 0,
+        bestStreak: p.bestStreak || 0,
       }))
       .sort((a, b) => b.score - a.score),
+    titles: computeTitles(players),
     history: g.history,
   });
 }
@@ -651,6 +777,7 @@ function backToLobby(io, room, user, socket) {
   room.status = "lobby";
   for (const p of room.players.values()) {
     p.score = 0; p.skipsUsed = 0; p.truths = 0; p.dares = 0;
+    p.streak = 0; p.bestStreak = 0; p.quickAnswers = 0;
     if (p.spectator) p.spectator = false;
   }
   emitRoom(io, room);

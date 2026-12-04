@@ -66,6 +66,8 @@ function playerView(p) {
     skipsUsed: p.skipsUsed || 0,
     truths: p.truths || 0,
     dares: p.dares || 0,
+    streak: p.streak || 0,
+    bestStreak: p.bestStreak || 0,
   };
 }
 
@@ -109,6 +111,8 @@ function roomView(room) {
                 category: g.card.category || "",
                 difficulty: g.card.difficulty || "",
                 proofType: g.card.proofType || "photo",
+                twist: Boolean(g.card.twist),
+                twistBonus: g.card.twistBonus || 0,
                 answerMedium: g.card.answerMedium || "",
               }
             : null,
@@ -125,6 +129,7 @@ function roomView(room) {
           reviewerId: g.card
             ? (room.players.has(g.card.dealtById) ? g.card.dealtById : room.hostId)
             : null,
+          lastAward: g.lastAward || null,
           lastAnswer: g.lastAnswer || null,
           lastProof: g.lastProof
             ? { ...g.lastProof, mediaType: g.lastProof.mediaType || "photo" }
