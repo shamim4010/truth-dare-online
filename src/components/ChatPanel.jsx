@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 
 const QUICK_EMOJIS = ["❤️", "😂", "😮", "👍", "🔥"];
 
-export default function ChatPanel({ socket, roomCode, meId, hostId }) {
+export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
   const toast = useStore((s) => s.toast);
   const t = useT();
   const [messages, setMessages] = useState([]);
@@ -92,7 +92,7 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
               <span className="text-[11px] text-muted">
                 {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
-              {(m.senderId === meId || hostId === meId) && m.kind === "chat" && (
+              {!readOnly && (m.senderId === meId || hostId === meId) && m.kind === "chat" && (
                 <button
                   className="ml-auto hidden text-muted hover:text-red-400 group-hover:block"
                   onClick={() => socket.emit("chat:delete", { roomCode, messageId: m.id })}
@@ -108,7 +108,7 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
             <p className="whitespace-pre-wrap break-words text-sm">
               {m.deleted ? <span className="italic text-muted">{t("chat.deleted")}</span> : m.text}
             </p>
-            {!m.deleted && m.kind === "chat" && (
+            {!readOnly && !m.deleted && m.kind === "chat" && (
               <div className="mt-1 flex flex-wrap items-center gap-1">
                 {Object.entries(m.reactions || {}).map(([emoji, users]) => (
                   <button
@@ -138,26 +138,34 @@ export default function ChatPanel({ socket, roomCode, meId, hostId }) {
       {typingNames.length > 0 && (
         <p className="pt-2 text-xs italic text-muted">{t("chat.typing", { names: typingNames.join(", ") })}</p>
       )}
-      {replyTo && (
-        <div className="mt-2 flex items-center justify-between rounded-lg bg-white/5 px-3 py-1.5 text-xs">
-          <span className="truncate">{t("chat.replyingTo")} <b>{replyTo.senderName}</b>: {replyTo.text.slice(0, 60)}</span>
-          <button onClick={() => setReplyTo(null)} className="text-muted hover:text-white">✕</button>
-        </div>
+      {readOnly ? (
+        <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-center text-xs text-muted">
+          👁 {t("chat.spectatorReadOnly")}
+        </p>
+      ) : (
+        <>
+          {replyTo && (
+            <div className="mt-2 flex items-center justify-between rounded-lg bg-white/5 px-3 py-1.5 text-xs">
+              <span className="truncate">{t("chat.replyingTo")} <b>{replyTo.senderName}</b>: {replyTo.text.slice(0, 60)}</span>
+              <button onClick={() => setReplyTo(null)} className="text-muted hover:text-white">✕</button>
+            </div>
+          )}
+          <div className="mt-3 flex gap-2">
+            <input
+              className="input"
+              placeholder={t("chat.placeholder")}
+              maxLength={500}
+              value={input}
+              onChange={onType}
+              onKeyDown={(e) => { if (e.key === "Enter") send(); }}
+            />
+            <button onClick={send} className="btn-primary shrink-0 px-4" aria-label={t("chat.send")}>
+              <FiSend />
+            </button>
+          </div>
+          <p className="mt-2 text-[11px] text-muted">{t("chat.footer")}</p>
+        </>
       )}
-      <div className="mt-3 flex gap-2">
-        <input
-          className="input"
-          placeholder={t("chat.placeholder")}
-          maxLength={500}
-          value={input}
-          onChange={onType}
-          onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-        />
-        <button onClick={send} className="btn-primary shrink-0 px-4" aria-label={t("chat.send")}>
-          <FiSend />
-        </button>
-      </div>
-      <p className="mt-2 text-[11px] text-muted">{t("chat.footer")}</p>
       <span className="hidden">{toast ? "" : ""}</span>
     </div>
   );

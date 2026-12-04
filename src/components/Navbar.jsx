@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FiBell, FiHome, FiLogOut, FiSettings, FiShield, FiStar,
+  FiBell, FiEye, FiHome, FiLogOut, FiSettings, FiShield, FiStar,
   FiUser, FiUsers, FiClock, FiAward, FiGift,
 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
@@ -14,6 +14,7 @@ import Avatar from "./Avatar";
 
 const LINKS = [
   { href: "/", labelKey: "nav.dashboard", icon: FiHome },
+  { href: "/watch", labelKey: "nav.watch", icon: FiEye },
   { href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar },
   { href: "/friends", labelKey: "nav.friends", icon: FiUsers },
   { href: "/tournaments", labelKey: "nav.tournaments", icon: FiAward },

@@ -4,11 +4,13 @@ const { optionalAuth } = require("../middleware/auth");
 
 const router = express.Router();
 
-/** Live public rooms (from the authoritative runtime store). */
+/** Live public rooms (from the authoritative runtime store).
+ *  Private rooms — unlisted or password-protected — never appear here:
+ *  their name and host must not leak into any global list. */
 router.get("/public", optionalAuth, (req, res) => {
   const rooms = runtime
     .allRooms()
-    .filter((r) => r.isPublic)
+    .filter((r) => r.isPublic && !r.passwordHash)
     .map((r) => runtime.publicRoomView(r));
   res.json({ rooms });
 });

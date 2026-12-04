@@ -126,6 +126,7 @@ function roomView(room) {
     },
     players,
     playerCount: players.filter((p) => !p.spectator).length,
+    spectatorCount: players.filter((p) => p.spectator).length,
     game: g
       ? {
           phase: g.phase,
@@ -177,15 +178,18 @@ function roomView(room) {
 
 function publicRoomView(room) {
   const v = roomView(room);
+  const host = room.players.get(room.hostId);
   return {
     code: v.code,
     name: v.name,
     hostId: v.hostId,
+    hostName: host ? host.username : "",
     hasPassword: v.hasPassword,
     status: v.status,
     mode: v.settings.mode,
     language: v.settings.language,
     playerCount: v.playerCount,
+    spectatorCount: v.spectatorCount,
     maxPlayers: v.settings.maxPlayers,
     players: v.players.map((p) => ({
       userId: p.userId, username: p.username, avatarColor: p.avatarColor,

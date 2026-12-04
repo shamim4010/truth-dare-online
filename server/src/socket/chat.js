@@ -88,9 +88,19 @@ function handleCommand(io, socket, room, text) {
 function registerChat(io, socket) {
   const user = socket.user;
 
+  // Spectators may read the room chat but never write to it.
+  const isSpectator = (room) => {
+    const p = room && room.players.get(user.id);
+    return Boolean(p && p.spectator);
+  };
+
   socket.on("chat:message", async ({ roomCode, text, replyToId } = {}) => {
     const room = runtime.getRoom(roomCode);
     if (!room || !room.players.has(user.id)) return;
+    if (isSpectator(room)) {
+      socket.emit("error:toast", { message: "Spectators can read the chat but cannot send messages." });
+      return;
+    }
     const raw = String(text || "").trim();
     if (!raw || raw.length > 500) return;
     if (rateLimited(user.id)) {
@@ -105,6 +115,7 @@ function registerChat(io, socket) {
   socket.on("chat:typing", ({ roomCode, isTyping } = {}) => {
     const room = runtime.getRoom(roomCode);
     if (!room || !room.players.has(user.id)) return;
+    if (isSpectator(room)) return;
     // Typing state is a toggle, not a stream: clients may emit on every
     // keystroke, but the room only needs the transitions. Relay changes only.
     const key = `${room.code}:${user.id}`;
@@ -120,6 +131,7 @@ function registerChat(io, socket) {
   socket.on("chat:react", async ({ roomCode, messageId, emoji } = {}) => {
     const room = runtime.getRoom(roomCode);
     if (!room || !room.players.has(user.id)) return;
+    if (isSpectator(room)) return;
     const e = String(emoji || "").slice(0, 4);
     if (!e) return;
     const msg = await db.collections.messages.get(String(messageId || ""));
@@ -135,6 +147,7 @@ function registerChat(io, socket) {
   socket.on("chat:delete", async ({ roomCode, messageId } = {}) => {
     const room = runtime.getRoom(roomCode);
     if (!room || !room.players.has(user.id)) return;
+    if (isSpectator(room)) return;
     const msg = await db.collections.messages.get(String(messageId || ""));
     if (!msg || msg.roomCode !== room.code) return;
     if (msg.senderId !== user.id && room.hostId !== user.id) return;

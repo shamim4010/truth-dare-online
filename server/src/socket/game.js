@@ -384,7 +384,11 @@ function checkDealer(room, user, socket) {
   const g = room.game;
   if (g.phase !== "dealing") { fail(socket, "No card is being dealt right now."); return false; }
   if (g.currentPlayerId === user.id) { fail(socket, "You cannot deal your own card."); return false; }
-  if (!room.players.has(user.id)) { fail(socket, "You are not in this room."); return false; }
+  const me = room.players.get(user.id);
+  if (!me) { fail(socket, "You are not in this room."); return false; }
+  // Spectators watch only — they must never deal (their previews would also
+  // leak nothing, but dealing changes the game, so it is rejected here).
+  if (me.spectator) { fail(socket, "Spectators cannot deal cards."); return false; }
   return true;
 }
 
@@ -660,6 +664,7 @@ async function reviewSubmission(io, room, user, socket, accept) {
     return fail(socket, "Only the player who dealt this card can review it.");
   }
   if (!room.players.has(user.id)) return fail(socket, "You are not in this room.");
+  if (room.players.get(user.id).spectator) return fail(socket, "Spectators cannot review submissions.");
   const answerer = room.players.get(g.currentPlayerId);
   const answererName = answerer ? answerer.username : "The player";
   const reviewer = room.players.get(user.id);

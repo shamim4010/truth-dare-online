@@ -275,6 +275,7 @@ function Dashboard() {
             <input type="checkbox" checked={form.isPublic} onChange={set("isPublic")} className="h-4 w-4 accent-violet-500" />
             {t("dash.publicRoom")}
           </label>
+          <p className="mt-1.5 text-xs text-muted">{t("dash.modeHint")}</p>
           {createError?.kind === "own" && (
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/20 bg-amber-400/[.06] p-4 text-sm">
               <p className="min-w-0 flex-1 text-amber-100">{t("dash.errAlreadyRoom", { name: createError.name, code: createError.code })}</p>
@@ -330,7 +331,7 @@ function Dashboard() {
                 <div className="ml-auto flex -space-x-2">
                   {r.players.slice(0, 5).map((p) => <Avatar key={p.userId} user={p} size={28} />)}
                 </div>
-                <Link href={`/room/${r.code}`} className="btn-primary px-4 py-2 text-sm">
+                <Link href={r.status === "playing" ? `/room/${r.code}?watch=1` : `/room/${r.code}`} className="btn-primary px-4 py-2 text-sm">
                   {r.status === "playing" ? t("dash.spectate") : t("dash.joinBtn")}
                 </Link>
               </div>

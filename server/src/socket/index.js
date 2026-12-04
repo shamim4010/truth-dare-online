@@ -86,6 +86,40 @@ async function persistRoomRecord(room) {
   } catch { /* best-effort */ }
 }
 
+/**
+ * Close a room for EVERYONE (host action, or nobody left who can play).
+ * Notifies every connected client with `room:closed` so they can show a
+ * message and return to the dashboard, detaches their sockets, frees the
+ * room name and the host's one-room slot (the room leaves the runtime map),
+ * and records the room as closed.
+ */
+async function closeRoom(io, room, reason = "host") {
+  if (room.game) clearTimeout(room.game.timerHandle);
+  if (room.game && room.game.sessionId) {
+    try {
+      await db.collections.sessions.update(room.game.sessionId, { status: "closed", endedAt: Date.now() });
+    } catch { /* best-effort */ }
+  }
+  io.to(room.code).emit("room:closed", { code: room.code, reason });
+  try {
+    const sockets = await io.in(room.code).fetchSockets();
+    for (const s of sockets) {
+      s.leave(room.code);
+      if (s.data.roomCode === room.code) s.data.roomCode = null;
+    }
+  } catch { /* best-effort */ }
+  try {
+    await Promise.all([...room.players.keys()].map(async (userId) => {
+      const member = await db.collections.roomMembers.findOne({ roomCode: room.code, userId, leftAt: 0 });
+      if (member) await db.collections.roomMembers.update(member.id, { leftAt: Date.now() });
+    }));
+  } catch { /* best-effort */ }
+  runtime.deleteRoom(room.code);
+  await persistRoomRecord({ ...room, status: "closed", players: new Map() }).catch(() => {});
+}
+
+
+
 async function removePlayer(io, room, userId, { explicit = false } = {}) {
   const player = room.players.get(userId);
   if (!player) return;
@@ -100,6 +134,12 @@ async function removePlayer(io, room, userId, { explicit = false } = {}) {
     if (room.game) clearTimeout(room.game.timerHandle);
     runtime.deleteRoom(room.code);
     await persistRoomRecord({ ...room, status: "closed", players: new Map() }).catch(() => {});
+    return;
+  }
+  if (gameActiveCount(room) === 0) {
+    // Only spectators remain — nobody can play, so the room closes for them
+    // too instead of lingering as a zombie with a spectator "host".
+    await closeRoom(io, room, "empty");
     return;
   }
   if (room.hostId === userId) {
@@ -175,6 +215,9 @@ function registerSocketHandlers(io) {
         roomName = `${roomName} (${code})`;
       }
       const passwordHash = password ? await bcrypt.hash(String(password), 10) : "";
+      // A room with a password is a PRIVATE room: unlisted, no spectators,
+      // and players join with the code + password. Only its hash is stored.
+      if (passwordHash) cleanSettings.isPublic = false;
       const room = runtime.createRoomRecord({
         code,
         name: roomName,
@@ -218,7 +261,19 @@ function registerSocketHandlers(io) {
           return reply({ ok: false, error: "Room is full." });
         }
       }
-      const spectator = !existing && room.status === "playing";
+      // Mid-game joins take a real seat directly when one is free (public
+      // rooms: anyone; private rooms: the password was verified above) —
+      // the new player enters the spin rotation from the next turn and the
+      // live turn is untouched. Only a FULL public game falls back to
+      // spectating; a full private room simply refuses (no spectators
+      // exist in private mode).
+      let spectator = false;
+      if (!existing && room.status === "playing") {
+        if (gameActiveCount(room) >= room.settings.maxPlayers) {
+          if (room.passwordHash) return reply({ ok: false, error: "Room is full." });
+          spectator = true;
+        }
+      }
       addPlayer(room, user, { spectator });
       socket.join(room.code);
       socket.data.roomCode = room.code;
@@ -248,11 +303,97 @@ function registerSocketHandlers(io) {
       await removePlayer(io, room, user.id, { explicit: true });
     });
 
+    // ---------- host closes the whole room for everyone ----------
+    socket.on("room:close", async (_payload, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      const room = runtime.getRoom(socket.data.roomCode);
+      if (!room) return reply({ ok: false, error: "Room not found." });
+      if (room.hostId !== user.id) {
+        return reply({ ok: false, error: "Only the host can close the room." });
+      }
+      await closeRoom(io, room, "host");
+      reply({ ok: true });
+    });
+
+    // ---------- watch a room as a spectator (no player seat) ----------
+    socket.on("room:watch", async ({ code, password } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      if (roomJoinRateLimited(user.id)) {
+        return reply({ ok: false, error: "Too many room join attempts. Please wait a minute." });
+      }
+      if (password && Buffer.byteLength(String(password), "utf8") > 72) {
+        return reply({ ok: false, error: "Room password must be 72 bytes or fewer." });
+      }
+      const room = runtime.getRoom(code);
+      if (!room) return reply({ ok: false, error: "Room not found." });
+      if (!room.isPublic || room.passwordHash) {
+        // Spectating is a public-room feature only. Private (password)
+        // rooms and unlisted rooms can never be watched.
+        return reply({ ok: false, error: "This room is private — spectators are not allowed." });
+      }
+      const existing = room.players.get(user.id);
+      if (existing && !existing.spectator) {
+        // Already a player in this room — just re-attach this socket.
+        socket.join(room.code);
+        socket.data.roomCode = room.code;
+        return reply({ ok: true, code: room.code, spectator: false });
+      }
+      if (!existing) {
+        if (room.passwordHash) {
+          const ok = password ? await bcrypt.compare(String(password), room.passwordHash) : false;
+          if (!ok) return reply({ ok: false, error: "Incorrect room password." });
+        }
+        const blockedByHost = await db.collections.blocks.findOne({ userId: room.hostId, blockedId: user.id });
+        const blockedHost = await db.collections.blocks.findOne({ userId: user.id, blockedId: room.hostId });
+        if (blockedByHost || blockedHost) {
+          return reply({ ok: false, error: "You cannot watch this room." });
+        }
+        // A user who is actively playing in another room must leave it
+        // first — one socket membership model, no split presence.
+        for (const other of runtime.allRooms()) {
+          if (other.code === room.code || !runtime.isActiveRoom(other)) continue;
+          const p = other.players.get(user.id);
+          if (p && !p.spectator) {
+            return reply({
+              ok: false,
+              errorCode: "playing-elsewhere",
+              error: "You are playing in another room. Leave it before watching this one.",
+            });
+          }
+        }
+      }
+      // If this socket was attached to a different room, detach cleanly
+      // (dropping a spectator seat there, if that is all it held).
+      const prevCode = socket.data.roomCode;
+      if (prevCode && prevCode !== room.code) {
+        socket.leave(prevCode);
+        socket.data.roomCode = null;
+        const prev = runtime.getRoom(prevCode);
+        if (prev) {
+          const pp = prev.players.get(user.id);
+          if (pp && pp.spectator) await removePlayer(io, prev, user.id, { explicit: true });
+        }
+      }
+      addPlayer(room, user, { spectator: true });
+      socket.join(room.code);
+      socket.data.roomCode = room.code;
+      await db.collections.roomMembers.create({
+        _id: newId(), roomCode: room.code, userId: user.id,
+        role: "spectator", joinedAt: Date.now(), leftAt: 0,
+      }).catch(() => {});
+      reply({ ok: true, code: room.code, spectator: true });
+      socket.emit("chat:history", await roomHistory(room.code));
+      const msg = await saveRoomMessage(room, null, `${user.username} is watching the room.`);
+      io.to(room.code).emit("chat:message", msg);
+      game.emitRoom(io, room);
+      void persistRoomRecord(room);
+    });
+
     socket.on("room:ready", ({ ready } = {}) => {
       const room = runtime.getRoom(socket.data.roomCode);
       if (!room || room.status !== "lobby") return;
       const p = room.players.get(user.id);
-      if (!p) return;
+      if (!p || p.spectator) return;
       p.ready = Boolean(ready);
       game.emitRoom(io, room);
     });
@@ -327,7 +468,9 @@ function registerSocketHandlers(io) {
     const reactBuckets = new Map();
     socket.on("game:react", ({ emoji } = {}) => {
       const r = inRoom();
-      if (!r || !r.players.has(user.id)) return;
+      if (!r) return;
+      const me = r.players.get(user.id);
+      if (!me || me.spectator) return;
       const now = Date.now();
       if (now - (reactBuckets.get(user.id) || 0) < 700) return;
       reactBuckets.set(user.id, now);
@@ -399,8 +542,9 @@ function registerSocketHandlers(io) {
     socket.on("rtc:join", ({ roomCode } = {}, ack) => {
       const reply = typeof ack === "function" ? ack : () => {};
       const room = runtime.getRoom(roomCode);
-      if (!room || !room.players.has(socket.user.id)) {
-        reply({ ok: false, error: "You are not a member of this room." });
+      const member = room ? room.players.get(socket.user.id) : null;
+      if (!room || !member || member.spectator) {
+        reply({ ok: false, error: "You are not a player in this room." });
         return;
       }
       const previousCode = socket.data.roomCode;

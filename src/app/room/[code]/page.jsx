@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   FiCheck, FiCopy, FiFlag, FiLogOut, FiMic, FiPause, FiPlay,
-  FiSkipForward, FiX,
+  FiSkipForward, FiX, FiXCircle,
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
@@ -160,14 +160,18 @@ export default function RoomPage() {
   const [now, setNow] = useState(Date.now());
   const [reportTarget, setReportTarget] = useState(null);
   const [reportReason, setReportReason] = useState("");
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const joinedRef = useRef(false);
+  // Set from the URL (?watch=1, e.g. from the Watch page) before joining:
+  // watch mode joins as a spectator instead of taking a player seat.
+  const watchModeRef = useRef(false);
 
   const doJoin = useCallback((sock, pw) => {
     sock.emit("room:join", { code, password: pw || undefined }, (res) => {
       if (!res?.ok) {
         if ((res?.error || "").toLowerCase().includes("password")) {
           setNeedPassword(true);
-          setJoinError(res.error);
+          setJoinError(t("room.wrongPassword"));
         } else {
           setJoinError(res?.error || "Could not join the room.");
         }
@@ -180,13 +184,37 @@ export default function RoomPage() {
     });
   }, [code, toast]);
 
+  const doWatch = useCallback((sock, pw) => {
+    sock.emit("room:watch", { code, password: pw || undefined }, (res) => {
+      if (!res?.ok) {
+        if ((res?.error || "").toLowerCase().includes("password")) {
+          setNeedPassword(true);
+          setJoinError(t("room.wrongPassword"));
+        } else {
+          setJoinError(res?.error || "Could not watch the room.");
+        }
+        return;
+      }
+      setNeedPassword(false);
+      setJoinError("");
+      joinedRef.current = true;
+      if (res.spectator) toast(t("room.watchingJoin"), "info");
+    });
+  }, [code, toast]);
+
+  const doEnter = useCallback((sock, pw) => {
+    if (watchModeRef.current) doWatch(sock, pw);
+    else doJoin(sock, pw);
+  }, [doJoin, doWatch]);
+
   useEffect(() => {
     if (!user) return;
+    watchModeRef.current = new URLSearchParams(window.location.search).get("watch") === "1";
     const sock = getSocket();
     setSocket(sock);
-    const onConnect = () => doJoin(sock, password);
+    const onConnect = () => doEnter(sock, password);
     sock.on("connect", onConnect);
-    if (sock.connected) doJoin(sock, password);
+    if (sock.connected) doEnter(sock, password);
     const onUpdate = (r) => setRoom(r);
     const onSpin = (e) => {
       if (e && typeof e.spinId === "number") {
@@ -204,6 +232,12 @@ export default function RoomPage() {
     const onEnded = (data) => setSummary(data);
     const onKicked = () => {
       toast(t("room.kicked"), "error");
+      router.push("/");
+    };
+    const onClosed = ({ reason } = {}) => {
+      // The server has already detached this socket from the room.
+      joinedRef.current = false;
+      toast(t(reason === "empty" ? "room.closedEmpty" : "room.closedByHost"), "info");
       router.push("/");
     };
     const onPreview = ({ card } = {}) => {
@@ -226,6 +260,7 @@ export default function RoomPage() {
     sock.on("game:reaction", onReaction);
     sock.on("game:ended", onEnded);
     sock.on("room:kicked", onKicked);
+    sock.on("room:closed", onClosed);
     sock.on("game:preview", onPreview);
     sock.on("game:preview-clear", onPreviewClear);
     return () => {
@@ -240,6 +275,7 @@ export default function RoomPage() {
       sock.off("game:reaction", onReaction);
       sock.off("game:ended", onEnded);
       sock.off("room:kicked", onKicked);
+      sock.off("room:closed", onClosed);
       sock.off("game:preview", onPreview);
       sock.off("game:preview-clear", onPreviewClear);
     };
@@ -331,7 +367,7 @@ export default function RoomPage() {
           <p className="mt-1 text-sm text-red-400">{joinError}</p>
           <input type="password" className="input mt-4" placeholder={t("room.roomPassword")}
             value={password} onChange={(e) => setPassword(e.target.value)} />
-          <button className="btn-primary mt-4 w-full" onClick={() => socket && doJoin(socket, password)}>
+          <button className="btn-primary mt-4 w-full" onClick={() => socket && doEnter(socket, password)}>
             {t("room.joinRoom")}
           </button>
           <button className="btn-ghost mt-2 w-full" onClick={() => router.push("/")}>{t("room.back")}</button>
@@ -363,6 +399,7 @@ export default function RoomPage() {
   const players = room.players;
   const active = players.filter((p) => !p.spectator);
   const mePlayer = players.find((p) => p.userId === me.id);
+  const iAmSpectator = Boolean(mePlayer?.spectator);
   const isHost = room.hostId === me.id;
   const current = g?.currentPlayerId ? players.find((p) => p.userId === g.currentPlayerId) : null;
   const isMyTurn = g?.currentPlayerId === me.id;
@@ -391,6 +428,13 @@ export default function RoomPage() {
   const leave = () => {
     socket?.emit("room:leave");
     router.push("/");
+  };
+
+  const closeRoom = () => {
+    setShowCloseConfirm(false);
+    // The server broadcasts room:closed to everyone (host included), which
+    // shows the message and navigates back to the dashboard.
+    socket?.emit("room:close", {}, () => {});
   };
 
   const toggleRecording = async () => {
@@ -478,6 +522,8 @@ export default function RoomPage() {
             Room <span className="font-mono font-bold text-white">{room.code}</span> · {t(`mode.${room.settings.mode}`)} ·{" "}
             {room.settings.language === "bn" ? "বাংলা" : room.settings.language === "en" ? "English" : "BN + EN"} ·{" "}
             {t("room.firstTo", { n: room.settings.winScore })}
+            {(room.spectatorCount || 0) > 0 && <> · 👁 {t("room.watchingCount", { n: room.spectatorCount })}</>}
+            {room.hasPassword && <> · 🔒 {t("room.privateRoom")}</>}
           </p>
         </div>
         <div className="ml-auto flex gap-2">
@@ -487,9 +533,18 @@ export default function RoomPage() {
               ? <button onClick={() => socket.emit("game:resume")} className="btn-secondary px-3 py-2 text-sm"><FiPlay /> {t("room.resume")}</button>
               : <button onClick={() => socket.emit("game:pause")} className="btn-ghost px-3 py-2 text-sm"><FiPause /> {t("room.pause")}</button>
           )}
+          {isHost && (
+            <button onClick={() => setShowCloseConfirm(true)} className="btn-ghost px-3 py-2 text-sm text-red-300"><FiXCircle /> {t("room.closeRoom")}</button>
+          )}
           <button onClick={leave} className="btn-ghost px-3 py-2 text-sm text-red-300"><FiLogOut /> {t("room.leave")}</button>
         </div>
       </div>
+
+      {iAmSpectator && (
+        <div className="mb-4 rounded-xl border border-cyan-300/20 bg-cyan-300/[.06] px-4 py-2.5 text-sm text-cyan-100">
+          {t("room.watchingBanner")}
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <div className="space-y-4">
@@ -535,7 +590,7 @@ export default function RoomPage() {
                   ))}
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2">
-                  {!isHost && mePlayer && (
+                  {!isHost && mePlayer && !mePlayer.spectator && (
                     <button
                       onClick={() => socket.emit("room:ready", { ready: !mePlayer.ready })}
                       className={mePlayer.ready ? "btn-ghost" : "btn-primary"}
@@ -614,6 +669,8 @@ export default function RoomPage() {
                   <div className="mt-4">
                     {isMyTurn ? (
                       <LoadingCard type={g.chosenType} />
+                    ) : iAmSpectator ? (
+                      <p className="text-center text-muted">{t("room.spectatorDealing", { name: current?.username || "" })}</p>
                     ) : (
                       <div className="mx-auto max-w-md text-center">
                         <p className="font-semibold">
@@ -979,15 +1036,17 @@ export default function RoomPage() {
 
           {/* reactions + scoreboard */}
           <div className="card p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-muted">{t("room.react")}</span>
-              {REACTIONS.map((e) => (
-                <button key={e} onClick={() => socket.emit("game:react", { emoji: e })}
-                  className="rounded-full bg-white/5 px-3 py-1.5 text-lg transition hover:scale-110 hover:bg-white/10">
-                  {e}
-                </button>
-              ))}
-            </div>
+            {!iAmSpectator && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-muted">{t("room.react")}</span>
+                {REACTIONS.map((e) => (
+                  <button key={e} onClick={() => socket.emit("game:react", { emoji: e })}
+                    className="rounded-full bg-white/5 px-3 py-1.5 text-lg transition hover:scale-110 hover:bg-white/10">
+                    {e}
+                  </button>
+                ))}
+              </div>
+            )}
             <motion.div layout className="mt-4 space-y-2">
               {[...active].sort((a, b) => b.score - a.score).map((p, rank) => (
                 <motion.div
@@ -1048,13 +1107,26 @@ export default function RoomPage() {
             </motion.div>
           </div>
 
-          <VoicePanel roomCode={room.code} meId={me.id} />
+          {!iAmSpectator && <VoicePanel roomCode={room.code} meId={me.id} />}
         </div>
 
         <div className="lg:sticky lg:top-24 lg:h-[calc(100vh-8rem)]">
-          <ChatPanel socket={socket} roomCode={room.code} meId={me.id} hostId={room.hostId} />
+          <ChatPanel socket={socket} roomCode={room.code} meId={me.id} hostId={room.hostId} readOnly={iAmSpectator} />
         </div>
       </div>
+
+      {showCloseConfirm && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
+          <div className="card w-full max-w-sm p-5">
+            <h3 className="font-bold">{t("room.closeConfirmTitle")}</h3>
+            <p className="mt-2 text-sm text-muted">{t("room.closeConfirmBody")}</p>
+            <div className="mt-4 flex gap-2">
+              <button className="btn-accent flex-1" onClick={closeRoom}>{t("room.closeConfirmBtn")}</button>
+              <button className="btn-ghost" onClick={() => setShowCloseConfirm(false)}>{t("room.cancel")}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {reportTarget && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
