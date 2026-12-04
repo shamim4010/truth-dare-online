@@ -66,13 +66,13 @@ function SettingsView() {
         <div className="mt-4 space-y-3">
           <label className="flex items-center justify-between text-sm">
             Notifications
-            <input type="checkbox" className="h-4 w-4 accent-violet-500"
+            <input type="checkbox" className="h-4 w-4 accent-primary"
               checked={settings.notifications}
               onChange={(e) => setSettings((s) => ({ ...s, notifications: e.target.checked }))} />
           </label>
           <label className="flex items-center justify-between text-sm">
             Sound effects
-            <input type="checkbox" className="h-4 w-4 accent-violet-500"
+            <input type="checkbox" className="h-4 w-4 accent-primary"
               checked={settings.sound}
               onChange={(e) => setSettings((s) => ({ ...s, sound: e.target.checked }))} />
           </label>

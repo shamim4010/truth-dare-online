@@ -5,12 +5,14 @@ const { optionalAuth } = require("../middleware/auth");
 const router = express.Router();
 
 /** Live public rooms (from the authoritative runtime store).
- *  Private rooms — unlisted or password-protected — never appear here:
- *  their name and host must not leak into any global list. */
+ *  Listing follows the room's Public/Private choice (isPublic) only:
+ *  private rooms never appear here, so their name and host do not leak.
+ *  A public room may still carry a password — it gates seat joins, not
+ *  listing — and publicRoomView exposes hasPassword for the lock badge. */
 router.get("/public", optionalAuth, (req, res) => {
   const rooms = runtime
     .allRooms()
-    .filter((r) => r.isPublic && !r.passwordHash)
+    .filter((r) => r.isPublic)
     .map((r) => runtime.publicRoomView(r));
   res.json({ rooms });
 });

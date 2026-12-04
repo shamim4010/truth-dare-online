@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  FiAward, FiFlag, FiGrid, FiLock, FiPlay, FiRotateCw, FiUsers,
+} from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -99,8 +102,8 @@ function AdminView() {
   if (denied) {
     return (
       <div className="card p-10 text-center">
-        <p className="text-4xl">🔒</p>
-        <p className="mt-2 font-semibold">Admin access required</p>
+        <FiLock className="mx-auto text-4xl text-muted" />
+        <p className="mt-3 font-semibold">Admin access required</p>
         <p className="mt-1 text-sm text-muted">Your account email must be listed in the server&apos;s ADMIN_EMAILS setting.</p>
       </div>
     );
@@ -127,17 +130,19 @@ function AdminView() {
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ["Total Users", stats.totalUsers, "👥"],
-              ["Games Played", stats.totalGames, "🎮"],
-              ["Online Now", stats.onlinePlayers, "🟢"],
-              ["Active Rooms", stats.activeRooms, "🚪"],
-              ["Games In Progress", stats.gamesInProgress, "🎡"],
-              ["Open Reports", stats.openReports, "🚩"],
-              ["Tournaments", stats.totalTournaments, "🏟️"],
-            ].map(([label, value, icon]) => (
+              ["Total Users", stats.totalUsers, FiUsers],
+              ["Games Played", stats.totalGames, FiPlay],
+              ["Online Now", stats.onlinePlayers, null],
+              ["Active Rooms", stats.activeRooms, FiGrid],
+              ["Games In Progress", stats.gamesInProgress, FiRotateCw],
+              ["Open Reports", stats.openReports, FiFlag],
+              ["Tournaments", stats.totalTournaments, FiAward],
+            ].map(([label, value, Icon]) => (
               <div key={label} className="card p-4">
-                <p className="text-2xl">{icon}</p>
-                <p className="mt-1 text-xl font-bold">{value}</p>
+                <p className="flex h-5 items-center text-primary">
+                  {Icon ? <Icon size={20} /> : <span className="status-dot" aria-hidden />}
+                </p>
+                <p className="tnum mt-2 text-xl font-bold">{value}</p>
                 <p className="text-xs text-muted">{label}</p>
               </div>
             ))}

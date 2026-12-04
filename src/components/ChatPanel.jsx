@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FiSend, FiTrash2 } from "react-icons/fi";
+import { FiEye, FiSend, FiTrash2 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 
@@ -139,8 +139,8 @@ export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = f
         <p className="pt-2 text-xs italic text-muted">{t("chat.typing", { names: typingNames.join(", ") })}</p>
       )}
       {readOnly ? (
-        <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-center text-xs text-muted">
-          👁 {t("chat.spectatorReadOnly")}
+        <p className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-center text-xs text-muted">
+          <FiEye size={13} /> {t("chat.spectatorReadOnly")}
         </p>
       ) : (
         <>

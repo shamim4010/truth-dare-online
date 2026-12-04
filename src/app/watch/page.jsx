@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { FiEye, FiPlay, FiRefreshCw, FiUsers } from "react-icons/fi";
+import { FiEye, FiLock, FiPlay, FiRefreshCw, FiUsers } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -44,7 +44,7 @@ function WatchList() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow mb-1">SPECTATE</p>
+          <p className="eyebrow mb-1">Spectate</p>
           <h1 className="text-2xl font-extrabold sm:text-3xl">{t("watch.title")}</h1>
           <p className="mt-2 max-w-xl text-sm text-zinc-300">{t("watch.subtitle")}</p>
         </div>
@@ -54,13 +54,13 @@ function WatchList() {
       <div className="card p-5">
         {loading && rooms.length === 0 && (
           <div className="grid gap-2 py-4" aria-label="Loading live rooms">
-            {[0, 1, 2].map((item) => <div key={item} className="h-[68px] animate-pulse rounded-2xl bg-white/[.045]" />)}
+            {[0, 1, 2].map((item) => <div key={item} className="skeleton h-[68px]" />)}
           </div>
         )}
         {!loading && error && rooms.length === 0 && (
           <div className="rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm">
             <p className="text-rose-200">{error}</p>
-            <button onClick={load} className="mt-3 text-xs font-bold text-violet-200 hover:text-white">Try again</button>
+            <button onClick={load} className="mt-3 text-xs font-bold text-primary hover:text-white">Try again</button>
           </div>
         )}
         {!loading && !error && rooms.length === 0 && (
@@ -73,18 +73,18 @@ function WatchList() {
           {rooms.map((r) => (
             <div key={r.code} className="room-row flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0">
-                <p className="truncate font-semibold">
-                  {r.name} {r.hasPassword && "🔒"}
+                <p className="flex items-center gap-1.5 truncate font-semibold">
+                  {r.name} {r.hasPassword && <FiLock size={13} className="shrink-0 text-muted" aria-label="Password required" />}
                   {r.status === "playing" ? (
-                    <span className="ml-2 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300">● {t("watch.live")}</span>
+                    <span className="ml-1 inline-flex shrink-0 items-center gap-1.5 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300"><span className="h-1.5 w-1.5 rounded-full bg-red-400" />{t("watch.live")}</span>
                   ) : (
-                    <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300">{t("watch.lobbyStatus")}</span>
+                    <span className="ml-1 shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300">{t("watch.lobbyStatus")}</span>
                   )}
                 </p>
                 <p className="text-xs text-muted">
                   {r.code} · {t(`mode.${r.mode}`)} · {t("watch.host", { name: r.hostName || "—" })} ·{" "}
                   {t("watch.players", { n: r.playerCount, max: r.maxPlayers })}
-                  {r.spectatorCount > 0 && <> · 👁 {t("watch.watching", { n: r.spectatorCount })}</>}
+                  {r.spectatorCount > 0 && <> · <FiEye size={12} className="inline" /> {t("watch.watching", { n: r.spectatorCount })}</>}
                 </p>
               </div>
               <div className="ml-auto flex -space-x-2">

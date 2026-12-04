@@ -14,7 +14,6 @@ module.exports = {
         muted: "#B3A4C2",
       },
       boxShadow: {
-        glow: "0 0 44px rgba(244,181,63,0.28)",
         card: "0 14px 44px rgba(7,2,12,0.55)",
       },
       fontFamily: {

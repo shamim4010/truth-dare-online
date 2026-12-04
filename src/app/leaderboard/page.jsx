@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FiAward } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -22,8 +23,8 @@ function Board() {
   if (rows.length === 0) {
     return (
       <div className="card p-10 text-center text-muted">
-        <p className="text-4xl">🏆</p>
-        <p className="mt-2">No games played yet. Be the first champion!</p>
+        <FiAward className="mx-auto text-4xl text-primary" />
+        <p className="mt-3">No games played yet. Be the first champion.</p>
       </div>
     );
   }
@@ -37,8 +38,10 @@ function Board() {
             row.user.id === me.id ? "bg-primary/10" : ""
           }`}
         >
-          <span className={`w-8 text-center font-black ${row.rank <= 3 ? "text-accent" : "text-muted"}`}>
-            {row.rank === 1 ? "🥇" : row.rank === 2 ? "🥈" : row.rank === 3 ? "🥉" : row.rank}
+          <span className={`tnum w-8 text-center font-extrabold ${
+            row.rank === 1 ? "text-primary" : row.rank === 2 ? "text-paper" : row.rank === 3 ? "text-[#C97E4E]" : "text-muted"
+          }`}>
+            {row.rank}
           </span>
           <Avatar user={row.user} size={38} />
           <div>

@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  FiCheck, FiCopy, FiFlag, FiLogOut, FiMic, FiPause, FiPlay,
-  FiSkipForward, FiX, FiXCircle,
+  FiAward, FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiLock, FiLogOut,
+  FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSkipForward,
+  FiTarget, FiTrendingUp, FiUpload, FiVideo, FiX, FiXCircle, FiZap,
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
@@ -24,6 +25,12 @@ import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api";
 
 const REACTIONS = ["❤️", "😂", "😮", "👏", "🔥", "🎉"];
+
+/** Small line icon for a card type: ice message for Truth, flare bolt for Dare. */
+function TypeIcon({ type, size = 14 }) {
+  const Icon = type === "truth" ? FiMessageCircle : FiZap;
+  return <Icon size={size} className="inline-block align-[-2px]" aria-hidden />;
+}
 
 function compressImage(file) {
   return new Promise((resolve, reject) => {
@@ -85,9 +92,9 @@ function LoadingCard({ type }) {
         <motion.div
           animate={{ rotateY: [0, 180, 360] }}
           transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
-          className="text-5xl"
+          className={`flex justify-center ${type === "truth" ? "text-secondary" : "text-accent"}`}
         >
-          {type === "truth" ? "💬" : "🔥"}
+          {type === "truth" ? <FiMessageCircle size={44} /> : <FiZap size={44} />}
         </motion.div>
         <p className="mt-4 font-semibold">
           {type === "truth" ? t("room.loadingTruth") : t("room.loadingDare")}
@@ -522,8 +529,8 @@ export default function RoomPage() {
             Room <span className="font-mono font-bold text-white">{room.code}</span> · {t(`mode.${room.settings.mode}`)} ·{" "}
             {room.settings.language === "bn" ? "বাংলা" : room.settings.language === "en" ? "English" : "BN + EN"} ·{" "}
             {t("room.firstTo", { n: room.settings.winScore })}
-            {(room.spectatorCount || 0) > 0 && <> · 👁 {t("room.watchingCount", { n: room.spectatorCount })}</>}
-            {room.hasPassword && <> · 🔒 {t("room.privateRoom")}</>}
+            {(room.spectatorCount || 0) > 0 && <> · <FiEye size={13} className="inline align-[-2px]" /> {t("room.watchingCount", { n: room.spectatorCount })}</>}
+            {room.hasPassword && <> · <FiLock size={12} className="inline align-[-2px]" /> {t("room.privateRoom")}</>}
           </p>
         </div>
         <div className="ml-auto flex gap-2">
@@ -616,8 +623,8 @@ export default function RoomPage() {
                 <div className="mb-2 flex items-center justify-between text-sm">
                   <span className="text-muted">{t("room.turn", { n: g.turnNumber })}</span>
                   {secondsLeft !== null && phase === "answering" && (
-                    <span className={`rounded-md px-2 py-0.5 font-mono ${secondsLeft <= 10 ? "bg-red-500/25 text-red-200" : "bg-white/5"}`}>
-                      ⏱ {secondsLeft}s
+                    <span className={`tnum rounded-md px-2 py-0.5 font-mono ${secondsLeft <= 10 ? "bg-red-500/25 text-red-200" : "bg-white/5"}`}>
+                      <FiClock size={12} className="inline align-[-2px]" /> {secondsLeft}s
                     </span>
                   )}
                   <span className="text-muted">
@@ -641,7 +648,7 @@ export default function RoomPage() {
                   <div className="mt-4 text-center">
                     {isHost ? (
                       <button onClick={() => socket.emit("game:spin")} className="btn-primary px-8 py-3 text-lg">
-                        🍾 {t("room.spinBottle")}
+                        <FiRotateCw /> {t("room.spinBottle")}
                       </button>
                     ) : (
                       <p className="text-muted">{t("room.waitingSpin")}</p>
@@ -655,8 +662,8 @@ export default function RoomPage() {
                       <>
                         <p className="mb-3 font-semibold">{t("room.pickedYou")}</p>
                         <div className="flex justify-center gap-3">
-                          <button onClick={() => socket.emit("game:choose-type", { type: "truth" })} className="btn-secondary px-8 py-3 text-lg">💬 {t("room.truth")}</button>
-                          <button onClick={() => socket.emit("game:choose-type", { type: "dare" })} className="btn-accent px-8 py-3 text-lg">🔥 {t("room.dare")}</button>
+                          <button onClick={() => socket.emit("game:choose-type", { type: "truth" })} className="btn-secondary px-8 py-3 text-lg"><FiMessageCircle /> {t("room.truth")}</button>
+                          <button onClick={() => socket.emit("game:choose-type", { type: "dare" })} className="btn-accent px-8 py-3 text-lg"><FiZap /> {t("room.dare")}</button>
                         </div>
                       </>
                     ) : (
@@ -676,7 +683,7 @@ export default function RoomPage() {
                         <p className="font-semibold">
                           {t("room.dealTitle", {
                             name: current?.username || "",
-                            type: g.chosenType === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`,
+                            type: g.chosenType === "truth" ? t("room.truth") : t("room.dare"),
                           })}
                         </p>
                         {/* Custom card creation — TOP */}
@@ -700,7 +707,7 @@ export default function RoomPage() {
                           disabled={customText.trim().length < 3}
                           className="btn-secondary mt-2 w-full"
                         >
-                          {g.chosenType === "truth" ? `📨 ${t("room.sendQuestion")}` : `📨 ${t("room.sendTask")}`}
+                          <FiSend /> {g.chosenType === "truth" ? t("room.sendQuestion") : t("room.sendTask")}
                         </button>
                         {/* Random card — BOTTOM: private preview, then send */}
                         <div className="my-3 flex items-center gap-3 text-xs text-muted">
@@ -708,12 +715,12 @@ export default function RoomPage() {
                         </div>
                         {preview ? (
                           <div className="rounded-2xl border border-primary/40 bg-primary/10 p-4 text-left">
-                            <p className="text-center text-xs font-bold uppercase tracking-widest text-muted">
+                            <p className="text-center text-xs font-bold text-muted">
                               {t("room.previewTitle")}
                             </p>
                             <p className="mt-2 text-center text-lg font-bold leading-snug">{preview.text}</p>
                             <p className="mt-1 text-center text-xs text-muted">
-                              {preview.type === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`}
+                              <TypeIcon type={preview.type} size={12} /> {preview.type === "truth" ? t("room.truth") : t("room.dare")}
                               {preview.category ? ` · ${preview.category}` : ""}
                             </p>
                             <CardMeta card={preview} className="mt-2" />
@@ -752,8 +759,8 @@ export default function RoomPage() {
                     className="mx-auto max-w-lg"
                   >
                     <PlayingCard key={`${g.turnNumber}-${g.card.text}`} type={g.card.type}>
-                      <p className="text-xs font-bold uppercase tracking-widest text-muted">
-                        {g.card.type === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`} · {t("room.cardFor", { name: current?.username || "" })}
+                      <p className="text-xs font-bold text-muted">
+                        <TypeIcon type={g.card.type} size={12} /> {g.card.type === "truth" ? t("room.truth") : t("room.dare")} · {t("room.cardFor", { name: current?.username || "" })}
                         {g.card.source === "custom" ? ` · ${t("room.customCard")}` : g.card.category ? ` · ${g.card.category}` : ""}
                         {` · ${t(`medium.${cardMedium}`)}`}
                       </p>
@@ -812,7 +819,7 @@ export default function RoomPage() {
                             )}
                             {subMedium === "photo" && (
                               <label className="btn-ghost w-full cursor-pointer">
-                                📷 {proofData ? t("room.changePhoto") : t("room.uploadPhoto")}
+                                <FiCamera /> {proofData ? t("room.changePhoto") : t("room.uploadPhoto")}
                                 <input
                                   type="file"
                                   accept="image/*"
@@ -823,7 +830,7 @@ export default function RoomPage() {
                             )}
                             {subMedium === "video" && (
                               <label className="btn-ghost w-full cursor-pointer">
-                                🎥 {proofData ? t("room.changeVideo") : t("room.uploadVideo")}
+                                <FiVideo /> {proofData ? t("room.changeVideo") : t("room.uploadVideo")}
                                 <input
                                   type="file"
                                   accept="video/*"
@@ -842,7 +849,7 @@ export default function RoomPage() {
                                   <FiMic /> {recording ? t("room.recording") : proofData ? t("room.rerecord") : t("room.record")}
                                 </button>
                                 <label className="btn-ghost w-full cursor-pointer">
-                                  📁 {t("room.uploadAudio")}
+                                  <FiUpload /> {t("room.uploadAudio")}
                                   <input
                                     type="file"
                                     accept="audio/*"
@@ -892,11 +899,11 @@ export default function RoomPage() {
                     className="mx-auto max-w-lg"
                   >
                     <div className="rounded-3xl border border-amber-300/40 bg-gradient-to-br from-amber-400/15 to-surface2 p-6 shadow-card">
-                      <p className="text-center text-xs font-bold uppercase tracking-widest text-amber-200">
+                      <p className="text-center text-xs font-bold text-amber-200">
                         {t("room.answerBoard")}
                       </p>
                       <p className="mt-2 text-center text-sm text-muted">
-                        {g.card.type === "truth" ? `💬 ${t("room.truth")}` : `🔥 ${t("room.dare")}`} · {t("room.cardFor", { name: current?.username || "" })}
+                        <TypeIcon type={g.card.type} size={13} /> {g.card.type === "truth" ? t("room.truth") : t("room.dare")} · {t("room.cardFor", { name: current?.username || "" })}
                       </p>
                       <p className="mt-2 text-center text-lg font-bold leading-snug">{g.card.text}</p>
                       <p className="mt-2 text-center text-xs font-semibold text-amber-200/90">
@@ -905,7 +912,7 @@ export default function RoomPage() {
                         })}
                       </p>
                       <div className="mt-5 rounded-2xl bg-black/25 p-4">
-                        <p className="mb-2 text-center text-xs font-semibold uppercase tracking-wide text-muted">
+                        <p className="mb-2 text-center text-xs font-semibold text-muted">
                           {g.submission.kind === "answer"
                             ? t("room.submittedAnswer", { name: current?.username || "" })
                             : t("room.submittedProof", { name: current?.username || "" })}
@@ -973,7 +980,7 @@ export default function RoomPage() {
             {room.status === "finished" && (
               <div className="text-center">
                 <Confetti />
-                <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-6xl">🏆</motion.div>
+                <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex justify-center text-primary"><FiAward size={60} /></motion.div>
                 <h2 className="mt-3 text-2xl font-extrabold">
                   {summary?.winnerId
                     ? t("room.wins", { name: players.find((p) => p.userId === summary.winnerId)?.username || "Someone" })
@@ -984,8 +991,8 @@ export default function RoomPage() {
                     <div key={s.userId} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-2">
                       <span className="w-6 font-bold text-muted">#{i + 1}</span>
                       <span className="font-semibold">{s.username}</span>
-                      <span className="ml-auto text-sm text-muted">
-                        💬 {s.truths} · 🔥 {s.dares} · ⏭ {s.skips} · <b className="text-white">{s.score} {t("room.pts")}</b>
+                      <span className="tnum ml-auto text-sm text-muted">
+                        <FiMessageCircle size={12} className="inline align-[-2px]" /> {s.truths} · <FiZap size={12} className="inline align-[-2px]" /> {s.dares} · <FiSkipForward size={12} className="inline align-[-2px]" /> {s.skips} · <b className="text-white">{s.score} {t("room.pts")}</b>
                       </span>
                     </div>
                   ))}
@@ -996,8 +1003,8 @@ export default function RoomPage() {
                     <div className="grid gap-2 sm:grid-cols-2">
                       {summary.titles.map((ti) => (
                         <div key={ti.key} className="title-chip">
-                          <span className="text-lg" aria-hidden>
-                            {ti.key === "truthKing" ? "💬" : ti.key === "daredevil" ? "🔥" : ti.key === "streaker" ? "⚡" : "🎯"}
+                          <span className="text-primary" aria-hidden>
+                            {ti.key === "truthKing" ? <FiMessageCircle size={18} /> : ti.key === "daredevil" ? <FiZap size={18} /> : ti.key === "streaker" ? <FiTrendingUp size={18} /> : <FiTarget size={18} />}
                           </span>
                           <span className="min-w-0">
                             <span className="block text-xs text-muted">{t(`title.${ti.key}`)}</span>
@@ -1017,7 +1024,7 @@ export default function RoomPage() {
                     <div className="mt-2 max-h-56 space-y-1 overflow-y-auto pr-1">
                       {g.history.map((h, i) => (
                         <p key={i} className="rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs">
-                          #{h.turnNumber} {h.username} · {h.type === "truth" ? "💬" : "🔥"} {h.cardText}
+                          #{h.turnNumber} {h.username} · <TypeIcon type={h.type} size={11} /> {h.cardText}
                           {h.answer && <span className="block text-muted">→ {h.answer}</span>}
                           <span className="text-muted"> · {h.outcome} {h.points ? `(${h.points > 0 ? "+" : ""}${h.points})` : ""}</span>
                         </p>
@@ -1041,7 +1048,7 @@ export default function RoomPage() {
                 <span className="text-sm font-semibold text-muted">{t("room.react")}</span>
                 {REACTIONS.map((e) => (
                   <button key={e} onClick={() => socket.emit("game:react", { emoji: e })}
-                    className="rounded-full bg-white/5 px-3 py-1.5 text-lg transition hover:scale-110 hover:bg-white/10">
+                    className="rounded-full bg-white/5 px-3 py-1.5 text-lg transition-colors hover:bg-white/10">
                     {e}
                   </button>
                 ))}
@@ -1055,8 +1062,8 @@ export default function RoomPage() {
                   key={p.userId}
                   className={`score-row ${rank === 0 && p.score > 0 ? "is-leader" : ""} ${p.userId === g?.currentPlayerId ? "is-turn" : ""}`}
                 >
-                  <span className="w-5 text-center text-xs font-bold text-muted">
-                    {rank === 0 && p.score > 0 ? "👑" : rank + 1}
+                  <span className={`tnum w-5 text-center text-xs font-bold ${rank === 0 && p.score > 0 ? "text-primary" : "text-muted"}`}>
+                    {rank + 1}
                   </span>
                   <Avatar user={p} size={30} />
                   <span className="w-24 truncate text-sm font-medium sm:w-28">
@@ -1065,7 +1072,7 @@ export default function RoomPage() {
                   </span>
                   <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
                     <motion.div
-                      className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                      className="h-full rounded-full bg-primary"
                       initial={false}
                       animate={{ width: `${Math.min(100, (p.score / room.settings.winScore) * 100)}%` }}
                       transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
@@ -1079,7 +1086,7 @@ export default function RoomPage() {
                       className="streak-badge"
                       title={t("pts.streakN", { n: p.streak })}
                     >
-                      🔥{p.streak}
+                      <FiZap size={11} />{p.streak}
                     </motion.span>
                   )}
                   <span className="w-16 text-right text-sm font-bold">

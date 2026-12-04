@@ -96,10 +96,8 @@ function LoginForm() {
   return (
     <div className="mx-auto max-w-md py-7 sm:py-12">
       <div className="auth-shell p-6 sm:p-8">
-        <h1 className="text-center text-3xl font-extrabold">
-          <span className="bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
-            TRUTH &amp; DARE
-          </span>
+        <h1 className="text-center text-3xl font-extrabold text-paper">
+          TRUTH <span className="text-primary">&amp;</span> DARE
         </h1>
         <p className="mt-2 text-center text-sm text-muted">{t("auth.loginTagline")}</p>
         <div className="mt-3 flex justify-center"><LangToggle /></div>

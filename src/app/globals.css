@@ -28,10 +28,11 @@ body {
   color: var(--paper);
   font-family: var(--font-display), var(--font-bn), ui-sans-serif, system-ui, sans-serif;
   background: var(--ink);
+  /* One quiet source of light: the amber lamp above the table. The ice and
+     flare washes that used to sit behind every screen are gone — colour
+     belongs to the bottle, the cards and the two choice buttons. */
   background-image:
-    radial-gradient(ellipse 900px 520px at 50% -10%, rgba(244,181,63,.12), transparent 66%),
-    radial-gradient(ellipse 600px 480px at 0% 40%, rgba(127,208,255,.07), transparent 65%),
-    radial-gradient(ellipse 600px 480px at 100% 60%, rgba(255,85,53,.08), transparent 65%);
+    radial-gradient(ellipse 900px 520px at 50% -10%, rgba(244,181,63,.1), transparent 66%);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   padding-bottom: env(safe-area-inset-bottom);
@@ -87,26 +88,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .text-muted { color: var(--muted); }
 .bg-bg { background-color: var(--ink); }
-.text-gradient { background: linear-gradient(100deg, #FFD98A 0%, #F4B53F 45%, #FF7656 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.eyebrow { color: var(--amber); font-size: .72rem; font-weight: 700; letter-spacing: .06em; }
+.eyebrow { color: var(--amber); font-size: .8rem; font-weight: 600; letter-spacing: .01em; }
+.tnum, .stat-tile, .score-row, .award-panel { font-variant-numeric: tabular-nums; }
 .status-dot { width: 8px; height: 8px; border-radius: 999px; background: #5BE3A0; box-shadow: 0 0 0 4px rgba(91,227,160,.12); }
 
 /* Header + navigation */
 .app-header { background: rgba(23,12,31,.82); border-bottom: 1px solid var(--line); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); padding-top: env(safe-area-inset-top); }
-.brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; color: var(--ink); background: linear-gradient(145deg, #FFCB5C, #F4B53F); box-shadow: 0 4px 0 #B5791A; }
+.brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; color: var(--ink); background: var(--amber); box-shadow: 0 2px 0 #B5791A; }
 .nav-link { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border: 1px solid transparent; border-radius: 10px; padding: 9px 11px; color: #b9abc9; font-size: 13px; font-weight: 600; transition: .2s ease; }
 .nav-link:hover { color: #fff; background: rgba(244,234,219,.07); }
 .nav-link.active { color: var(--ink); background: var(--amber); }
 
 /* Landing hero: the 3D bottle is the memorable thing */
-.hero-stage { position: relative; isolation: isolate; overflow: hidden; min-height: 560px; border: 1px solid var(--line); border-radius: 28px; background: radial-gradient(ellipse at 50% 85%, rgba(244,181,63,.14), transparent 60%), linear-gradient(170deg, #26153A, #170C1F 70%); box-shadow: 0 30px 80px rgba(7,2,12,.5); }
+.hero-stage { position: relative; isolation: isolate; overflow: hidden; min-height: 700px; border: 1px solid var(--line); border-radius: 28px; background: radial-gradient(ellipse at 50% 85%, rgba(244,181,63,.14), transparent 60%), linear-gradient(170deg, #26153A, #170C1F 70%); box-shadow: 0 30px 80px rgba(7,2,12,.5); }
 .hero-copy { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; padding: 36px 24px; pointer-events: none; }
 .hero-copy a, .hero-copy button { pointer-events: auto; }
 .hero-title { font-size: clamp(2.9rem, 11vw, 5.6rem); font-weight: 800; line-height: .92; letter-spacing: -.045em; color: var(--paper); text-shadow: 0 4px 30px rgba(7,2,12,.6); }
 .hero-amp { display: inline-block; margin: 0 .06em; color: var(--amber); transform: translateY(-.03em) rotate(-8deg); }
 .hero-canvas { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 50%; }
-.hero-fallback { position: absolute; inset: 0; z-index: 0; background: radial-gradient(circle at 70% 60%, rgba(255,85,53,.18), transparent 42%), radial-gradient(circle at 25% 70%, rgba(127,208,255,.14), transparent 40%); }
-.hero-stage { min-height: 700px; }
+.hero-fallback { position: absolute; inset: 0; z-index: 0; background: radial-gradient(circle at 62% 62%, rgba(244,181,63,.16), transparent 46%), radial-gradient(circle at 25% 70%, rgba(127,208,255,.1), transparent 40%); }
 @media (min-width: 900px) {
   .hero-copy { padding: 64px 56px; max-width: 46%; }
   .hero-stage { min-height: 600px; }
@@ -114,7 +114,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 /* Room + game */
-.dashboard-hero { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(120deg, rgba(244,181,63,.12), rgba(36,20,50,.9) 45%, rgba(127,208,255,.08)); }
+.dashboard-hero { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(120deg, rgba(244,181,63,.1), rgba(36,20,50,.92) 55%); }
 .stat-tile { border: 1px solid var(--line); border-radius: 14px; background: rgba(244,234,219,.04); padding: 14px 16px; }
 .room-row { border: 1px solid var(--line); border-radius: 14px; background: rgba(244,234,219,.03); transition: .2s ease; }
 .room-row:hover { background: rgba(244,234,219,.07); border-color: rgba(244,181,63,.35); }
@@ -133,7 +133,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Auth */
 .auth-shell { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(160deg, rgba(47,27,66,.94), rgba(20,10,28,.97)); box-shadow: 0 25px 80px rgba(7,2,12,.5); }
-.auth-shell::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--ice), var(--amber), var(--flare)); }
+.auth-shell::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--amber); }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: rgba(244,234,219,.03); }

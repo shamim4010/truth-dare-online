@@ -76,7 +76,7 @@ export default function AwardPanel({ award }) {
       <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
         <span className="font-semibold">{t("pts.total")}</span>
         <motion.span
-          className={`text-2xl font-extrabold ${positive ? "text-gradient" : "text-accent"}`}
+          className={`text-2xl font-extrabold ${positive ? "text-primary" : "text-accent"}`}
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: 0.2 + rows.length * 0.14, type: "spring", stiffness: 260, damping: 18 }}

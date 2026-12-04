@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
-import { FiPlay, FiPlus, FiRefreshCw, FiUsers, FiZap } from "react-icons/fi";
+import { FiAward, FiGlobe, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiUsers, FiZap } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -36,9 +36,9 @@ function Landing() {
   useEffect(() => setGl(webglSupported()), []);
   const show3d = gl && quality !== "off";
   const features = [
-    { icon: "🎡", title: t("land.f1t"), body: t("land.f1b") },
-    { icon: "🃏", title: t("land.f2t"), body: t("land.f2b") },
-    { icon: "🏆", title: t("land.f3t"), body: t("land.f3b") },
+    { icon: FiRotateCw, title: t("land.f1t"), body: t("land.f1b") },
+    { icon: FiLayers, title: t("land.f2t"), body: t("land.f2b") },
+    { icon: FiAward, title: t("land.f3t"), body: t("land.f3b") },
   ];
   return (
     <div className="mx-auto max-w-6xl py-4 sm:py-8">
@@ -59,7 +59,9 @@ function Landing() {
       <section className="mt-5 grid gap-4 sm:grid-cols-3">
         {features.map((feature) => (
           <article key={feature.title} className="card card-hover p-5 sm:p-6">
-            <div className="mb-4 text-3xl" aria-hidden>{feature.icon}</div>
+            <div className="mb-4 grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-primary" aria-hidden>
+              <feature.icon size={20} />
+            </div>
             <h2 className="font-bold text-white">{feature.title}</h2>
             <p className="mt-2 text-sm leading-6 text-muted">{feature.body}</p>
           </article>
@@ -84,7 +86,7 @@ function Dashboard() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState(null); // { kind: "own" | "taken", code?, name? }
   const [form, setForm] = useState({
-    name: "", password: "", isPublic: true, maxPlayers: 8, mode: "classic",
+    name: "", password: "", visibility: "public", maxPlayers: 8, mode: "classic",
     language: "mixed", difficulty: "mixed", turnTimerSec: 0, skipLimit: 3,
     winScore: 50, categories: [],
   });
@@ -119,10 +121,13 @@ function Dashboard() {
     setCreating(true);
     setCreateError(null);
     const sock = getSocket();
+    const { visibility, ...rest } = form;
     const payload = {
       name: form.name.trim(),
       password: form.password || undefined,
-      settings: { ...form, isPublic: form.isPublic },
+      // Room type alone decides listing + spectating; the password (if any)
+      // independently gates seat joins, in public rooms too.
+      settings: { ...rest, isPublic: visibility === "public" },
     };
     let settled = false;
     const finish = (res) => {
@@ -151,7 +156,7 @@ function Dashboard() {
     const open = rooms.find((r) => r.status === "lobby" && !r.hasPassword && r.playerCount < r.maxPlayers);
     if (open) router.push(`/room/${open.code}`);
     else {
-      toast("No open rooms right now — creating one for you!", "info");
+      toast("No open rooms right now — creating one for you.", "info");
       setShowCreate(true);
     }
   };
@@ -170,19 +175,19 @@ function Dashboard() {
     <div className="space-y-6">
       <section className="dashboard-hero flex flex-wrap items-center justify-between gap-5 px-5 py-6 sm:px-7 sm:py-7">
         <div className="relative z-10">
-          <p className="eyebrow mb-2">YOUR GAME SPACE</p>
+          <p className="eyebrow mb-2">Your game space</p>
           <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: user.username })}</h1>
-          <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · 🪙 {user.stats?.coins || 0}</p>
+          <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · {user.stats?.coins || 0} {t("dash.coins")}</p>
         </div>
         <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
-          <div className="stat-tile text-center"><p className="text-xl font-black text-cyan-300">{stats?.onlinePlayers ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
-          <div className="stat-tile text-center"><p className="text-xl font-black text-violet-300">{stats?.activeRooms ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
-          <div className="stat-tile text-center"><p className="text-xl font-black text-pink-300">{stats?.gamesInProgress ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{stats?.onlinePlayers ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{stats?.activeRooms ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{stats?.gamesInProgress ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
         </div>
       </section>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow mb-1">DISCOVER & PLAY</p>
+          <p className="eyebrow mb-1">Discover and play</p>
           <h2 className="text-xl font-extrabold sm:text-2xl">{t("dash.publicRooms")}</h2>
         </div>
         <span className="text-xs text-muted">Live room list · refreshes automatically</span>
@@ -215,6 +220,27 @@ function Dashboard() {
             <div>
               <label className="label">{t("dash.passwordOpt")}</label>
               <input className="input" type="password" maxLength={40} placeholder={t("dash.passwordPh")} value={form.password} onChange={set("password")} />
+            </div>
+            <div>
+              <label className="label">{t("dash.roomType")}</label>
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/30 p-1" role="group" aria-label={t("dash.roomType")}>
+                {[
+                  { value: "public", icon: FiGlobe, label: t("dash.typePublic") },
+                  { value: "private", icon: FiLock, label: t("dash.typePrivate") },
+                ].map(({ value, icon: Icon, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={form.visibility === value}
+                    onClick={() => setForm((f) => ({ ...f, visibility: value }))}
+                    className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors ${
+                      form.visibility === value ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"
+                    }`}
+                  >
+                    <Icon size={15} /> {label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="label">{t("dash.mode")}</label>
@@ -271,11 +297,7 @@ function Dashboard() {
               </div>
             </div>
           )}
-          <label className="mt-4 flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.isPublic} onChange={set("isPublic")} className="h-4 w-4 accent-violet-500" />
-            {t("dash.publicRoom")}
-          </label>
-          <p className="mt-1.5 text-xs text-muted">{t("dash.modeHint")}</p>
+          <p className="mt-4 text-xs leading-5 text-muted">{t("dash.modeHint")}</p>
           {createError?.kind === "own" && (
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/20 bg-amber-400/[.06] p-4 text-sm">
               <p className="min-w-0 flex-1 text-amber-100">{t("dash.errAlreadyRoom", { name: createError.name, code: createError.code })}</p>
@@ -304,13 +326,13 @@ function Dashboard() {
           </div>
           {roomsLoading && rooms.length === 0 && (
             <div className="grid gap-2 py-4" aria-label="Loading public rooms">
-              {[0, 1, 2].map((item) => <div key={item} className="h-[68px] animate-pulse rounded-2xl bg-white/[.045]" />)}
+              {[0, 1, 2].map((item) => <div key={item} className="skeleton h-[68px]" />)}
             </div>
           )}
           {!roomsLoading && roomsError && rooms.length === 0 && (
             <div className="rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm">
               <p className="text-rose-200">{roomsError}</p>
-              <button onClick={loadRooms} className="mt-3 text-xs font-bold text-violet-200 hover:text-white">Try again</button>
+              <button onClick={loadRooms} className="mt-3 text-xs font-bold text-primary hover:text-white">Try again</button>
             </div>
           )}
           {!roomsLoading && !roomsError && rooms.length === 0 && (
@@ -323,7 +345,7 @@ function Dashboard() {
             {rooms.map((r) => (
               <div key={r.code} className="room-row flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{r.name} {r.hasPassword && "🔒"}</p>
+                  <p className="flex items-center gap-1.5 truncate font-semibold">{r.name} {r.hasPassword && <FiLock size={13} className="shrink-0 text-muted" aria-label="Password required" />}</p>
                   <p className="text-xs text-muted">
                     {r.code} · {t(`mode.${r.mode}`)} · {r.status === "playing" ? t("dash.inGameStatus") : t("dash.lobbyStatus")} · {r.playerCount}/{r.maxPlayers} {t("dash.playersCount")}
                   </p>

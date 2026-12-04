@@ -30,13 +30,13 @@ export function LangToggle() {
     <div className="flex overflow-hidden rounded-full border border-white/10 text-xs font-bold" role="group" aria-label="Language">
       <button
         onClick={() => setLang("en")}
-        className={`px-2.5 py-1.5 transition ${lang === "en" ? "bg-primary text-white" : "text-muted hover:text-white"}`}
+        className={`px-2.5 py-1.5 transition ${lang === "en" ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"}`}
       >
         EN
       </button>
       <button
         onClick={() => setLang("bn")}
-        className={`px-2.5 py-1.5 transition ${lang === "bn" ? "bg-primary text-white" : "text-muted hover:text-white"}`}
+        className={`px-2.5 py-1.5 transition ${lang === "bn" ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"}`}
       >
         বাং
       </button>
@@ -85,9 +85,9 @@ export default function Navbar() {
   return (
     <header className="app-header sticky top-0 z-50">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-base font-black tracking-tight">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-base font-extrabold tracking-tight text-paper">
           <span className="brand-mark"><FiGift size={17} /></span>
-          <span className="text-gradient">TRUTH <span className="text-white/65">&amp;</span> DARE</span>
+          <span>TRUTH <span className="text-primary">&amp;</span> DARE</span>
         </Link>
         <nav className="ml-4 hidden items-center gap-1 lg:flex">
           {LINKS.map(({ href, labelKey, icon: Icon }) => (

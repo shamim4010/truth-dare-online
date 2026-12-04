@@ -215,9 +215,10 @@ function registerSocketHandlers(io) {
         roomName = `${roomName} (${code})`;
       }
       const passwordHash = password ? await bcrypt.hash(String(password), 10) : "";
-      // A room with a password is a PRIVATE room: unlisted, no spectators,
-      // and players join with the code + password. Only its hash is stored.
-      if (passwordHash) cleanSettings.isPublic = false;
+      // Visibility and password are independent: settings.isPublic (the
+      // host's Public/Private choice) alone controls listing + spectating,
+      // while a password — only its hash is stored — gates SEAT joins in
+      // either kind of room. Setting a password never changes visibility.
       const room = runtime.createRoomRecord({
         code,
         name: roomName,
@@ -261,16 +262,16 @@ function registerSocketHandlers(io) {
           return reply({ ok: false, error: "Room is full." });
         }
       }
-      // Mid-game joins take a real seat directly when one is free (public
-      // rooms: anyone; private rooms: the password was verified above) —
-      // the new player enters the spin rotation from the next turn and the
-      // live turn is untouched. Only a FULL public game falls back to
+      // Mid-game joins take a real seat directly when one is free (any
+      // room whose password, if one is set, was verified above) — the new
+      // player enters the spin rotation from the next turn and the live
+      // turn is untouched. Only a FULL public game falls back to
       // spectating; a full private room simply refuses (no spectators
       // exist in private mode).
       let spectator = false;
       if (!existing && room.status === "playing") {
         if (gameActiveCount(room) >= room.settings.maxPlayers) {
-          if (room.passwordHash) return reply({ ok: false, error: "Room is full." });
+          if (!room.isPublic) return reply({ ok: false, error: "Room is full." });
           spectator = true;
         }
       }
@@ -326,9 +327,10 @@ function registerSocketHandlers(io) {
       }
       const room = runtime.getRoom(code);
       if (!room) return reply({ ok: false, error: "Room not found." });
-      if (!room.isPublic || room.passwordHash) {
-        // Spectating is a public-room feature only. Private (password)
-        // rooms and unlisted rooms can never be watched.
+      if (!room.isPublic) {
+        // Spectating is a public-room feature only. Private rooms can
+        // never be watched. A password on a PUBLIC room gates seats, not
+        // spectating, so it plays no part here.
         return reply({ ok: false, error: "This room is private — spectators are not allowed." });
       }
       const existing = room.players.get(user.id);
@@ -339,10 +341,6 @@ function registerSocketHandlers(io) {
         return reply({ ok: true, code: room.code, spectator: false });
       }
       if (!existing) {
-        if (room.passwordHash) {
-          const ok = password ? await bcrypt.compare(String(password), room.passwordHash) : false;
-          if (!ok) return reply({ ok: false, error: "Incorrect room password." });
-        }
         const blockedByHost = await db.collections.blocks.findOne({ userId: room.hostId, blockedId: user.id });
         const blockedHost = await db.collections.blocks.findOne({ userId: user.id, blockedId: room.hostId });
         if (blockedByHost || blockedHost) {

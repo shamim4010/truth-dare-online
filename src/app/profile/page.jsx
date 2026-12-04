@@ -1,20 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  FiAward, FiDisc, FiMessageCircle, FiPlay, FiSkipForward, FiStar, FiTrendingUp, FiZap,
+} from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 
 const STAT_ROWS = [
-  ["gamesPlayed", "Games Played", "🎮"],
-  ["gamesWon", "Games Won", "🏆"],
-  ["truthsAnswered", "Truths Answered", "💬"],
-  ["daresCompleted", "Dares Completed", "🔥"],
-  ["skipsUsed", "Skips Used", "⏭"],
-  ["totalScore", "Total Points", "💎"],
-  ["bestStreak", "Best Win Streak", "⚡"],
-  ["coins", "Coins", "🪙"],
+  ["gamesPlayed", "Games Played", FiPlay],
+  ["gamesWon", "Games Won", FiAward],
+  ["truthsAnswered", "Truths Answered", FiMessageCircle],
+  ["daresCompleted", "Dares Completed", FiZap],
+  ["skipsUsed", "Skips Used", FiSkipForward],
+  ["totalScore", "Total Points", FiStar],
+  ["bestStreak", "Best Win Streak", FiTrendingUp],
+  ["coins", "Coins", FiDisc],
 ];
 
 function ProfileView() {
@@ -73,17 +76,17 @@ function ProfileView() {
               <span>{xpIntoLevel}/100 XP to level {level + 1}</span>
             </div>
             <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-primary to-accent" style={{ width: `${xpIntoLevel}%` }} />
+              <div className="h-full rounded-full bg-primary" style={{ width: `${xpIntoLevel}%` }} />
             </div>
           </div>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {STAT_ROWS.map(([key, label, icon]) => (
+        {STAT_ROWS.map(([key, label, Icon]) => (
           <div key={key} className="card p-4">
-            <p className="text-2xl">{icon}</p>
-            <p className="mt-1 text-xl font-bold">{stats[key] || 0}</p>
+            <p className="text-primary"><Icon size={20} /></p>
+            <p className="tnum mt-2 text-xl font-bold">{stats[key] || 0}</p>
             <p className="text-xs text-muted">{label}</p>
           </div>
         ))}
@@ -97,7 +100,7 @@ function ProfileView() {
         <div className="mt-3 flex flex-wrap gap-2">
           {(data.achievements || []).map((a) => (
             <span key={a.id} className="flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-sm" title={a.def?.description || ""}>
-              <span>{a.def?.icon || "🏅"}</span> {a.def?.name || a.achievementKey}
+              <span className="text-primary">{a.def?.icon || <FiAward size={14} />}</span> {a.def?.name || a.achievementKey}
             </span>
           ))}
         </div>
