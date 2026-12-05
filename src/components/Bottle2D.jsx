@@ -40,7 +40,8 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
 
   return (
     <div className="relative mx-auto h-[300px] w-[300px] sm:h-[340px] sm:w-[340px]">
-      <div className="absolute inset-0 rounded-full border border-dashed border-white/15 bg-white/[0.02]" />
+      <div className="absolute inset-0 rounded-full border border-dashed border-primary/25 bg-white/[0.02]" />
+      <div className="absolute inset-6 rounded-full border border-white/[0.05]" aria-hidden />
       {players.map((p, i) => {
         const angle = i * per;
         const isCurrent = p.userId === currentPlayerId;
@@ -51,16 +52,16 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
             style={{ transform: `rotate(${angle}deg) translateY(-128px) rotate(${-angle}deg) translate(-50%, -50%)` }}
           >
             <div
-              className={`flex -translate-x-1/2 flex-col items-center gap-1 transition ${
+              className={`flex -translate-x-1/2 flex-col items-center gap-1 transition-transform duration-300 ease-out ${
                 isCurrent ? "scale-110" : ""
               }`}
               style={{ transform: "translateX(-50%)" }}
             >
-              <div className={`rounded-full ${isCurrent ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : ""}`}>
+              <div className={`rounded-full transition-shadow duration-300 ${isCurrent ? "ring-2 ring-secondary ring-offset-2 ring-offset-bg" : ""}`}>
                 <Avatar user={p} size={44} />
               </div>
-              <span className={`max-w-[76px] truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
-                isCurrent ? "bg-accent text-white" : "bg-black/50 text-zinc-200"
+              <span className={`max-w-[76px] truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors duration-200 ${
+                isCurrent ? "bg-secondary font-bold text-[#06202E]" : "bg-black/50 text-zinc-200"
               }`}>
                 {p.username}
               </span>
@@ -76,17 +77,26 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
         transition={{ duration: quality === "off" ? 0.7 : 3, ease: [0.15, 0.9, 0.25, 1] }}
       >
         <svg width="54" height="150" viewBox="0 0 54 150" aria-label="Spinning bottle">
-          <rect x="21" y="0" width="12" height="14" rx="2" fill="#EC4899" />
+          <defs>
+            <linearGradient id="bottleGlass" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#D98B0B" />
+              <stop offset=".38" stopColor="#FFCB5C" />
+              <stop offset=".62" stopColor="#F4B53F" />
+              <stop offset="1" stopColor="#B5791A" />
+            </linearGradient>
+          </defs>
+          <rect x="21" y="0" width="12" height="14" rx="2" fill="#8A5A10" />
           <path
             d="M21 14 h12 v16 c0 6 9 10 9 22 v82 a12 12 0 0 1 -12 12 h-6 a12 12 0 0 1 -12 -12 v-82 c0 -12 9 -16 9 -22 z"
-            fill="#06B6D4"
-            opacity="0.92"
+            fill="url(#bottleGlass)"
+            opacity="0.96"
           />
-          <rect x="15" y="76" width="24" height="30" rx="4" fill="#151522" opacity="0.85" />
-          <text x="27" y="97" textAnchor="middle" fontSize="15" fill="#fff">★</text>
+          <rect x="19" y="34" width="5" height="96" rx="2.5" fill="#FFF3D6" opacity="0.35" />
+          <rect x="15" y="76" width="24" height="30" rx="4" fill="#241432" opacity="0.92" />
+          <text x="27" y="97" textAnchor="middle" fontSize="15" fill="#F4EADB">★</text>
         </svg>
       </motion.div>
-      <div className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/20 ring-4 ring-black/30" />
+      <div className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/70 ring-4 ring-black/30" />
     </div>
   );
 }

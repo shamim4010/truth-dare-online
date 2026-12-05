@@ -15,6 +15,12 @@ module.exports = {
       },
       boxShadow: {
         card: "0 14px 44px rgba(7,2,12,0.55)",
+        lift: "0 22px 55px -18px rgba(7,2,12,0.65)",
+        pop: "0 10px 30px -8px rgba(7,2,12,0.6)",
+      },
+      transitionTimingFunction: {
+        out: "cubic-bezier(.22,1,.36,1)",
+        inout: "cubic-bezier(.65,0,.35,1)",
       },
       fontFamily: {
         sans: ["var(--font-display)", "var(--font-bn)", "system-ui", "sans-serif"],

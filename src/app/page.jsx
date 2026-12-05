@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { FiAward, FiGlobe, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiUsers, FiZap } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
+import AnimatedNumber from "@/components/AnimatedNumber";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
@@ -48,23 +49,29 @@ function Landing() {
           <motion.h1 initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [.2, .8, .2, 1] }} className="hero-title">
             TRUTH<span className="hero-amp">&amp;</span>DARE
           </motion.h1>
-          <p className="mt-4 max-w-md text-base leading-7 text-zinc-200 sm:text-lg">{t("land.tagline")}</p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .12, ease: [.22, 1, .36, 1] }} className="mt-4 max-w-md text-base leading-7 text-zinc-200 sm:text-lg">{t("land.tagline")}</motion.p>
+          <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .22, ease: [.22, 1, .36, 1] }} className="mt-7 flex flex-col gap-3 sm:flex-row">
             <Link href="/register" className="btn-primary px-7 py-3.5">{t("land.createAccount")} <FiPlay /></Link>
             <Link href="/login" className="btn-ghost px-7 py-3.5">{t("land.loginGuest")}</Link>
-          </div>
-          {show3d && <p className="mt-5 text-xs text-muted">{t("land.dragHint")}</p>}
+          </motion.div>
+          {show3d && <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .5, delay: .4 }} className="mt-5 text-xs text-muted">{t("land.dragHint")}</motion.p>}
         </div>
       </section>
       <section className="mt-5 grid gap-4 sm:grid-cols-3">
-        {features.map((feature) => (
-          <article key={feature.title} className="card card-hover p-5 sm:p-6">
+        {features.map((feature, i) => (
+          <motion.article
+            key={feature.title}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: .5, delay: .3 + i * .09, ease: [.22, 1, .36, 1] }}
+            className="card card-hover p-5 sm:p-6"
+          >
             <div className="mb-4 grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-primary" aria-hidden>
               <feature.icon size={20} />
             </div>
             <h2 className="font-bold text-white">{feature.title}</h2>
             <p className="mt-2 text-sm leading-6 text-muted">{feature.body}</p>
-          </article>
+          </motion.article>
         ))}
       </section>
     </div>
@@ -180,9 +187,9 @@ function Dashboard() {
           <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · {user.stats?.coins || 0} {t("dash.coins")}</p>
         </div>
         <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
-          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{stats?.onlinePlayers ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
-          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{stats?.activeRooms ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
-          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{stats?.gamesInProgress ?? "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.onlinePlayers === "number" ? <AnimatedNumber value={stats.onlinePlayers} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.activeRooms === "number" ? <AnimatedNumber value={stats.activeRooms} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.gamesInProgress === "number" ? <AnimatedNumber value={stats.gamesInProgress} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
         </div>
       </section>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -290,7 +297,8 @@ function Dashboard() {
               <div className="flex flex-wrap gap-2">
                 {CATEGORIES.map((c) => (
                   <button key={c} onClick={() => toggleCat(c)}
-                    className={`rounded-full px-3 py-1 text-sm capitalize ${form.categories.includes(c) ? "bg-primary text-white" : "bg-white/5 text-muted"}`}>
+                    aria-pressed={form.categories.includes(c)}
+                    className={`rounded-full px-3.5 py-2 text-sm capitalize transition-all duration-200 ease-out active:scale-95 ${form.categories.includes(c) ? "bg-primary font-bold text-[#2A1500]" : "bg-white/5 text-muted hover:bg-white/10 hover:text-white"}`}>
                     {c}
                   </button>
                 ))}

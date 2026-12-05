@@ -127,8 +127,8 @@ function MediumSelector({ value, onChange }) {
           key={m}
           type="button"
           onClick={() => onChange(m)}
-          className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-            value === m ? "bg-accent text-white" : "bg-white/5 text-muted hover:bg-white/10"
+          className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 ease-out active:scale-95 ${
+            value === m ? "bg-primary font-bold text-[#2A1500] shadow-pop" : "bg-white/5 text-muted hover:bg-white/10 hover:text-white"
           }`}
         >
           {t(`medium.${m}`)}
@@ -548,7 +548,7 @@ export default function RoomPage() {
       </div>
 
       {iAmSpectator && (
-        <div className="mb-4 rounded-xl border border-cyan-300/20 bg-cyan-300/[.06] px-4 py-2.5 text-sm text-cyan-100">
+        <div className="mb-4 rounded-xl border border-secondary/25 bg-secondary/[.07] px-4 py-2.5 text-sm text-[#D8F2FF]">
           {t("room.watchingBanner")}
         </div>
       )}
@@ -582,7 +582,7 @@ export default function RoomPage() {
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
                           {p.username} {p.userId === me.id && <span className="text-muted">{t("room.you")}</span>}
-                          {p.isHost && <span className="ml-1 rounded bg-accent/25 px-1.5 py-0.5 text-[10px] text-accent">{t("room.host")}</span>}
+                          {p.isHost && <span className="ml-1 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">{t("room.host")}</span>}
                           {p.spectator && <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px]">{t("room.spectator")}</span>}
                         </p>
                         <p className="text-xs text-muted">{p.connected ? (p.ready ? t("room.ready") : t("room.notReady")) : t("room.offline")}</p>
@@ -754,8 +754,10 @@ export default function RoomPage() {
 
                 {phase === "answering" && g.card && (
                   <motion.div
-                    initial={{ opacity: 0, y: 16, rotateX: -12 }}
+                    initial={{ opacity: 0, y: 16, rotateX: -10 }}
                     animate={{ opacity: 1, y: 0, rotateX: 0 }}
+                    transition={{ type: "spring", stiffness: 210, damping: 24 }}
+                    style={{ transformPerspective: 900 }}
                     className="mx-auto max-w-lg"
                   >
                     <PlayingCard key={`${g.turnNumber}-${g.card.text}`} type={g.card.type}>
@@ -894,19 +896,20 @@ export default function RoomPage() {
 
                 {phase === "review" && g.card && g.submission && (
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.96 }}
-                    animate={{ opacity: 1, scale: 1 }}
+                    initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{ type: "spring", stiffness: 260, damping: 24 }}
                     className="mx-auto max-w-lg"
                   >
-                    <div className="rounded-3xl border border-amber-300/40 bg-gradient-to-br from-amber-400/15 to-surface2 p-6 shadow-card">
-                      <p className="text-center text-xs font-bold text-amber-200">
+                    <div className="rounded-3xl border border-primary/40 bg-gradient-to-br from-primary/[.14] to-surface2 p-6 shadow-lift">
+                      <p className="text-center text-xs font-bold uppercase tracking-[.14em] text-primary">
                         {t("room.answerBoard")}
                       </p>
                       <p className="mt-2 text-center text-sm text-muted">
                         <TypeIcon type={g.card.type} size={13} /> {g.card.type === "truth" ? t("room.truth") : t("room.dare")} · {t("room.cardFor", { name: current?.username || "" })}
                       </p>
                       <p className="mt-2 text-center text-lg font-bold leading-snug">{g.card.text}</p>
-                      <p className="mt-2 text-center text-xs font-semibold text-amber-200/90">
+                      <p className="mt-2 text-center text-xs font-semibold text-primary/90">
                         {t("room.submissionMedium", {
                           medium: t(`medium.${g.submission.kind === "answer" ? "text" : (g.submission.mediaType || "photo")}`),
                         })}
@@ -1048,7 +1051,7 @@ export default function RoomPage() {
                 <span className="text-sm font-semibold text-muted">{t("room.react")}</span>
                 {REACTIONS.map((e) => (
                   <button key={e} onClick={() => socket.emit("game:react", { emoji: e })}
-                    className="rounded-full bg-white/5 px-3 py-1.5 text-lg transition-colors hover:bg-white/10">
+                    className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-white/5 text-lg transition-all duration-200 ease-out hover:bg-white/10 active:scale-90">
                     {e}
                   </button>
                 ))}
@@ -1099,7 +1102,7 @@ export default function RoomPage() {
                     </button>
                   )}
                   {p.userId !== me.id && (
-                    <button className="text-muted hover:text-red-400" title="Report player"
+                    <button className="-m-1.5 rounded-full p-2.5 text-muted transition-colors hover:bg-white/5 hover:text-red-400" title="Report player" aria-label="Report player"
                       onClick={() => setReportTarget(p.userId)}>
                       <FiFlag size={14} />
                     </button>
@@ -1123,21 +1126,51 @@ export default function RoomPage() {
       </div>
 
       {showCloseConfirm && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
-          <div className="card w-full max-w-sm p-5">
+        <motion.div
+          className="modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.18 }}
+          onClick={() => setShowCloseConfirm(false)}
+        >
+          <motion.div
+            className="card w-full max-w-sm p-5 shadow-lift"
+            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 26 }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("room.closeConfirmTitle")}
+          >
             <h3 className="font-bold">{t("room.closeConfirmTitle")}</h3>
             <p className="mt-2 text-sm text-muted">{t("room.closeConfirmBody")}</p>
             <div className="mt-4 flex gap-2">
               <button className="btn-accent flex-1" onClick={closeRoom}>{t("room.closeConfirmBtn")}</button>
               <button className="btn-ghost" onClick={() => setShowCloseConfirm(false)}>{t("room.cancel")}</button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
       {reportTarget && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
-          <div className="card w-full max-w-sm p-5">
+        <motion.div
+          className="modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.18 }}
+          onClick={() => setReportTarget(null)}
+        >
+          <motion.div
+            className="card w-full max-w-sm p-5 shadow-lift"
+            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 26 }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("room.report")}
+          >
             <h3 className="font-bold">{t("room.report")}</h3>
             <textarea className="input mt-3" rows={3} maxLength={500} placeholder={t("room.reportPh")}
               value={reportReason} onChange={(e) => setReportReason(e.target.value)} />
@@ -1145,8 +1178,8 @@ export default function RoomPage() {
               <button className="btn-accent flex-1" disabled={reportReason.trim().length < 3} onClick={submitReport}>{t("room.submitReport")}</button>
               <button className="btn-ghost" onClick={() => setReportTarget(null)}>{t("room.cancel")}</button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
     </div>
   );

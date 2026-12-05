@@ -18,11 +18,11 @@ export default function PlayingCard({ type, children }) {
   useEffect(() => { playFx("card", { sound, haptics }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onMove = (e) => {
-    if (flat || e.pointerType === "touch") return;
+    if (flat || e.pointerType !== "mouse") return;
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - 0.5;
     const y = (e.clientY - r.top) / r.height - 0.5;
-    e.currentTarget.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 8}deg)`;
+    e.currentTarget.style.transform = `rotateY(${x * 7}deg) rotateX(${-y * 5}deg)`;
   };
   const onLeave = (e) => { e.currentTarget.style.transform = ""; };
 
@@ -31,7 +31,7 @@ export default function PlayingCard({ type, children }) {
       <motion.div
         initial={flat ? { opacity: 0 } : { rotateY: 180, y: 30, opacity: 0, scale: 0.9 }}
         animate={flat ? { opacity: 1 } : { rotateY: 0, y: 0, opacity: 1, scale: 1 }}
-        transition={{ type: "spring", stiffness: 70, damping: 14 }}
+        transition={{ type: "spring", stiffness: 170, damping: 21 }}
         style={{ transformStyle: "preserve-3d" }}
       >
         <div

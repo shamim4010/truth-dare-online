@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
   FiBell, FiEye, FiHome, FiLogOut, FiSettings, FiShield, FiStar,
@@ -111,7 +112,7 @@ export default function Navbar() {
         <div className="ml-auto flex items-center gap-3">
           <LangToggle />
           <div className="relative">
-            <button onClick={openNotifs} className="relative rounded-full p-2 text-muted transition hover:bg-white/5 hover:text-white" aria-label={t("nav.notifications")}>
+            <button onClick={openNotifs} className="relative grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-white/5 hover:text-white" aria-label={t("nav.notifications")} aria-expanded={showNotifs}>
               <FiBell size={19} />
               {unread > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
@@ -119,8 +120,16 @@ export default function Navbar() {
                 </span>
               )}
             </button>
+            <AnimatePresence>
             {showNotifs && (
-              <div className="card absolute right-0 top-11 w-80 p-2">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: -4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: -2 }}
+                transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                style={{ transformOrigin: "calc(100% - 20px) top" }}
+                className="card shadow-lift absolute right-0 top-12 w-80 p-2"
+              >
                 {notifs.length === 0 && <p className="p-3 text-sm text-muted">{t("nav.noNotifications")}</p>}
                 {notifs.slice(0, 10).map((n) => (
                   <button
@@ -136,8 +145,9 @@ export default function Navbar() {
                     <p className="text-[11px] text-muted">{new Date(n.createdAt).toLocaleString()}</p>
                   </button>
                 ))}
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
           <Link href="/profile" className="flex items-center gap-2">
             <Avatar user={user} size={34} />
@@ -148,7 +158,7 @@ export default function Navbar() {
           </Link>
           <button
             onClick={() => { logout(); router.push("/login"); }}
-            className="rounded-full p-2 text-muted transition hover:bg-white/5 hover:text-white"
+            className="grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-white/5 hover:text-white"
             aria-label={t("nav.logout")}
           >
             <FiLogOut size={18} />

@@ -11,9 +11,11 @@ export default function Toasts() {
         {toasts.map((t) => (
           <motion.div
             key={t.id}
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 40 }}
+            layout
+            initial={{ opacity: 0, x: 40, scale: 0.97 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 24, transition: { duration: 0.18, ease: "easeOut" } }}
+            transition={{ type: "spring", stiffness: 380, damping: 30 }}
             className={`pointer-events-auto rounded-xl px-4 py-3 text-sm shadow-card border ${
               t.kind === "error"
                 ? "bg-red-950/90 border-red-500/40 text-red-100"

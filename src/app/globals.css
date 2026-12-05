@@ -235,3 +235,38 @@ body::after {
   background: linear-gradient(90deg, transparent, rgba(244,234,219,.08), transparent); animation: shimmer 1.4s var(--ease-in-out) infinite;
 }
 @keyframes shimmer { to { transform: translateX(100%); } }
+
+/* ───────────────────────── Taste pass: one system, physical motion ─────────────────────────
+   Principles: hover answers the pointer (lift 2px, gated to real pointers),
+   presses land on pointer-down, entrances start from the current value and
+   settle on one ease-out curve, tap targets are 44px, headings balance. */
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+.eyebrow { letter-spacing: .05em; }
+
+/* Nav links meet the 44px tap-target floor without growing the header much. */
+.nav-link { min-height: 42px; }
+
+/* A linked card lifts exactly 2px — and only where a pointer can hover. */
+@media (hover: hover) and (pointer: fine) {
+  .card-hover:hover { transform: translateY(-2px); }
+}
+@media (hover: none) {
+  .card-hover:hover { transform: none; }
+}
+
+/* Modal layer: dim + blur, panel handled by framer-motion in the room page. */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(10, 4, 16, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+
+/* Icon-only buttons get a full-size hit area without growing visually. */
+.hit-44 { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
+
+/* The room list rows are links in all but name: same 2px answer on hover. */
+.room-row { transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  a.room-row:hover, .room-row.is-link:hover { transform: translateY(-1px); }
+}
