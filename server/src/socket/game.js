@@ -546,6 +546,7 @@ async function recordTurn(room, { playerId, outcome, points, breakdown = [], ans
     turnNumber: g.turnNumber,
     playerId,
     username: room.players.get(playerId)?.username || "",
+    displayName: room.players.get(playerId)?.displayName || "",
     type: g.card ? g.card.type : g.chosenType || "",
     cardText: g.card ? g.card.text : "",
     source: g.card ? g.card.source : "",
@@ -601,10 +602,10 @@ async function completeTurn(io, room, { outcome, points = 0, award = null, answe
     } else {
       player.streak = 0; // skip / timeout breaks the streak
     }
-    if (answer) g.lastAnswer = { userId: player.userId, username: player.username, text: answer };
+    if (answer) g.lastAnswer = { userId: player.userId, username: player.username, displayName: player.displayName || "", text: answer };
     if (proof) {
       g.lastProof = {
-        userId: player.userId, username: player.username,
+        userId: player.userId, username: player.username, displayName: player.displayName || "",
         image: proof.data, mediaType: proof.mediaType || "photo",
       };
     }
@@ -616,7 +617,7 @@ async function completeTurn(io, room, { outcome, points = 0, award = null, answe
   }
   g.lastAward = player
     ? {
-        userId: player.userId, username: player.username, outcome,
+        userId: player.userId, username: player.username, displayName: player.displayName || "", outcome,
         points: finalPoints, breakdown, streak: player.streak || 0,
         cardType: g.card ? g.card.type : "", turnNumber: g.turnNumber,
       }
@@ -832,7 +833,7 @@ async function endGame(io, room, winnerId, status = "finished") {
     winnerId,
     summary: players
       .map((p) => ({
-        userId: p.userId, username: p.username, score: p.score || 0,
+        userId: p.userId, username: p.username, displayName: p.displayName || "", score: p.score || 0,
         truths: p.truths || 0, dares: p.dares || 0, skips: p.skipsUsed || 0,
         bestStreak: p.bestStreak || 0,
       }))

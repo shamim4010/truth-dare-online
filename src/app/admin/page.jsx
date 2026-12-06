@@ -6,6 +6,7 @@ import {
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
+import CustomSelect from "@/components/CustomSelect";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 
@@ -43,12 +44,10 @@ function CardManager({ kind }) {
             onChange={(e) => setForm((f) => ({ ...f, textEn: e.target.value }))} />
           <input className="input" placeholder="বাংলা text" maxLength={300} value={form.textBn}
             onChange={(e) => setForm((f) => ({ ...f, textBn: e.target.value }))} />
-          <select className="input" value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <select className="input" value={form.difficulty} onChange={(e) => setForm((f) => ({ ...f, difficulty: e.target.value }))}>
-            {["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          <CustomSelect value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))}
+            options={CATEGORIES.map((c) => ({ value: c, label: c }))} />
+          <CustomSelect value={form.difficulty} onChange={(v) => setForm((f) => ({ ...f, difficulty: v }))}
+            options={["easy", "medium", "hard"].map((d) => ({ value: d, label: d }))} />
         </div>
         <button className="btn-primary mt-3" disabled={form.textEn.trim().length < 3} onClick={add}>Add Card</button>
       </div>

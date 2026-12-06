@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { FiAward, FiStar } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
-import Avatar from "@/components/Avatar";
+import Avatar, { displayNameOf } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -93,7 +93,7 @@ function Board() {
       <span className="lb-medal">{row.rank}</span>
       <Avatar user={row.user} size={tone === "first" ? 56 : 44} />
       <p className="mt-2 truncate font-bold text-white">
-        {row.user.username}
+        {displayNameOf(row.user)}
         {row.user.id === me.id && <span className="text-muted"> {t("lb.you")}</span>}
         {row.online && <span className="ml-2 inline-block h-2 w-2 rounded-full bg-emerald-400" />}
       </p>
@@ -145,7 +145,7 @@ function Board() {
               <Avatar user={row.user} size={38} />
               <div className="min-w-0">
                 <p className="truncate font-semibold">
-                  {row.user.username}
+                  {displayNameOf(row.user)}
                   {row.user.id === me.id && <span className="text-muted"> {t("lb.you")}</span>}
                   {row.online && <span className="ml-2 inline-block h-2 w-2 rounded-full bg-emerald-400" />}
                 </p>

@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Html } from "@react-three/drei";
-import Avatar from "../Avatar";
+import Avatar, { displayNameOf } from "../Avatar";
 import { useStore } from "@/lib/store";
 import { playFx } from "@/lib/fx";
 import BottleModel from "./BottleModel";
@@ -100,7 +100,7 @@ function Seats({ players, activeId }) {
               <Avatar user={p} size={40} />
             </div>
             <span className={`max-w-[76px] truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${isActive ? "bg-accent text-white" : "bg-black/55 text-zinc-100"}`}>
-              {p.username}
+              {displayNameOf(p)}
             </span>
           </div>
         </Html>

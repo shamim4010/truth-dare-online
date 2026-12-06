@@ -97,6 +97,9 @@ function publicUser(user) {
   return {
     id: user.id,
     username: user.username,
+    // Custom display name (stored on the Profile doc and merged onto the
+    // account object by callers that load it); falls back to the username.
+    displayName: (user.displayName || "").trim() || user.username,
     isGuest: Boolean(user.isGuest),
     avatarColor: user.avatarColor,
     avatarUrl: user.avatarUrl || "",

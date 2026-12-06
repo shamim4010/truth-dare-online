@@ -17,7 +17,15 @@ async function userFromToken(token) {
     // Accounts live in `users` (registered) or `guests` (guests).
     const user = await db.getAccount(payload.sub);
     if (!user || user.banned) return null;
-    return user;
+    // Attach the profile's custom display name so every REST and socket
+    // consumer renders it without a second lookup. Returns a copy — the
+    // stored account document is never mutated.
+    try {
+      const profile = await db.collections.profiles.findOne({ userId: user.id });
+      return { ...user, displayName: profile?.displayName || user.username };
+    } catch {
+      return user;
+    }
   } catch {
     return null;
   }

@@ -89,6 +89,7 @@ function playerView(p) {
   return {
     userId: p.userId,
     username: p.username,
+    displayName: p.displayName || "",
     avatarColor: p.avatarColor,
     avatarUrl: p.avatarUrl || "",
     isHost: p.isHost,
@@ -138,6 +139,7 @@ function roomView(room) {
     joinRequests: [...(room.joinRequests ? room.joinRequests.values() : [])].map((r) => ({
       userId: r.userId,
       username: r.username,
+      displayName: r.displayName || "",
       avatarColor: r.avatarColor,
       avatarUrl: r.avatarUrl || "",
       requestedAt: r.requestedAt || 0,

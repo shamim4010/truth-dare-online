@@ -12,7 +12,8 @@ import { FaCrown } from "react-icons/fa";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
 import ModeGrid from "@/components/ModeGrid";
-import Avatar from "@/components/Avatar";
+import Avatar, { displayNameOf } from "@/components/Avatar";
+import CustomSelect from "@/components/CustomSelect";
 import Bottle from "@/components/Bottle";
 import PlayingCard from "@/components/PlayingCard";
 import Confetti from "@/components/Confetti";
@@ -606,6 +607,7 @@ export default function RoomPage() {
   // Waiting players hold a seat but sit out the live turn (accepted
   // mid-game) — they are not part of this turn's bottle rotation.
   const bottlePlayers = active.filter((p) => !p.waiting);
+  const nameOf = (p) => (p ? displayNameOf(p) : "");
   const mePlayer = players.find((p) => p.userId === me.id);
   const iAmSpectator = Boolean(mePlayer?.spectator);
   const iAmWaiting = Boolean(mePlayer?.waiting);
@@ -902,7 +904,7 @@ export default function RoomPage() {
               <div key={r.userId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <Avatar user={r} size={28} />
-                  <p className="min-w-0 text-sm">{t(r.source === "code" ? "room.joinRequestFromCode" : "room.joinRequestFrom", { name: r.username })}</p>
+                  <p className="min-w-0 text-sm">{t(r.source === "code" ? "room.joinRequestFromCode" : "room.joinRequestFrom", { name: displayNameOf(r) })}</p>
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => decideJoin(r.userId, true)} className="btn-primary shrink-0 px-3 py-1.5 text-sm">
@@ -946,7 +948,7 @@ export default function RoomPage() {
                       <Avatar user={p} size={36} />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
-                          {p.username} {p.userId === me.id && <span className="text-muted">{t("room.you")}</span>}
+                          {displayNameOf(p)} {p.userId === me.id && <span className="text-muted">{t("room.you")}</span>}
                           {p.isHost && <span className="ml-1 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">{t("room.host")}</span>}
                           {p.spectator && <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px]">{t("room.spectator")}</span>}
                         </p>
@@ -1042,9 +1044,8 @@ export default function RoomPage() {
                       </div>
                       <div>
                         <label className="label">{t("dash.mode")}</label>
-                        <select className="input" value={settingsForm.mode} onChange={setSetting("mode")}>
-                          {SETTING_MODES.map((m) => <option key={m} value={m}>{t(`mode.${m}`)}</option>)}
-                        </select>
+                        <CustomSelect value={settingsForm.mode} onChange={(v) => setSettingsForm((f) => ({ ...f, mode: v }))}
+                          options={SETTING_MODES.map((m) => ({ value: m, label: t(`mode.${m}`) }))} />
                       </div>
                       <div>
                         <label className="label">{t("dash.maxPlayers")}</label>
@@ -1052,20 +1053,22 @@ export default function RoomPage() {
                       </div>
                       <div>
                         <label className="label">{t("dash.language")}</label>
-                        <select className="input" value={settingsForm.language} onChange={setSetting("language")}>
-                          <option value="mixed">{t("langOpt.mixed")}</option>
-                          <option value="en">{t("langOpt.en")}</option>
-                          <option value="bn">{t("langOpt.bn")}</option>
-                        </select>
+                        <CustomSelect value={settingsForm.language} onChange={(v) => setSettingsForm((f) => ({ ...f, language: v }))}
+                          options={[
+                            { value: "mixed", label: t("langOpt.mixed") },
+                            { value: "en", label: t("langOpt.en") },
+                            { value: "bn", label: t("langOpt.bn") },
+                          ]} />
                       </div>
                       <div>
                         <label className="label">{t("dash.difficulty")}</label>
-                        <select className="input" value={settingsForm.difficulty} onChange={setSetting("difficulty")}>
-                          <option value="mixed">{t("diff.mixed")}</option>
-                          <option value="easy">{t("diff.easy")}</option>
-                          <option value="medium">{t("diff.medium")}</option>
-                          <option value="hard">{t("diff.hard")}</option>
-                        </select>
+                        <CustomSelect value={settingsForm.difficulty} onChange={(v) => setSettingsForm((f) => ({ ...f, difficulty: v }))}
+                          options={[
+                            { value: "mixed", label: t("diff.mixed") },
+                            { value: "easy", label: t("diff.easy") },
+                            { value: "medium", label: t("diff.medium") },
+                            { value: "hard", label: t("diff.hard") },
+                          ]} />
                       </div>
                       <div>
                         <label className="label">{t("dash.turnTimer")}</label>
@@ -1077,9 +1080,8 @@ export default function RoomPage() {
                       </div>
                       <div>
                         <label className="label">{t("dash.pointsToWin")}</label>
-                        <select className="input" value={settingsForm.winScore} onChange={(e) => setSettingsForm((f) => ({ ...f, winScore: Number(e.target.value) }))}>
-                          {[25, 50, 75, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-                        </select>
+                        <CustomSelect value={settingsForm.winScore} onChange={(v) => setSettingsForm((f) => ({ ...f, winScore: v }))}
+                          options={[25, 50, 75, 100].map((n) => ({ value: n, label: String(n) }))} />
                       </div>
                     </div>
                     {settingsForm.mode === "custom" && (
@@ -1118,12 +1120,12 @@ export default function RoomPage() {
                   <span className="text-muted">
                     {phase === "awaitingSpin" && t("room.awaitingSpin")}
                     {phase === "spinning" && t("room.spinning")}
-                    {phase === "chooseType" && t("room.choosingPhase", { name: current?.username || "" })}
+                    {phase === "chooseType" && t("room.choosingPhase", { name: nameOf(current) })}
                     {phase === "dealing" && t("room.dealingPhase")}
                     {phase === "answering" && (g.card?.type === "truth"
-                      ? t("room.onTruth", { name: current?.username || "" })
-                      : t("room.onDare", { name: current?.username || "" }))}
-                    {phase === "review" && t("room.reviewPhase", { name: current?.username || "" })}
+                      ? t("room.onTruth", { name: nameOf(current) })
+                      : t("room.onDare", { name: nameOf(current) }))}
+                    {phase === "review" && t("room.reviewPhase", { name: nameOf(current) })}
                     {phase === "roundEnd" && t("room.roundComplete")}
                   </span>
                 </div>
@@ -1136,8 +1138,21 @@ export default function RoomPage() {
                 )}
 
                 {(phase === "awaitingSpin" || phase === "spinning" || phase === "chooseType" || phase === "dealing") && (
-                  <div className="bottle-pedestal">
-                    <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
+                  <div className={`spin-board${phase === "spinning" ? " is-spinning" : ""}${phase === "chooseType" ? " is-selected" : ""}`}>
+                    <div className="spin-board-disc" aria-hidden>
+                      <span className="spin-ring spin-ring--1" />
+                      <span className="spin-ring spin-ring--2" />
+                      <span className="spin-ring spin-ring--3" />
+                    </div>
+                    <div className="bottle-pedestal spin-board-stage">
+                      <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
+                    </div>
+                    {phase === "chooseType" && current && (
+                      <div className="spin-callout" role="status">
+                        <Avatar user={current} size={30} />
+                        <span>{t("room.choseCallout", { name: nameOf(current) })}</span>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1164,7 +1179,7 @@ export default function RoomPage() {
                         </div>
                       </>
                     ) : (
-                      <p className="text-muted">{t("room.choosingWait", { name: current?.username || "" })}</p>
+                      <p className="text-muted">{t("room.choosingWait", { name: nameOf(current) })}</p>
                     )}
                   </div>
                 )}
@@ -1174,14 +1189,14 @@ export default function RoomPage() {
                     {isMyTurn ? (
                       <LoadingCard type={g.chosenType} />
                     ) : iAmSpectator ? (
-                      <p className="text-center text-muted">{t("room.spectatorDealing", { name: current?.username || "" })}</p>
+                      <p className="text-center text-muted">{t("room.spectatorDealing", { name: nameOf(current) })}</p>
                     ) : iAmWaiting ? (
                       <p className="text-center text-muted">{t("room.waitingDealing")}</p>
                     ) : (
                       <div className="mx-auto max-w-md text-center">
                         <p className="font-semibold">
                           {t("room.dealTitle", {
-                            name: current?.username || "",
+                            name: nameOf(current),
                             type: g.chosenType === "truth" ? t("room.truth") : t("room.dare"),
                           })}
                         </p>
@@ -1269,7 +1284,7 @@ export default function RoomPage() {
                   >
                     <PlayingCard key={`${g.turnNumber}-${g.card.text}`} type={g.card.type}>
                       <p className="text-xs font-bold text-muted">
-                        <TypeIcon type={g.card.type} size={12} /> {g.card.type === "truth" ? t("room.truth") : t("room.dare")} · {t("room.cardFor", { name: current?.username || "" })}
+                        <TypeIcon type={g.card.type} size={12} /> {g.card.type === "truth" ? t("room.truth") : t("room.dare")} · {t("room.cardFor", { name: nameOf(current) })}
                         {g.card.source === "custom" ? ` · ${t("room.customCard")}` : g.card.category ? ` · ${g.card.category}` : ""}
                         {` · ${t(`medium.${cardMedium}`)}`}
                       </p>
@@ -1393,8 +1408,8 @@ export default function RoomPage() {
                     ) : (
                       <p className="mt-4 text-center text-sm text-muted">
                         {cardMedium === "text"
-                          ? t("room.waitingAnswer", { name: current?.username || "" })
-                          : t("room.waitingProof", { name: current?.username || "" })}
+                          ? t("room.waitingAnswer", { name: nameOf(current) })
+                          : t("room.waitingProof", { name: nameOf(current) })}
                       </p>
                     )}
                     {isHost && !isMyTurn && current && !current.connected && (
@@ -1417,7 +1432,7 @@ export default function RoomPage() {
                         {t("room.answerBoard")}
                       </p>
                       <p className="mt-2 text-center text-sm text-muted">
-                        <TypeIcon type={g.card.type} size={13} /> {g.card.type === "truth" ? t("room.truth") : t("room.dare")} · {t("room.cardFor", { name: current?.username || "" })}
+                        <TypeIcon type={g.card.type} size={13} /> {g.card.type === "truth" ? t("room.truth") : t("room.dare")} · {t("room.cardFor", { name: nameOf(current) })}
                       </p>
                       <p className="mt-2 text-center text-lg font-bold leading-snug">{g.card.text}</p>
                       <p className="mt-2 text-center text-xs font-semibold text-primary/90">
@@ -1428,8 +1443,8 @@ export default function RoomPage() {
                       <div className="mt-5 rounded-2xl bg-black/25 p-4">
                         <p className="mb-2 text-center text-xs font-semibold text-muted">
                           {g.submission.kind === "answer"
-                            ? t("room.submittedAnswer", { name: current?.username || "" })
-                            : t("room.submittedProof", { name: current?.username || "" })}
+                            ? t("room.submittedAnswer", { name: nameOf(current) })
+                            : t("room.submittedProof", { name: nameOf(current) })}
                         </p>
                         {g.submission.kind === "answer" ? (
                           <p className="whitespace-pre-wrap text-center text-2xl font-bold leading-relaxed">
@@ -1461,7 +1476,7 @@ export default function RoomPage() {
                         <p className="mt-5 text-center text-sm text-muted">
                           {isMyTurn
                             ? t("room.reviewYouWaiting")
-                            : t("room.reviewWaiting", { name: reviewer?.username || "" })}
+                            : t("room.reviewWaiting", { name: nameOf(reviewer) })}
                         </p>
                       )}
                     </div>
@@ -1473,13 +1488,13 @@ export default function RoomPage() {
                     <AwardPanel award={g.lastAward} />
                     {g.lastAnswer && (
                       <div className="rounded-2xl bg-secondary/10 p-4">
-                        <p className="text-sm text-muted">{t("room.answeredLabel", { name: g.lastAnswer.username })}</p>
+                        <p className="text-sm text-muted">{t("room.answeredLabel", { name: displayNameOf(g.lastAnswer) })}</p>
                         <p className="mt-1 font-medium">{g.lastAnswer.text}</p>
                       </div>
                     )}
                     {g.lastProof && (
                       <div className="mt-3 rounded-2xl bg-accent/10 p-4">
-                        <p className="text-sm text-muted">{t("room.proofLabel", { name: g.lastProof.username })}</p>
+                        <p className="text-sm text-muted">{t("room.proofLabel", { name: displayNameOf(g.lastProof) })}</p>
                         <div className="mt-2">
                           <ProofMedia data={g.lastProof.image} mediaType={g.lastProof.mediaType || "photo"} />
                         </div>
@@ -1497,14 +1512,14 @@ export default function RoomPage() {
                 <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex justify-center text-primary"><FiAward size={60} /></motion.div>
                 <h2 className="mt-3 text-2xl font-extrabold">
                   {summary?.winnerId
-                    ? t("room.wins", { name: players.find((p) => p.userId === summary.winnerId)?.username || "Someone" })
+                    ? t("room.wins", { name: nameOf(players.find((p) => p.userId === summary.winnerId)) || "Someone" })
                     : t("room.gameOver")}
                 </h2>
                 <div className="mx-auto mt-5 max-w-md space-y-2 text-left">
                   {(summary?.summary || [...active].sort((a, b) => b.score - a.score)).map((s, i) => (
                     <div key={s.userId} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-2">
                       <span className="w-6 font-bold text-muted">#{i + 1}</span>
-                      <span className="font-semibold">{s.username}</span>
+                      <span className="font-semibold">{displayNameOf(s)}</span>
                       <span className="tnum ml-auto text-sm text-muted">
                         <FiMessageCircle size={12} className="inline align-[-2px]" /> {s.truths} · <FiZap size={12} className="inline align-[-2px]" /> {s.dares} · <FiSkipForward size={12} className="inline align-[-2px]" /> {s.skips} · <b className="text-white">{s.score} {t("room.pts")}</b>
                       </span>
@@ -1523,7 +1538,7 @@ export default function RoomPage() {
                           <span className="min-w-0">
                             <span className="block text-xs text-muted">{t(`title.${ti.key}`)}</span>
                             <span className="block truncate text-sm font-semibold">
-                              {players.find((p) => p.userId === ti.userId)?.username || "—"}
+                              {nameOf(players.find((p) => p.userId === ti.userId)) || "—"}
                             </span>
                           </span>
                           <span className="ml-auto text-sm font-bold text-primary">{ti.value}</span>
@@ -1538,7 +1553,7 @@ export default function RoomPage() {
                     <div className="mt-2 max-h-56 space-y-1 overflow-y-auto pr-1">
                       {g.history.map((h, i) => (
                         <p key={i} className="rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs">
-                          #{h.turnNumber} {h.username} · <TypeIcon type={h.type} size={11} /> {h.cardText}
+                          #{h.turnNumber} {displayNameOf(h)} · <TypeIcon type={h.type} size={11} /> {h.cardText}
                           {h.answer && <span className="block text-muted">→ {h.answer}</span>}
                           <span className="text-muted"> · {h.outcome} {h.points ? `(${h.points > 0 ? "+" : ""}${h.points})` : ""}</span>
                         </p>
@@ -1593,7 +1608,7 @@ export default function RoomPage() {
                   </span>
                   <Avatar user={p} size={30} />
                   <span className="w-24 truncate text-sm font-medium sm:w-28">
-                    {p.username}
+                    {displayNameOf(p)}
                     {p.userId === room.hostId && <FaCrown size={12} className="ml-1 inline align-[-1px] text-amber-300" aria-label={t("room.host")} />}
                     {!p.connected && <span className="text-xs text-red-400"> {t("room.offlineTag")}</span>}
                   </span>
@@ -1638,7 +1653,7 @@ export default function RoomPage() {
               ))}
               {players.filter((p) => p.spectator).length > 0 && (
                 <p className="pt-1 text-xs text-muted">
-                  {t("room.spectating", { names: players.filter((p) => p.spectator).map((p) => p.username).join(", ") })}
+                  {t("room.spectating", { names: players.filter((p) => p.spectator).map((p) => displayNameOf(p)).join(", ") })}
                 </p>
               )}
             </motion.div>

@@ -42,7 +42,7 @@ async function saveRoomMessage(room, sender, text, kind = "chat", replyToId = ""
     roomCode: room.code,
     conversationId: "",
     senderId: sender ? sender.id : "system",
-    senderName: sender ? sender.username : "System",
+    senderName: sender ? (sender.displayName || sender.username) : "System",
     text,
     kind,
     reactions: {},
@@ -124,7 +124,7 @@ function registerChat(io, socket) {
     if (next) typingStates.set(key, true);
     else typingStates.delete(key);
     socket.to(room.code).emit("chat:typing", {
-      userId: user.id, username: user.username, isTyping: next,
+      userId: user.id, username: user.username, displayName: user.displayName || "", isTyping: next,
     });
   });
 
@@ -176,7 +176,7 @@ function registerChat(io, socket) {
       roomCode: "",
       conversationId,
       senderId: user.id,
-      senderName: user.username,
+      senderName: user.displayName || user.username,
       text: filterProfanity(raw),
       kind: "chat",
       reactions: {},

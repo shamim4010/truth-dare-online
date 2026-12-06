@@ -26,8 +26,8 @@ export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = f
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
     const onDeleted = ({ messageId }) =>
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, text: "", deleted: true } : m)));
-    const onTyping = ({ userId, username, isTyping }) =>
-      setTyping((prev) => ({ ...prev, [userId]: isTyping ? username : undefined }));
+    const onTyping = ({ userId, username, displayName, isTyping }) =>
+      setTyping((prev) => ({ ...prev, [userId]: isTyping ? (displayName || username) : undefined }));
 
     socket.on("chat:history", onHistory);
     socket.on("chat:message", onMessage);

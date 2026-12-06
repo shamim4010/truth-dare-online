@@ -4,74 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { FiAward, FiGlobe, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiTrendingUp, FiUsers, FiZap } from "react-icons/fi";
+import { FiAward, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiTrendingUp, FiUsers, FiZap } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
-import ModeGrid from "@/components/ModeGrid";
 import AnimatedNumber from "@/components/AnimatedNumber";
-import Avatar from "@/components/Avatar";
+import Avatar, { displayNameOf } from "@/components/Avatar";
+import CreateRoomModal from "@/components/CreateRoomModal";
 import { api } from "@/lib/api";
-import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-
-const MODES = [
-  { value: "classic", labelKey: "mode.classic" },
-  { value: "friends", labelKey: "mode.friends" },
-  { value: "party", labelKey: "mode.party" },
-  { value: "funny", labelKey: "mode.funny" },
-  { value: "couples", labelKey: "mode.couples" },
-  { value: "challenge", labelKey: "mode.challenge" },
-  { value: "random", labelKey: "mode.random" },
-  { value: "custom", labelKey: "mode.custom" },
-  { value: "solo", labelKey: "mode.solo" },
-];
-const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
-
-/**
- * Numeric form field that never fights the user's keystrokes.
- *
- * The previous controlled inputs clamped the value on EVERY change event,
- * so clearing the field instantly snapped it back to the minimum and typing
- * a multi-digit number overwrote itself mid-edit. This field keeps a local
- * string while the user is typing and only parses + clamps to [min, max]
- * when the value is committed (blur / Enter / form submit reads the last
- * committed number, and clicking a submit button blurs first).
- */
-function NumberField({ value, min, max, step, onCommit }) {
-  const [text, setText] = useState(String(value));
-  const [editing, setEditing] = useState(false);
-  // Keep the visible text in sync with the committed value whenever the
-  // user is not actively editing (e.g. defaults restored, stepper commit).
-  useEffect(() => {
-    if (!editing) setText(String(value));
-  }, [value, editing]);
-  const commit = (raw) => {
-    const n = parseInt(raw, 10);
-    if (Number.isNaN(n)) {
-      setText(String(value)); // empty / invalid input reverts to the last good value
-      return;
-    }
-    const clamped = Math.max(min, Math.min(max, n));
-    setText(String(clamped));
-    if (clamped !== value) onCommit(clamped);
-  };
-  return (
-    <input
-      className="input"
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      step={step}
-      value={text}
-      onFocus={() => setEditing(true)}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={(e) => { setEditing(false); commit(e.target.value); }}
-      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-    />
-  );
-}
 
 function Landing() {
   const t = useT();
@@ -148,14 +89,7 @@ function Dashboard() {
   const [roomsError, setRoomsError] = useState("");
   const [friends, setFriends] = useState([]);
   const [joinCode, setJoinCode] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState(null); // { kind: "own" | "taken" | "password", code?, name? }
-  const [form, setForm] = useState({
-    name: "", password: "", visibility: "public", maxPlayers: 8, mode: "classic",
-    language: "mixed", difficulty: "mixed", turnTimerSec: 0, skipLimit: 3,
-    winScore: 50, categories: [],
-  });
+  const [createOpen, setCreateOpen] = useState(false);
 
   const loadRooms = useCallback(async () => {
     try {
@@ -179,90 +113,48 @@ function Dashboard() {
     return () => clearInterval(t);
   }, [loadRooms]);
 
-  const createRoom = () => {
-    if (form.name.trim().length > 60 || form.maxPlayers < 2 || form.maxPlayers > 20) {
-      toast("Please check the room name and player limit.", "error");
-      return;
-    }
-    // Private rooms MUST have a password (the server rejects them
-    // without one too) — catch it here with a clear inline message.
-    if (form.visibility === "private" && !form.password.trim()) {
-      setCreateError({ kind: "password" });
-      return;
-    }
-    setCreating(true);
-    setCreateError(null);
-    const sock = getSocket();
-    const { visibility, ...rest } = form;
-    const payload = {
-      name: form.name.trim(),
-      password: form.password || undefined,
-      // Room type alone decides listing + spectating; the password (if any)
-      // independently gates seat joins, in public rooms too.
-      settings: { ...rest, isPublic: visibility === "public" },
-    };
-    let settled = false;
-    const finish = (res) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      sock.off("connect", send);
-      setCreating(false);
-      if (res?.ok) router.push(`/room/${res.code}`);
-      else if (res?.errorCode === "already-have-room") {
-        // Server says this user already hosts a live room — show where it is.
-        setCreateError({ kind: "own", code: res.roomCode, name: res.roomName });
-      } else if (res?.errorCode === "room-name-taken") {
-        setCreateError({ kind: "taken", name: res.roomName });
-      } else if (res?.errorCode === "password-required") {
-        setCreateError({ kind: "password" });
-      } else toast(res?.error || "Could not create the room.", "error");
-    };
-    const send = () => {
-      sock.emit("room:create", payload, finish);
-    };
-    const timeout = setTimeout(() => finish({ error: "Connection timed out. Please try again." }), 12000);
-    if (sock.connected) send();
-    else sock.once("connect", send);
-  };
-
   const quickMatch = () => {
     const open = rooms.find((r) => r.status === "lobby" && !r.hasPassword && r.playerCount < r.maxPlayers);
     if (open) router.push(`/room/${open.code}`);
     else {
       toast("No open rooms right now — creating one for you.", "info");
-      setShowCreate(true);
+      setCreateOpen(true);
     }
   };
-
-  // Text / select / checkbox fields only. Numeric fields go through
-  // NumberField, which clamps on commit instead of on every keystroke.
-  const set = (k) => (e) => {
-    const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setForm((f) => ({ ...f, [k]: v }));
-  };
-  const toggleCat = (c) =>
-    setForm((f) => ({
-      ...f,
-      categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c],
-    }));
 
   return (
     <div className="space-y-6">
       <section className="dashboard-hero dashboard-hero--art flex flex-wrap items-center justify-between gap-5 px-5 py-6 sm:px-7 sm:py-7">
         <div className="relative z-10">
           <p className="eyebrow mb-2">Your game space</p>
-          <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: user.username })}</h1>
+          <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: displayNameOf(user) })}</h1>
           <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · {user.stats?.coins || 0} {t("dash.coins")}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <button onClick={quickMatch} className="btn-primary px-6 py-3"><FiPlay /> {t("land.playNow")}</button>
-            <button onClick={() => setShowCreate(true)} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
+            <button onClick={() => setCreateOpen(true)} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
           </div>
         </div>
         <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
           <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.onlinePlayers === "number" ? <AnimatedNumber value={stats.onlinePlayers} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
           <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.activeRooms === "number" ? <AnimatedNumber value={stats.activeRooms} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
           <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.gamesInProgress === "number" ? <AnimatedNumber value={stats.gamesInProgress} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
+        </div>
+      </section>
+      {/* Primary actions sit at the top, right under the hero: create a
+          room (opens the popup form) or quick-join one by code. */}
+      <section aria-label={t("dash.quickAccess")} className="grid gap-3 sm:grid-cols-3">
+        <button onClick={() => setCreateOpen(true)} className="btn-primary py-3.5"><FiPlus /> {t("dash.createRoom")}</button>
+        <button onClick={quickMatch} className="btn-secondary py-3.5"><FiZap /> {t("dash.quickMatch")}</button>
+        <div className="flex gap-2">
+          <input className="input min-w-0 uppercase tracking-[.18em]" aria-label={t("dash.roomCode")} placeholder={t("dash.roomCode")} maxLength={6}
+            value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase())} />
+          <button
+            className="btn-ghost shrink-0"
+            disabled={joinCode.trim().length < 4}
+            onClick={() => router.push(`/room/${joinCode.trim()}`)}
+          >
+            <FiPlay /> {t("dash.join")}
+          </button>
         </div>
       </section>
       <section className="grid gap-4 sm:grid-cols-3">
@@ -287,142 +179,6 @@ function Dashboard() {
         </div>
         <span className="text-xs text-muted">Live room list · refreshes automatically</span>
       </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <button onClick={() => setShowCreate((v) => !v)} className="btn-primary py-3.5"><FiPlus /> {t("dash.createRoom")}</button>
-        <button onClick={quickMatch} className="btn-secondary py-3.5"><FiZap /> {t("dash.quickMatch")}</button>
-        <div className="flex gap-2">
-          <input className="input min-w-0 uppercase tracking-[.18em]" aria-label={t("dash.roomCode")} placeholder={t("dash.roomCode")} maxLength={6}
-            value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase())} />
-          <button
-            className="btn-ghost shrink-0"
-            disabled={joinCode.trim().length < 4}
-            onClick={() => router.push(`/room/${joinCode.trim()}`)}
-          >
-            <FiPlay /> {t("dash.join")}
-          </button>
-        </div>
-      </div>
-
-      {showCreate && (
-        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="card p-5">
-          <h2 className="font-bold">{t("dash.createTitle")}</h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <ModeGrid
-              mode={form.mode}
-              difficulty={form.difficulty}
-              onPick={(p) => setForm((f) => ({ ...f, mode: p.mode, difficulty: p.difficulty }))}
-            />
-            <div>
-              <label className="label">{t("dash.roomName")}</label>
-              <input className="input" maxLength={60} placeholder={t("dash.roomNamePh")} value={form.name} onChange={(e) => { set("name")(e); setCreateError(null); }} />
-            </div>
-            <div>
-              <label className="label">{form.visibility === "private" ? t("dash.passwordReq") : t("dash.passwordOpt")}</label>
-              <input className="input" type="password" maxLength={40} placeholder={t("dash.passwordPh")} value={form.password} onChange={(e) => { set("password")(e); setCreateError(null); }} />
-            </div>
-            <div>
-              <label className="label">{t("dash.roomType")}</label>
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/30 p-1" role="group" aria-label={t("dash.roomType")}>
-                {[
-                  { value: "public", icon: FiGlobe, label: t("dash.typePublic") },
-                  { value: "private", icon: FiLock, label: t("dash.typePrivate") },
-                ].map(({ value, icon: Icon, label }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={form.visibility === value}
-                    onClick={() => setForm((f) => ({ ...f, visibility: value }))}
-                    className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                      form.visibility === value ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"
-                    }`}
-                  >
-                    <Icon size={15} /> {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="label">{t("dash.mode")}</label>
-              <select className="input" value={form.mode} onChange={set("mode")}>
-                {MODES.map((m) => <option key={m.value} value={m.value}>{t(m.labelKey)}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">{t("dash.maxPlayers")}</label>
-              <NumberField min={2} max={20} value={form.maxPlayers} onCommit={(n) => setForm((f) => ({ ...f, maxPlayers: n }))} />
-            </div>
-            <div>
-              <label className="label">{t("dash.language")}</label>
-              <select className="input" value={form.language} onChange={set("language")}>
-                <option value="mixed">{t("langOpt.mixed")}</option>
-                <option value="en">{t("langOpt.en")}</option>
-                <option value="bn">{t("langOpt.bn")}</option>
-              </select>
-            </div>
-            <div>
-              <label className="label">{t("dash.difficulty")}</label>
-              <select className="input" value={form.difficulty} onChange={set("difficulty")}>
-                <option value="mixed">{t("diff.mixed")}</option>
-                <option value="easy">{t("diff.easy")}</option>
-                <option value="medium">{t("diff.medium")}</option>
-                <option value="hard">{t("diff.hard")}</option>
-              </select>
-            </div>
-            <div>
-              <label className="label">{t("dash.turnTimer")}</label>
-              <NumberField min={0} max={300} step={15} value={form.turnTimerSec} onCommit={(n) => setForm((f) => ({ ...f, turnTimerSec: n }))} />
-            </div>
-            <div>
-              <label className="label">{t("dash.skipLimit")}</label>
-              <NumberField min={0} max={10} value={form.skipLimit} onCommit={(n) => setForm((f) => ({ ...f, skipLimit: n }))} />
-            </div>
-            <div>
-              <label className="label">{t("dash.pointsToWin")}</label>
-              <select className="input" value={form.winScore} onChange={(e) => setForm((f) => ({ ...f, winScore: Number(e.target.value) }))}>
-                {[25, 50, 75, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </div>
-          </div>
-          {form.mode === "custom" && (
-            <div className="mt-4">
-              <label className="label">{t("dash.categories")}</label>
-              <div className="flex flex-wrap gap-2">
-                {CATEGORIES.map((c) => (
-                  <button key={c} onClick={() => toggleCat(c)}
-                    aria-pressed={form.categories.includes(c)}
-                    className={`rounded-full px-3.5 py-2 text-sm capitalize transition-all duration-200 ease-out active:scale-95 ${form.categories.includes(c) ? "bg-primary font-bold text-[#2A1500]" : "bg-white/5 text-muted hover:bg-white/10 hover:text-white"}`}>
-                    {c}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <p className="mt-4 text-xs leading-5 text-muted">{t("dash.modeHint")}</p>
-          {createError?.kind === "own" && (
-            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/20 bg-amber-400/[.06] p-4 text-sm">
-              <p className="min-w-0 flex-1 text-amber-100">{t("dash.errAlreadyRoom", { name: createError.name, code: createError.code })}</p>
-              <Link href={`/room/${createError.code}`} className="btn-primary shrink-0 px-4 py-2 text-sm">{t("dash.goToRoom")}</Link>
-            </div>
-          )}
-          {createError?.kind === "taken" && (
-            <div className="mt-4 rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm text-rose-200">
-              {t("dash.errNameTaken", { name: createError.name })}
-            </div>
-          )}
-          {createError?.kind === "password" && (
-            <div className="mt-4 rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm text-rose-200">
-              {t("dash.errPasswordRequired")}
-            </div>
-          )}
-          <div className="mt-5 flex gap-2">
-            <button onClick={createRoom} disabled={creating} className="btn-primary">
-              {creating ? t("dash.creating") : t("dash.createEnter")}
-            </button>
-            <button onClick={() => setShowCreate(false)} className="btn-ghost">{t("dash.cancel")}</button>
-          </div>
-        </motion.div>
-      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="card p-5">
@@ -485,13 +241,14 @@ function Dashboard() {
                   <Avatar user={f} size={32} />
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-bg" />
                 </span>
-                <span className="text-sm font-medium">{f.username}</span>
+                <span className="text-sm font-medium">{displayNameOf(f)}</span>
                 <span className="ml-auto text-xs text-muted">Lv {f.stats?.level || 1}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
+      <CreateRoomModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

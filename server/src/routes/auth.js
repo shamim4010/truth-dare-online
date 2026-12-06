@@ -42,6 +42,12 @@ function blankStats() {
   };
 }
 
+/** privateUser + the profile's custom display name, for auth responses. */
+async function userPayload(user) {
+  const profile = await C().profiles.findOne({ userId: user.id });
+  return { ...privateUser(user), displayName: profile?.displayName || user.username };
+}
+
 async function createProfile(userId, username) {
   await C().profiles.create({
     _id: newId(), userId, displayName: username, avatarUrl: "",
@@ -119,7 +125,7 @@ router.post("/register", async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 10);
   try {
     const user = await createRegisteredUser({ username, email, passwordHash });
-    return res.status(201).json({ token: signToken(user), user: privateUser(user) });
+    return res.status(201).json({ token: signToken(user), user: await userPayload(user) });
   } catch (err) {
     const dup = duplicateKeyResponse(err);
     if (dup) return res.status(409).json(dup);
@@ -151,7 +157,7 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ error: "Invalid email, username or password.", code: "INVALID_CREDENTIALS" });
   }
   await C().users.update(user.id, { lastSeenAt: Date.now() });
-  return res.json({ token: signToken(user), user: privateUser(user) });
+  return res.json({ token: signToken(user), user: await userPayload(user) });
 });
 
 router.post("/guest", async (req, res) => {
@@ -170,7 +176,7 @@ router.post("/guest", async (req, res) => {
     if (n > 50) return res.status(500).json({ error: "Could not allocate a guest name." });
   }
   const user = await createGuestUser({ username: candidate });
-  return res.status(201).json({ token: signToken(user), user: privateUser(user) });
+  return res.status(201).json({ token: signToken(user), user: await userPayload(user) });
 });
 
 router.get("/me", requireAuth, async (req, res) => {
@@ -178,6 +184,7 @@ router.get("/me", requireAuth, async (req, res) => {
   const achievements = await C().userAchievements.find(
     { userId: req.user.id }, { sort: { unlockedAt: -1 } }
   );
+  // req.user already carries the merged display name (see userFromToken).
   return res.json({ user: privateUser(req.user), achievements });
 });
 

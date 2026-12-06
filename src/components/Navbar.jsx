@@ -11,7 +11,7 @@ import {
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api";
-import Avatar from "./Avatar";
+import Avatar, { displayNameOf } from "./Avatar";
 
 const LINKS = [
   { href: "/", labelKey: "nav.dashboard", icon: FiHome },
@@ -152,7 +152,7 @@ export default function Navbar() {
           </div>
           <Link href="/profile" className="flex items-center gap-2">
             <Avatar user={user} size={34} />
-            <span className="hidden text-sm font-medium sm:block">{user.username}</span>
+            <span className="hidden text-sm font-medium sm:block">{displayNameOf(user)}</span>
             <span className="hidden rounded-md bg-white/5 px-1.5 py-0.5 text-[11px] text-muted sm:block">
               Lv {user.stats?.level || 1}
             </span>

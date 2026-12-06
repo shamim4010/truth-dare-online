@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
+import CustomSelect from "@/components/CustomSelect";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 
@@ -78,12 +79,15 @@ function SettingsView() {
           </label>
           <div className="flex items-center justify-between text-sm">
             <span>Interface language</span>
-            <select className="input w-40" value={settings.language}
-              onChange={(e) => setSettings((s) => ({ ...s, language: e.target.value }))}>
-              <option value="en">English</option>
-              <option value="bn">বাংলা</option>
-              <option value="mixed">Mixed</option>
-            </select>
+            <div className="w-40">
+              <CustomSelect value={settings.language}
+                onChange={(v) => setSettings((s) => ({ ...s, language: v }))}
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "bn", label: "বাংলা" },
+                  { value: "mixed", label: "Mixed" },
+                ]} />
+            </div>
           </div>
         </div>
         <button onClick={saveSettings} disabled={saving} className="btn-primary mt-4">Save Preferences</button>

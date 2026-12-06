@@ -51,11 +51,13 @@ function addPlayer(room, user, { spectator = false } = {}) {
   if (existing) {
     existing.connected = true;
     existing.username = user.username;
+    existing.displayName = user.displayName || "";
     return existing;
   }
   const p = {
     userId: user.id,
     username: user.username,
+    displayName: user.displayName || "",
     avatarColor: user.avatarColor,
     avatarUrl: user.avatarUrl || "",
     isHost: room.hostId === user.id,
@@ -309,6 +311,7 @@ function registerSocketHandlers(io) {
             room.joinRequests.set(user.id, {
               userId: user.id,
               username: user.username,
+              displayName: user.displayName || "",
               avatarColor: user.avatarColor,
               avatarUrl: user.avatarUrl || "",
               requestedAt: Date.now(),
@@ -489,6 +492,7 @@ function registerSocketHandlers(io) {
         room.joinRequests.set(user.id, {
           userId: user.id,
           username: user.username,
+          displayName: user.displayName || "",
           avatarColor: user.avatarColor,
           avatarUrl: user.avatarUrl || "",
           requestedAt: Date.now(),
@@ -578,6 +582,7 @@ function registerSocketHandlers(io) {
         const seated = addPlayer(room, {
           id: reqId,
           username: request.username,
+          displayName: request.displayName || "",
           avatarColor: request.avatarColor,
           avatarUrl: request.avatarUrl || "",
         }, { spectator: false });

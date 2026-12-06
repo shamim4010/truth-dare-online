@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import Avatar from "./Avatar";
+import Avatar, { displayNameOf } from "./Avatar";
 import { useStore } from "@/lib/store";
 
 /**
@@ -47,9 +47,9 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
   const per = 360 / n;
 
   return (
-    <div className="relative mx-auto h-[300px] w-[300px] sm:h-[340px] sm:w-[340px]">
-      <div className="absolute inset-0 rounded-full border border-dashed border-primary/25 bg-white/[0.02]" />
-      <div className="absolute inset-6 rounded-full border border-white/[0.05]" aria-hidden />
+    <div className={`relative mx-auto h-[300px] w-[300px] sm:h-[340px] sm:w-[340px] ${isSpinning ? "is-spinning" : ""}`}>
+      <div className="bottle-2d-disc absolute inset-0 rounded-full" />
+      <div className="bottle-2d-ring-in absolute inset-6 rounded-full" aria-hidden />
       {players.map((p, i) => {
         const angle = i * per;
         const isCurrent = p.userId === currentPlayerId;
@@ -71,7 +71,7 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
               <span className={`max-w-[76px] truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors duration-200 ${
                 isCurrent ? "bg-secondary font-bold text-[#06202E]" : "bg-black/50 text-zinc-200"
               }`}>
-                {p.username}
+                {displayNameOf(p)}
               </span>
             </div>
           </div>

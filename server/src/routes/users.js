@@ -23,12 +23,24 @@ router.get("/me/profile", requireAuth, async (req, res) => {
   });
 });
 
+// Profile photos are stored the same way dare proofs already travel: a
+// client-resized base64 data URL kept on the account. Accept either that
+// (bounded, image types only) or a plain http(s) image URL up to 500 chars;
+// "" clears the photo back to the initial avatar.
+const avatarUrlSchema = z.string().max(700000).refine(
+  (v) =>
+    v === "" ||
+    (/^https?:\/\/\S+$/i.test(v) && v.length <= 500) ||
+    /^data:image\/(png|jpe?g|webp);base64,[a-z0-9+/=]+$/i.test(v),
+  { message: "Profile photo must be an uploaded image (PNG, JPG or WebP) or an image URL." }
+);
+
 router.patch("/me/profile", requireAuth, async (req, res) => {
   const schema = z.object({
     bio: z.string().max(200).optional(),
     avatarColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-    avatarUrl: z.string().max(500).optional(),
-    displayName: z.string().min(1).max(40).optional(),
+    avatarUrl: avatarUrlSchema.optional(),
+    displayName: z.string().trim().min(1).max(40).optional(),
     settings: z.object({
       notifications: z.boolean().optional(),
       sound: z.boolean().optional(),
@@ -41,23 +53,38 @@ router.patch("/me/profile", requireAuth, async (req, res) => {
   if (Object.keys(userPatch).length) {
     await db.updateAccount(req.user.id, userPatch);
   }
-  const profile = await C().profiles.findOne({ userId: req.user.id });
+  let profile = await C().profiles.findOne({ userId: req.user.id });
+  if (!profile && (displayName !== undefined || settings !== undefined)) {
+    // Legacy accounts predate the Profile doc — create it on first edit.
+    profile = await C().profiles.create({
+      _id: newId(), userId: req.user.id, displayName: req.user.username, avatarUrl: "",
+      bannerColor: "#151522", badges: [],
+      settings: { notifications: true, sound: true, language: "en" },
+    });
+  }
   if (profile) {
     const patch = {};
     if (displayName !== undefined) patch.displayName = displayName;
     if (settings) patch.settings = { ...(profile.settings || {}), ...settings };
-    if (Object.keys(patch).length) await C().profiles.update(profile.id, patch);
+    if (Object.keys(patch).length) {
+      await C().profiles.update(profile.id, patch);
+      profile = { ...profile, ...patch };
+    }
   }
   const user = await db.getAccount(req.user.id);
-  res.json({ user: privateUser(user) });
+  res.json({
+    user: { ...privateUser(user), displayName: profile?.displayName || user.username },
+    profile,
+  });
 });
 
 router.get("/profile/:username", async (req, res) => {
   const user = await db.findAccountByUsernameLower(String(req.params.username).toLowerCase());
   if (!user) return res.status(404).json({ error: "User not found." });
   const achievements = await C().userAchievements.find({ userId: user.id }, { sort: { unlockedAt: -1 } });
+  const profile = await C().profiles.findOne({ userId: user.id });
   res.json({
-    user: publicUser(user),
+    user: publicUser({ ...user, displayName: profile?.displayName || user.displayName }),
     achievements,
     online: runtime.isOnline(user.id),
   });
@@ -264,12 +291,17 @@ router.get("/leaderboard", async (req, res) => {
   const merged = [...registered, ...guests]
     .sort((a, b) => (b.stats?.totalScore || 0) - (a.stats?.totalScore || 0))
     .slice(0, 50);
+  // Attach custom display names (stored on Profile docs) in one batch read.
+  const profiles = merged.length
+    ? await C().profiles.find({ userId: { $in: merged.map((u) => u.id) } })
+    : [];
+  const nameById = Object.fromEntries(profiles.map((p) => [p.userId, p.displayName]));
   res.json({
     leaderboard: merged
       .filter((u) => (u.stats?.totalScore || 0) > 0 || (u.stats?.gamesPlayed || 0) > 0)
       .map((u, i) => ({
         rank: i + 1,
-        user: publicUser(u),
+        user: publicUser({ ...u, displayName: nameById[u.id] || u.displayName }),
         online: runtime.isOnline(u.id),
       })),
   });

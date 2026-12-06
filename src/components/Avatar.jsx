@@ -5,8 +5,15 @@ function colorFor(name) {
   return PALETTE[h % PALETTE.length];
 }
 
+/** The name other players should see: the custom display name when one is
+ * set, otherwise the login username. */
+export function displayNameOf(user) {
+  const dn = (user?.displayName || "").trim();
+  return dn || user?.username || "?";
+}
+
 export default function Avatar({ user, size = 40 }) {
-  const name = user?.username || "?";
+  const name = displayNameOf(user);
   const initial = name.slice(0, 1).toUpperCase();
   if (user?.avatarUrl) {
     // eslint-disable-next-line @next/next/no-img-element
@@ -25,7 +32,7 @@ export default function Avatar({ user, size = 40 }) {
       style={{
         width: size,
         height: size,
-        background: user?.avatarColor || colorFor(name),
+        background: user?.avatarColor || colorFor(user?.username || name),
         fontSize: size * 0.45,
       }}
       aria-label={name}
