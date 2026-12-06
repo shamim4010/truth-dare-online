@@ -163,7 +163,7 @@ function registerChat(io, socket) {
       socket.emit("error:toast", { message: "You are sending messages too fast." });
       return;
     }
-    const target = await db.collections.users.get(String(toUserId));
+    const target = await db.getAccount(String(toUserId));
     if (!target) return;
     const blocked = await db.collections.blocks.findOne({ userId: target.id, blockedId: user.id });
     if (blocked) {

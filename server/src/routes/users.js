@@ -39,7 +39,7 @@ router.patch("/me/profile", requireAuth, async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const { displayName, settings, ...userPatch } = parsed.data;
   if (Object.keys(userPatch).length) {
-    await C().users.update(req.user.id, userPatch);
+    await db.updateAccount(req.user.id, userPatch);
   }
   const profile = await C().profiles.findOne({ userId: req.user.id });
   if (profile) {
@@ -48,12 +48,12 @@ router.patch("/me/profile", requireAuth, async (req, res) => {
     if (settings) patch.settings = { ...(profile.settings || {}), ...settings };
     if (Object.keys(patch).length) await C().profiles.update(profile.id, patch);
   }
-  const user = await C().users.get(req.user.id);
+  const user = await db.getAccount(req.user.id);
   res.json({ user: privateUser(user) });
 });
 
 router.get("/profile/:username", async (req, res) => {
-  const user = await C().users.findOne({ usernameLower: String(req.params.username).toLowerCase() });
+  const user = await db.findAccountByUsernameLower(String(req.params.username).toLowerCase());
   if (!user) return res.status(404).json({ error: "User not found." });
   const achievements = await C().userAchievements.find({ userId: user.id }, { sort: { unlockedAt: -1 } });
   res.json({
@@ -72,7 +72,7 @@ router.get("/me/history", requireAuth, async (req, res) => {
   const out = [];
   for (const s of sessions) {
     const myScore = await C().scores.findOne({ sessionId: s.id, userId: req.user.id });
-    const winner = s.winnerId ? await C().users.get(s.winnerId) : null;
+    const winner = s.winnerId ? await db.getAccount(s.winnerId) : null;
     out.push({
       sessionId: s.id, roomCode: s.roomCode, mode: s.mode, status: s.status,
       startedAt: s.startedAt, endedAt: s.endedAt, playerCount: (s.playerIds || []).length,
@@ -110,13 +110,13 @@ router.get("/friends", requireAuth, async (req, res) => {
   }
   const friends = [];
   for (const id of ids) {
-    const u = await C().users.get(id);
+    const u = await db.getAccount(id);
     if (u) friends.push({ ...publicUser(u), online: runtime.isOnline(u.id) });
   }
   const incoming = await C().friendships.find({ status: "pending", addresseeId: req.user.id });
   const incomingDetailed = [];
   for (const r of incoming) {
-    const u = await C().users.get(r.requesterId);
+    const u = await db.getAccount(r.requesterId);
     if (u) incomingDetailed.push({ requestId: r.id, user: publicUser(u), createdAt: r.createdAt });
   }
   const outgoing = await C().friendships.find({ status: "pending", requesterId: req.user.id });
@@ -126,7 +126,7 @@ router.get("/friends", requireAuth, async (req, res) => {
 router.post("/friends/request", requireAuth, async (req, res) => {
   const username = String(req.body?.username || "").trim();
   if (!username) return res.status(400).json({ error: "Username is required." });
-  const target = await C().users.findOne({ usernameLower: username.toLowerCase() });
+  const target = await db.findAccountByUsernameLower(username.toLowerCase());
   if (!target) return res.status(404).json({ error: "User not found." });
   if (target.id === req.user.id) return res.status(400).json({ error: "You cannot add yourself." });
   const blocked = await C().blocks.findOne({ userId: target.id, blockedId: req.user.id });
@@ -178,7 +178,7 @@ router.get("/me/recent-players", requireAuth, async (req, res) => {
   for (const s of sessions) for (const id of s.playerIds || []) if (id !== req.user.id) ids.add(id);
   const players = [];
   for (const id of [...ids].slice(0, 20)) {
-    const u = await C().users.get(id);
+    const u = await db.getAccount(id);
     if (u) players.push({ ...publicUser(u), online: runtime.isOnline(u.id) });
   }
   res.json({ players });
@@ -202,7 +202,7 @@ router.post("/report", requireAuth, async (req, res) => {
 router.post("/block", requireAuth, async (req, res) => {
   const userId = String(req.body?.userId || "");
   if (!userId || userId === req.user.id) return res.status(400).json({ error: "Invalid user." });
-  const target = await C().users.get(userId);
+  const target = await db.getAccount(userId);
   if (!target) return res.status(404).json({ error: "User not found." });
   const existing = await C().blocks.findOne({ userId: req.user.id, blockedId: userId });
   if (!existing) await C().blocks.create({ _id: newId(), userId: req.user.id, blockedId: userId });
@@ -220,7 +220,7 @@ router.get("/me/blocks", requireAuth, async (req, res) => {
   const blocks = await C().blocks.find({ userId: req.user.id });
   const out = [];
   for (const b of blocks) {
-    const u = await C().users.get(b.blockedId);
+    const u = await db.getAccount(b.blockedId);
     if (u) out.push(publicUser(u));
   }
   res.json({ blocked: out });
@@ -240,7 +240,7 @@ router.get("/me/conversations", requireAuth, async (req, res) => {
   const out = [];
   for (const [conversationId, last] of seen.entries()) {
     const otherId = conversationId.split(":").find((x) => x !== req.user.id);
-    const other = otherId ? await C().users.get(otherId) : null;
+    const other = otherId ? await db.getAccount(otherId) : null;
     if (other) out.push({ conversationId, user: publicUser(other), lastMessage: last });
   }
   res.json({ conversations: out });
@@ -254,13 +254,18 @@ router.get("/me/conversations/:userId/messages", requireAuth, async (req, res) =
 });
 
 // ---------- leaderboard ----------
+// Registered users and guests both earn scores, so the board merges the top
+// of the `users` and `guests` collections.
 router.get("/leaderboard", async (req, res) => {
-  const users = await C().users.find(
-    { banned: false },
-    { sort: { "stats.totalScore": -1 }, limit: 50 }
-  );
+  const [registered, guests] = await Promise.all([
+    C().users.find({ banned: false }, { sort: { "stats.totalScore": -1 }, limit: 50 }),
+    C().guests.find({ banned: false }, { sort: { "stats.totalScore": -1 }, limit: 50 }),
+  ]);
+  const merged = [...registered, ...guests]
+    .sort((a, b) => (b.stats?.totalScore || 0) - (a.stats?.totalScore || 0))
+    .slice(0, 50);
   res.json({
-    leaderboard: users
+    leaderboard: merged
       .filter((u) => (u.stats?.totalScore || 0) > 0 || (u.stats?.gamesPlayed || 0) > 0)
       .map((u, i) => ({
         rank: i + 1,

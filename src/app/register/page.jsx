@@ -52,7 +52,9 @@ export default function RegisterPage() {
       toast(`Welcome, ${data.user.username}!`, "success");
       router.push("/");
     } catch (err) {
-      toast(err.message, "error");
+      if (err.code === "EMAIL_TAKEN") toast(t("auth.emailTaken"), "error");
+      else if (err.code === "USERNAME_TAKEN") toast(t("auth.usernameTaken"), "error");
+      else toast(err.message, "error");
     } finally {
       setBusy(false);
     }

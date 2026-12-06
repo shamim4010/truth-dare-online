@@ -25,10 +25,10 @@ async function tournamentView(t) {
   const parts = await C().participants.find({ tournamentId: t.id }, { sort: { seed: 1 } });
   const players = [];
   for (const p of parts) {
-    const u = await C().users.get(p.userId);
+    const u = await db.getAccount(p.userId);
     if (u) players.push({ participant: p, user: publicUser(u) });
   }
-  const host = await C().users.get(t.hostId);
+  const host = await db.getAccount(t.hostId);
   return { ...t, players, hostName: host ? host.username : "" };
 }
 

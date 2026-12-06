@@ -25,7 +25,10 @@ export async function api(path, { method = "GET", body, token } = {}) {
     /* empty body */
   }
   if (!res.ok) {
-    throw new Error((data && data.error) || `Request failed (${res.status})`);
+    const err = new Error((data && data.error) || `Request failed (${res.status})`);
+    // Machine-readable error code (e.g. EMAIL_TAKEN) so pages can localise.
+    if (data && data.code) err.code = data.code;
+    throw err;
   }
   return data;
 }

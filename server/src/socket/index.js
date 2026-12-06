@@ -174,7 +174,7 @@ function registerSocketHandlers(io) {
   nsp.on("connection", (socket) => {
     const user = socket.user;
     runtime.trackSocket(user.id, socket.id);
-    db.collections.users.update(user.id, { lastSeenAt: Date.now() }).catch(() => {});
+    db.updateAccount(user.id, { lastSeenAt: Date.now() }).catch(() => {});
 
     socket.emit("presence:online", { userIds: [...runtime.userSockets.keys()] });
 

@@ -14,7 +14,8 @@ async function userFromToken(token) {
   if (!token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
-    const user = await db.collections.users.get(payload.sub);
+    // Accounts live in `users` (registered) or `guests` (guests).
+    const user = await db.getAccount(payload.sub);
     if (!user || user.banned) return null;
     return user;
   } catch {

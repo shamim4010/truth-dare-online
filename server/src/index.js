@@ -7,7 +7,7 @@ const rateLimit = require("express-rate-limit");
 const { Server } = require("socket.io");
 
 const config = require("./config");
-const { initDb, db } = require("./data");
+const { initDb, db, migrateGuests } = require("./data");
 const { socketAuth } = require("./middleware/auth");
 const { registerSocketHandlers } = require("./socket");
 const { seedAchievementDefs } = require("./services/progression");
@@ -20,6 +20,9 @@ const tournamentRoutes = require("./routes/tournaments");
 
 async function main() {
   await initDb();
+  // Split legacy guest accounts out of `users` into the `guests` collection
+  // (idempotent; no-op after the first run).
+  await migrateGuests();
   await seedAchievementDefs();
   // Auto-seed the card pools on first boot (either data layer) so a fresh
   // deployment is playable immediately. `npm run seed` re-fills on demand.

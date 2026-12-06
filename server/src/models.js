@@ -15,7 +15,12 @@ const base = {
 function define(name, fields, indexes = []) {
   if (mongoose.models[name]) return mongoose.models[name];
   const schema = new mongoose.Schema({ ...base, ...fields }, { versionKey: false });
-  for (const idx of indexes) schema.index(idx);
+  for (const idx of indexes) {
+    // Index entries are either a plain key spec ({ field: 1 }) or
+    // { key: {...}, options: {...} } when options (unique, partial) are needed.
+    if (idx && idx.key) schema.index(idx.key, idx.options || {});
+    else schema.index(idx);
+  }
   return mongoose.model(name, schema);
 }
 
@@ -33,6 +38,12 @@ const statsShape = {
   coins: { type: Number, default: 0 },
 };
 
+// Registered accounts ONLY (collection: `users`). Guests live in their own
+// `guests` collection (see the Guest model below) — the two never mix.
+// Registration requires BOTH a unique username and a unique email; login
+// accepts either one. Uniqueness is enforced in the database via the unique
+// indexes below (email's is partial so legacy docs without an email string
+// can never collide).
 const User = define("User", {
   username: { type: String, required: true, trim: true, minlength: 3, maxlength: 24 },
   usernameLower: { type: String, required: true },
@@ -48,9 +59,27 @@ const User = define("User", {
   lastSeenAt: { type: Number, default: () => Date.now() },
   stats: { type: Object, default: () => ({ ...Object.fromEntries(Object.entries(statsShape).map(([k, v]) => [k, v.default])) }) },
 }, [
-  { usernameLower: 1 },
-  { email: 1 },
+  { key: { usernameLower: 1 }, options: { unique: true } },
+  { key: { email: 1 }, options: { unique: true, partialFilterExpression: { email: { $type: "string", $gt: "" } } } },
   { googleId: 1 },
+  { "stats.totalScore": -1 },
+]);
+
+// Guest accounts ONLY (collection: `guests`). Guests have no email, password
+// or Google id — just a display name and game stats. Guest play never writes
+// into the `users` collection.
+const Guest = define("Guest", {
+  username: { type: String, required: true, trim: true, minlength: 3, maxlength: 24 },
+  usernameLower: { type: String, required: true },
+  isGuest: { type: Boolean, default: true },
+  avatarColor: { type: String, default: "#8B5CF6" },
+  avatarUrl: { type: String, default: "" },
+  bio: { type: String, default: "", maxlength: 200 },
+  banned: { type: Boolean, default: false },
+  lastSeenAt: { type: Number, default: () => Date.now() },
+  stats: { type: Object, default: () => ({ ...Object.fromEntries(Object.entries(statsShape).map(([k, v]) => [k, v.default])) }) },
+}, [
+  { key: { usernameLower: 1 }, options: { unique: true } },
   { "stats.totalScore": -1 },
 ]);
 
@@ -210,7 +239,7 @@ const TournamentParticipant = define("TournamentParticipant", {
 }, [{ tournamentId: 1, userId: 1 }]);
 
 module.exports = {
-  User, Profile, Friendship, Block, RoomRecord, RoomMember, Message,
+  User, Guest, Profile, Friendship, Block, RoomRecord, RoomMember, Message,
   Conversation, GameSession, GameTurn, TruthQuestion, DareChallenge,
   PlayerScore, AchievementDef, UserAchievement, Notification, Report,
   Tournament, TournamentParticipant,

@@ -33,7 +33,7 @@ async function notify(userId, kind, title, body, data = {}) {
  */
 async function recordGameResults(results) {
   for (const r of results) {
-    const user = await db.collections.users.get(r.userId);
+    const user = await db.getAccount(r.userId);
     if (!user) continue;
     const s = { ...(user.stats || {}) };
     s.gamesPlayed = (s.gamesPlayed || 0) + 1;
@@ -52,7 +52,7 @@ async function recordGameResults(results) {
     s.xp = (s.xp || 0) + xpGain;
     s.level = levelForXp(s.xp);
     s.coins = (s.coins || 0) + Math.floor(xpGain / 5) + (r.won ? 10 : 0);
-    await db.collections.users.update(user.id, { stats: s, lastSeenAt: Date.now() });
+    await db.updateAccount(user.id, { stats: s, lastSeenAt: Date.now() });
 
     // Achievements
     const checks = [

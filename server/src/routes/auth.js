@@ -15,17 +15,43 @@ const registerSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(8).max(72).refine((value) => Buffer.byteLength(value, "utf8") <= 72, "Password must be at most 72 bytes."),
 });
+// Login takes ONE identifier — the account's email OR its username — plus
+// the password. (`email` is still accepted as the identifier for older
+// clients that post that field name.)
 const loginSchema = z.object({
-  email: z.string().email(),
+  identifier: z.string().trim().min(1).max(254).optional(),
+  email: z.string().trim().min(1).max(254).optional(),
   password: z.string().min(1).max(72),
 });
 
+/** Usernames are unique across BOTH collections: a name held by a registered
+ * user cannot be taken by a guest and vice versa. */
 async function usernameTaken(username, exceptId = "") {
-  const found = await C().users.findOne({ usernameLower: username.toLowerCase() });
-  return Boolean(found && found.id !== exceptId);
+  const lower = username.toLowerCase();
+  const inUsers = await C().users.findOne({ usernameLower: lower });
+  if (inUsers && inUsers.id !== exceptId) return true;
+  const inGuests = await C().guests.findOne({ usernameLower: lower });
+  return Boolean(inGuests && inGuests.id !== exceptId);
 }
 
-async function createUser({ username, email = "", passwordHash = "", isGuest = false, googleId = "" }) {
+function blankStats() {
+  return {
+    gamesPlayed: 0, gamesWon: 0, truthsAnswered: 0, daresCompleted: 0,
+    skipsUsed: 0, totalScore: 0, xp: 0, level: 1, winStreak: 0,
+    bestStreak: 0, coins: 0,
+  };
+}
+
+async function createProfile(userId, username) {
+  await C().profiles.create({
+    _id: newId(), userId, displayName: username, avatarUrl: "",
+    bannerColor: "#151522", badges: [],
+    settings: { notifications: true, sound: true, language: "en" },
+  });
+}
+
+/** Registered accounts are written ONLY to the `users` collection. */
+async function createRegisteredUser({ username, email = "", passwordHash = "", googleId = "" }) {
   const user = await C().users.create({
     _id: newId(),
     username,
@@ -33,25 +59,48 @@ async function createUser({ username, email = "", passwordHash = "", isGuest = f
     email: email.toLowerCase(),
     passwordHash,
     googleId,
-    isGuest,
+    isGuest: false,
     avatarColor: randomColor(),
     avatarUrl: "",
     bio: "",
     isAdmin: config.adminEmails.includes(email.toLowerCase()),
     banned: false,
     lastSeenAt: Date.now(),
-    stats: {
-      gamesPlayed: 0, gamesWon: 0, truthsAnswered: 0, daresCompleted: 0,
-      skipsUsed: 0, totalScore: 0, xp: 0, level: 1, winStreak: 0,
-      bestStreak: 0, coins: 0,
-    },
+    stats: blankStats(),
   });
-  await C().profiles.create({
-    _id: newId(), userId: user.id, displayName: username, avatarUrl: "",
-    bannerColor: "#151522", badges: [],
-    settings: { notifications: true, sound: true, language: "en" },
-  });
+  await createProfile(user.id, username);
   return user;
+}
+
+/** Guest accounts are written ONLY to the `guests` collection. */
+async function createGuestUser({ username }) {
+  const guest = await C().guests.create({
+    _id: newId(),
+    username,
+    usernameLower: username.toLowerCase(),
+    isGuest: true,
+    avatarColor: randomColor(),
+    avatarUrl: "",
+    bio: "",
+    banned: false,
+    lastSeenAt: Date.now(),
+    stats: blankStats(),
+  });
+  await createProfile(guest.id, username);
+  return guest;
+}
+
+/** Maps a Mongo duplicate-key error (unique index race) to a 409 payload. */
+function duplicateKeyResponse(err) {
+  if (!err || err.code !== 11000) return null;
+  const keys = Object.keys(err.keyPattern || {});
+  if (keys.includes("email")) {
+    return { error: "An account with this email already exists.", code: "EMAIL_TAKEN" };
+  }
+  if (keys.includes("usernameLower")) {
+    return { error: "Username is already taken.", code: "USERNAME_TAKEN" };
+  }
+  return { error: "That account already exists.", code: "DUPLICATE" };
 }
 
 router.post("/register", async (req, res) => {
@@ -61,28 +110,46 @@ router.post("/register", async (req, res) => {
   }
   const { username, email, password } = parsed.data;
   if (await usernameTaken(username)) {
-    return res.status(409).json({ error: "Username is already taken." });
+    return res.status(409).json({ error: "Username is already taken.", code: "USERNAME_TAKEN" });
   }
-  const existingEmail = await C().users.findOne({ email: email.toLowerCase(), isGuest: false });
+  const existingEmail = await C().users.findOne({ email: email.toLowerCase() });
   if (existingEmail) {
-    return res.status(409).json({ error: "An account with this email already exists." });
+    return res.status(409).json({ error: "An account with this email already exists.", code: "EMAIL_TAKEN" });
   }
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await createUser({ username, email, passwordHash });
-  return res.status(201).json({ token: signToken(user), user: privateUser(user) });
+  try {
+    const user = await createRegisteredUser({ username, email, passwordHash });
+    return res.status(201).json({ token: signToken(user), user: privateUser(user) });
+  } catch (err) {
+    const dup = duplicateKeyResponse(err);
+    if (dup) return res.status(409).json(dup);
+    throw err;
+  }
 });
 
 router.post("/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Invalid email or password." });
-  const { email, password } = parsed.data;
-  const user = await C().users.findOne({ email: email.toLowerCase(), isGuest: false });
-  if (!user || !user.passwordHash) {
-    return res.status(401).json({ error: "Invalid email or password." });
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid email, username or password.", code: "INVALID_CREDENTIALS" });
   }
-  if (user.banned) return res.status(403).json({ error: "This account has been suspended." });
+  const identifier = (parsed.data.identifier || parsed.data.email || "").trim();
+  const { password } = parsed.data;
+  // Usernames can never contain "@", so the identifier kind is unambiguous.
+  // Only registered accounts (the `users` collection) can log in — guests
+  // have no password.
+  const user = identifier.includes("@")
+    ? await C().users.findOne({ email: identifier.toLowerCase() })
+    : await C().users.findOne({ usernameLower: identifier.toLowerCase() });
+  if (!user || !user.passwordHash) {
+    return res.status(401).json({ error: "Invalid email, username or password.", code: "INVALID_CREDENTIALS" });
+  }
+  if (user.banned) {
+    return res.status(403).json({ error: "This account has been suspended.", code: "ACCOUNT_SUSPENDED" });
+  }
   const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) return res.status(401).json({ error: "Invalid email or password." });
+  if (!ok) {
+    return res.status(401).json({ error: "Invalid email, username or password.", code: "INVALID_CREDENTIALS" });
+  }
   await C().users.update(user.id, { lastSeenAt: Date.now() });
   return res.json({ token: signToken(user), user: privateUser(user) });
 });
@@ -102,12 +169,12 @@ router.post("/guest", async (req, res) => {
     candidate = `${username}${n++}`;
     if (n > 50) return res.status(500).json({ error: "Could not allocate a guest name." });
   }
-  const user = await createUser({ username: candidate, isGuest: true });
+  const user = await createGuestUser({ username: candidate });
   return res.status(201).json({ token: signToken(user), user: privateUser(user) });
 });
 
 router.get("/me", requireAuth, async (req, res) => {
-  await C().users.update(req.user.id, { lastSeenAt: Date.now() });
+  await db.updateAccount(req.user.id, { lastSeenAt: Date.now() });
   const achievements = await C().userAchievements.find(
     { userId: req.user.id }, { sort: { unlockedAt: -1 } }
   );
@@ -143,7 +210,7 @@ router.post("/reset-password", requireAuth, async (req, res) => {
     if (!currentPasswordOk) return res.status(401).json({ error: "Current password is incorrect." });
   }
   const passwordHash = await bcrypt.hash(password, 12);
-  await C().users.update(req.user.id, { passwordHash });
+  await db.updateAccount(req.user.id, { passwordHash });
   return res.json({ message: "Password updated." });
 });
 
@@ -226,7 +293,7 @@ router.get("/google/callback", async (req, res) => {
       let candidate = base;
       let n = 1;
       while (await usernameTaken(candidate)) candidate = `${base}${n++}`;
-      user = await createUser({
+      user = await createRegisteredUser({
         username: candidate, email: profile.email, googleId: profile.id,
       });
       user = await C().users.update(user.id, { avatarUrl: profile.picture || "" }) || user;

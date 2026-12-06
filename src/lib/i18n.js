@@ -106,6 +106,10 @@ export const STRINGS = {
     // auth
     "auth.loginTagline": "Log in to play with friends in real time.",
     "auth.email": "Email",
+    "auth.emailOrUsername": "Email or username",
+    "auth.emailOrUsernamePlaceholder": "you@example.com or cool_player",
+    "auth.emailTaken": "An account with this email already exists.",
+    "auth.invalidCredentials": "Invalid email, username or password.",
     "auth.password": "Password",
     "auth.loginBtn": "Log In",
     "auth.google": "Continue with Google",
@@ -448,6 +452,10 @@ export const STRINGS = {
     // auth
     "auth.loginTagline": "বন্ধুদের সঙ্গে রিয়েল টাইমে খেলতে লগ ইন করো।",
     "auth.email": "ইমেইল",
+    "auth.emailOrUsername": "ইমেইল অথবা ইউজারনেম",
+    "auth.emailOrUsernamePlaceholder": "you@example.com অথবা cool_player",
+    "auth.emailTaken": "এই ইমেইল দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট আছে।",
+    "auth.invalidCredentials": "ইমেইল, ইউজারনেম অথবা পাসওয়ার্ড ভুল।",
     "auth.password": "পাসওয়ার্ড",
     "auth.loginBtn": "লগ ইন",
     "auth.google": "Google দিয়ে চালিয়ে যাও",

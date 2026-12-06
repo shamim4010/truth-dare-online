@@ -24,7 +24,7 @@ function LoginForm() {
   const user = useStore((s) => s.user);
   const toast = useStore((s) => s.toast);
   const t = useT();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,12 +65,15 @@ function LoginForm() {
     e.preventDefault();
     setBusy(true);
     try {
-      const data = await api("/api/auth/login", { method: "POST", body: { email, password } });
+      const data = await api("/api/auth/login", {
+        method: "POST",
+        body: { identifier: identifier.trim(), password },
+      });
       setSession(data.token, data.user);
       toast(`Welcome back, ${data.user.username}!`, "success");
       router.push("/");
     } catch (err) {
-      toast(err.message, "error");
+      toast(err.code === "INVALID_CREDENTIALS" ? t("auth.invalidCredentials") : err.message, "error");
     } finally {
       setBusy(false);
     }
@@ -104,9 +107,9 @@ function LoginForm() {
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="label" htmlFor="email">{t("auth.email")}</label>
-            <input id="email" type="email" required className="input" value={email}
-              onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+            <label className="label" htmlFor="identifier">{t("auth.emailOrUsername")}</label>
+            <input id="identifier" type="text" required autoComplete="username" className="input" value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)} placeholder={t("auth.emailOrUsernamePlaceholder")} />
           </div>
           <div>
             <label className="label" htmlFor="password">{t("auth.password")}</label>

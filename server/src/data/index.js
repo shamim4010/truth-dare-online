@@ -25,6 +25,7 @@ const models = require("../models");
 
 const COLLECTIONS = {
   users: models.User,
+  guests: models.Guest,
   profiles: models.Profile,
   friendships: models.Friendship,
   blocks: models.Block,
@@ -154,6 +155,84 @@ for (const name of Object.keys(COLLECTIONS)) {
   db.collections[name] = new MemoryCollection();
 }
 
+// ---------------- Account helpers ----------------
+// Registered accounts live in `users`, guest accounts in `guests`. Code that
+// works with "an account" regardless of kind (auth lookup, stats updates,
+// profiles, moderation) goes through these helpers so a guest id and a user
+// id both resolve — while writes always land in the collection the account
+// actually belongs to.
+
+db.getAccount = async (id) => {
+  if (!id) return null;
+  return (await db.collections.users.get(id)) || (await db.collections.guests.get(id));
+};
+
+db.updateAccount = async (id, patch) => {
+  if (!id) return null;
+  const updated = await db.collections.users.update(id, patch);
+  if (updated) return updated;
+  return db.collections.guests.update(id, patch);
+};
+
+db.findAccountByUsernameLower = async (usernameLower) => {
+  if (!usernameLower) return null;
+  return (
+    (await db.collections.users.findOne({ usernameLower })) ||
+    (await db.collections.guests.findOne({ usernameLower }))
+  );
+};
+
+/**
+ * One-time, idempotent data migration for the users/guests split:
+ *  - moves legacy guest accounts (previously stored in `users` with
+ *    isGuest: true) into the dedicated `guests` collection, preserving ids
+ *    and all fields, then removes them from `users`;
+ *  - backfills `usernameLower` on any registered account missing it, so
+ *    login-by-username works for every pre-existing account;
+ *  - makes sure the unique indexes exist (Mongo mode). Index problems are
+ *    logged, never fatal — the API-level checks still enforce uniqueness.
+ * Safe to run on every boot: after the first run there is nothing to move.
+ */
+async function migrateGuests() {
+  try {
+    const legacyGuests = await db.collections.users.find({ isGuest: true });
+    let moved = 0;
+    for (const guest of legacyGuests) {
+      const existing = await db.collections.guests.get(guest.id);
+      if (!existing) await db.collections.guests.create({ ...guest });
+      await db.collections.users.remove(guest.id);
+      moved += 1;
+    }
+    if (moved) {
+      console.log(`[db] Migrated ${moved} guest account(s) from users -> guests.`);
+    }
+    const registered = await db.collections.users.find({});
+    let backfilled = 0;
+    for (const user of registered) {
+      if (!user.usernameLower && user.username) {
+        await db.collections.users.update(user.id, {
+          usernameLower: user.username.toLowerCase(),
+        });
+        backfilled += 1;
+      }
+    }
+    if (backfilled) {
+      console.log(`[db] Backfilled usernameLower on ${backfilled} account(s).`);
+    }
+    if (db.mode === "mongo") {
+      for (const model of [models.User, models.Guest]) {
+        try {
+          await model.createIndexes();
+        } catch (err) {
+          console.warn(`[db] Index creation warning (${model.modelName}): ${err.message}`);
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[db] Guest migration failed:", err.message);
+  }
+}
+
 async function initDb() {
   if (!config.mongoUri) {
     if (config.nodeEnv === "production") {
@@ -179,4 +258,4 @@ async function initDb() {
   return db;
 }
 
-module.exports = { db, initDb };
+module.exports = { db, initDb, migrateGuests };

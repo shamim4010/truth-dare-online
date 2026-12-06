@@ -11,8 +11,9 @@ const C = () => db.collections;
 router.use(requireAuth, requireAdmin);
 
 router.get("/stats", async (req, res) => {
-  const [users, sessions, reportsOpen, tournaments] = await Promise.all([
+  const [users, guests, sessions, reportsOpen, tournaments] = await Promise.all([
     C().users.count({}),
+    C().guests.count({}),
     C().sessions.count({}),
     C().reports.count({ status: "open" }),
     C().tournaments.count({}),
@@ -20,6 +21,7 @@ router.get("/stats", async (req, res) => {
   const rooms = runtime.allRooms();
   res.json({
     totalUsers: users,
+    totalGuests: guests,
     totalGames: sessions,
     openReports: reportsOpen,
     totalTournaments: tournaments,
@@ -31,7 +33,14 @@ router.get("/stats", async (req, res) => {
 });
 
 router.get("/users", async (req, res) => {
-  const users = await C().users.find({}, { sort: { createdAt: -1 }, limit: 100 });
+  // Registered accounts (`users`) and guest accounts (`guests`) in one list.
+  const [registered, guests] = await Promise.all([
+    C().users.find({}, { sort: { createdAt: -1 }, limit: 100 }),
+    C().guests.find({}, { sort: { createdAt: -1 }, limit: 100 }),
+  ]);
+  const users = [...registered, ...guests]
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .slice(0, 100);
   res.json({ users: users.map((user) => ({
     ...publicUser(user),
     email: user.isGuest ? "" : user.email,
@@ -41,10 +50,10 @@ router.get("/users", async (req, res) => {
 });
 
 router.post("/users/:id/ban", async (req, res) => {
-  const user = await C().users.get(req.params.id);
+  const user = await db.getAccount(req.params.id);
   if (!user) return res.status(404).json({ error: "User not found." });
   if (user.isAdmin) return res.status(400).json({ error: "Cannot ban an admin." });
-  await C().users.update(user.id, { banned: true });
+  await db.updateAccount(user.id, { banned: true });
   // Immediately revoke active realtime connections as well as blocking future
   // HTTP/Socket.IO authentication attempts.
   const io = req.app.get("io");
@@ -61,9 +70,9 @@ router.post("/users/:id/ban", async (req, res) => {
 });
 
 router.post("/users/:id/unban", async (req, res) => {
-  const user = await C().users.get(req.params.id);
+  const user = await db.getAccount(req.params.id);
   if (!user) return res.status(404).json({ error: "User not found." });
-  await C().users.update(user.id, { banned: false });
+  await db.updateAccount(user.id, { banned: false });
   res.json({ ok: true });
 });
 
@@ -118,8 +127,8 @@ router.get("/reports", async (req, res) => {
   const reports = await C().reports.find(filter, { sort: { createdAt: -1 }, limit: 100 });
   const out = [];
   for (const r of reports) {
-    const reporter = await C().users.get(r.reporterId);
-    const target = r.targetUserId ? await C().users.get(r.targetUserId) : null;
+    const reporter = await db.getAccount(r.reporterId);
+    const target = r.targetUserId ? await db.getAccount(r.targetUserId) : null;
     out.push({
       ...r,
       reporterName: reporter ? reporter.username : "",
