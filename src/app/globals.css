@@ -1030,3 +1030,171 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
   box-shadow: 0 14px 36px rgba(5,0,18,.4), 0 0 22px rgba(255,217,59,.10), inset 0 1px rgba(255,255,255,.06);
 }
 .your-rank-cta { margin-left: auto; flex-shrink: 0; font-weight: 800; color: var(--neon-yellow); text-shadow: 0 0 12px rgba(255,217,59,.4); }
+
+/* ─────────────── Neon Purple · FULL CONCEPT layer ───────────────
+   The complete reference composition: generated anime hero artwork,
+   concept feature cards + footer strip, the 3-panel room layout with
+   pedestal rings and a purple Spin pill, watch filter chips and the
+   profile crown/XP treatment. Appended last so it wins; deleting this
+   block returns the previous neon build untouched. */
+
+/* Hero artwork: original generated art (public/hero-couple.webp) —
+   couple + moon on the right, dark haze on the left for the copy. */
+.hero-art {
+  position: absolute; inset: 0; z-index: 0; border-radius: inherit;
+  background: var(--hero-art) 68% 62% / cover no-repeat;
+}
+.hero-art::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background:
+    linear-gradient(90deg, rgba(16,3,36,.93) 0%, rgba(16,3,36,.78) 34%, rgba(16,3,36,.32) 58%, rgba(16,3,36,.04) 78%),
+    linear-gradient(0deg, rgba(16,3,36,.55), transparent 42%);
+}
+@media (max-width: 899px) {
+  .hero-art { background-position: 76% 68%; }
+  .hero-art::after {
+    background:
+      linear-gradient(90deg, rgba(16,3,36,.92), rgba(16,3,36,.66) 55%, rgba(16,3,36,.28)),
+      linear-gradient(0deg, rgba(16,3,36,.62), transparent 52%);
+  }
+}
+.hero-title--concept { font-size: clamp(2.7rem, 7vw, 4.6rem); line-height: 1.02; letter-spacing: -.02em; }
+.hero-modes {
+  margin-top: .65rem; font-size: clamp(1.15rem, 3vw, 1.7rem); font-weight: 850; letter-spacing: .01em;
+  background: linear-gradient(92deg, #ff4da6, #e879f9 55%, #67e8f9);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(255,46,136,.35));
+}
+.stat-chip {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .8rem;
+  border-radius: 14px; font-size: .82rem; color: #e9ddff;
+  background: rgba(24,8,52,.66); border: 1px solid rgba(196,141,255,.3);
+  backdrop-filter: blur(6px); box-shadow: inset 0 1px rgba(255,255,255,.06);
+}
+.stat-chip strong { color: #fff; font-weight: 850; }
+.stat-chip svg { color: var(--neon-pink); }
+
+/* Dashboard hero carries the same artwork under a deep overlay. */
+.dashboard-hero--art {
+  background:
+    linear-gradient(100deg, rgba(18,4,40,.94) 26%, rgba(24,7,50,.8) 55%, rgba(24,7,50,.48)),
+    var(--hero-art) 72% 58% / cover no-repeat;
+}
+
+/* Concept feature cards (Level Up / Win Tournaments / Make Friends). */
+.feature-card-ic {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; margin-bottom: 14px;
+  color: #3a2403; background: radial-gradient(circle at 32% 28%, #ffec9e, #ffd93b 58%, #f5a623);
+  border: 1.5px solid rgba(255,236,160,.6);
+  box-shadow: 0 10px 24px rgba(255,217,59,.28), inset 0 2px rgba(255,255,255,.5);
+}
+.feature-card[data-accent="violet"] .feature-card-ic {
+  color: #fff; background: radial-gradient(circle at 32% 28%, #c084fc, #9333ea 60%, #6d28d9);
+  border-color: rgba(216,180,254,.55);
+  box-shadow: 0 10px 24px rgba(147,51,234,.35), inset 0 2px rgba(255,255,255,.35);
+}
+
+/* Footer feature strip (concept's bottom band). */
+.feature-strip {
+  margin-top: 2.5rem;
+  border-top: 1px solid rgba(196,141,255,.18);
+  background: linear-gradient(180deg, rgba(30,10,58,.35), rgba(14,3,32,.8));
+}
+.feature-strip-inner {
+  margin: 0 auto; max-width: 80rem; padding: 1.15rem 1rem;
+  display: grid; gap: .95rem 1.25rem; grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 640px) { .feature-strip-inner { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .feature-strip-inner { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.feature-strip-item { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.feature-strip-ic {
+  display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px;
+  border: 1.5px solid; background: rgba(10,3,26,.35);
+}
+.feature-strip-ic[data-accent="yellow"] { color: var(--neon-yellow); border-color: rgba(255,217,59,.5); box-shadow: 0 0 14px rgba(255,217,59,.18); }
+.feature-strip-ic[data-accent="gold"] { color: #f5bd4f; border-color: rgba(245,189,79,.5); box-shadow: 0 0 14px rgba(245,189,79,.18); }
+.feature-strip-ic[data-accent="pink"] { color: var(--flare); border-color: rgba(255,77,148,.5); box-shadow: 0 0 14px rgba(255,77,148,.2); }
+.feature-strip-ic[data-accent="cyan"] { color: var(--neon-cyan); border-color: rgba(45,212,238,.5); box-shadow: 0 0 14px rgba(45,212,238,.18); }
+.feature-strip-title { display: block; font-weight: 800; font-size: .83rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feature-strip-sub { display: block; font-size: .72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Room layout: stage first on mobile; stage + chat on lg; the full
+   3-panel concept (players · stage · chat) on xl. */
+.room-layout {
+  display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "stage" "players" "chat";
+}
+.room-stage-col { grid-area: stage; min-width: 0; }
+.room-players-col { grid-area: players; min-width: 0; }
+.room-chat-col { grid-area: chat; min-width: 0; }
+@media (min-width: 1024px) {
+  .room-layout { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "stage chat" "players chat"; }
+}
+@media (min-width: 1280px) {
+  .room-layout { grid-template-columns: 300px minmax(0, 1fr) 360px; grid-template-areas: "players stage chat"; }
+}
+.room-code-chip {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .8rem;
+  border-radius: 999px; font-size: .8rem; font-weight: 800; color: #efe7ff; cursor: pointer;
+  background: rgba(168,85,247,.13); border: 1px solid rgba(196,141,255,.35);
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur) var(--ease-out);
+}
+.room-code-chip:hover { background: rgba(168,85,247,.24); border-color: rgba(255,46,136,.5); }
+.room-code-chip:active { transform: scale(.96); }
+
+/* Spin moment: concept title + the big purple Spin pill. */
+.spin-title {
+  font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 850; color: #fff; line-height: 1.15;
+  text-shadow: 0 0 26px rgba(168,85,247,.55), 0 4px 18px rgba(0,0,0,.5);
+}
+.spin-sub { margin-top: .2rem; font-size: .92rem; color: var(--muted); }
+.btn-spin {
+  display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+  min-height: 52px; border-radius: 999px; font-weight: 850; color: #fff; cursor: pointer;
+  background: linear-gradient(112deg, #7c3aed, #a855f7 55%, #d946ef 130%);
+  border: 1px solid rgba(216,180,254,.55);
+  box-shadow: 0 12px 32px rgba(147,51,234,.5), 0 0 22px rgba(168,85,247,.35), inset 0 1px rgba(255,255,255,.4);
+  text-shadow: 0 1px 8px rgba(60,0,110,.4);
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), filter var(--dur-fast) ease;
+}
+.btn-spin:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 16px 38px rgba(147,51,234,.55), 0 0 28px rgba(168,85,247,.42), inset 0 1px rgba(255,255,255,.45); }
+.btn-spin:active:not(:disabled) { transform: scale(.97); }
+
+/* Pedestal rings under the bottle (the glow stays in ::after). */
+.bottle-pedestal::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: 50%; bottom: 1%; transform: translateX(-50%);
+  width: min(80%, 440px); height: 118px; border-radius: 50%;
+  border: 2px solid rgba(196,141,255,.30);
+  background: radial-gradient(ellipse at center, rgba(88,28,175,.32), rgba(30,8,64,.12) 62%, transparent 75%);
+  box-shadow: 0 0 0 13px rgba(168,85,247,.05), 0 0 0 27px rgba(168,85,247,.03), inset 0 0 34px rgba(168,85,247,.16);
+}
+
+/* Watch filter chips. */
+.filter-chip {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 42px;
+  padding: .5rem 1rem; border-radius: 999px; font-size: .86rem; font-weight: 700; cursor: pointer;
+  color: #d9c8f7; background: rgba(168,85,247,.09); border: 1px solid rgba(196,141,255,.26);
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur) var(--ease-out);
+}
+.filter-chip:hover { color: #fff; border-color: rgba(255,46,136,.45); }
+.filter-chip:active { transform: scale(.96); }
+.filter-chip.is-active {
+  color: #fff; background: linear-gradient(110deg, rgba(255,46,136,.85), rgba(168,85,247,.7));
+  border-color: rgba(255,170,214,.45); box-shadow: 0 6px 20px rgba(255,46,136,.3), inset 0 1px rgba(255,255,255,.25);
+}
+.filter-chip-count {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px;
+  border-radius: 999px; font-size: .72rem; font-weight: 850; color: #fff;
+  background: rgba(10,3,26,.4); border: 1px solid rgba(255,255,255,.22);
+}
+
+/* Players panel (300px on xl): tighten the score rows so names,
+   points and host actions fit the concept's narrow column. */
+.room-players-col .score-row { gap: .45rem; }
+.room-players-col .score-row > span { white-space: nowrap; }
+.room-players-col .score-row .btn-ghost { min-height: 34px; padding: .3rem .55rem; font-size: .68rem; }
+
+/* Profile: XP gradient fill + a warmer hero tint. */
+.xp-fill { background: linear-gradient(90deg, #ff2e88, #a855f7); box-shadow: 0 0 10px rgba(255,46,136,.45); }
+.profile-hero { background: linear-gradient(120deg, rgba(255,217,59,.07), rgba(59,26,110,.92) 48%, rgba(30,12,60,.96)); }

@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
-import { FiAward, FiGlobe, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiUsers, FiZap } from "react-icons/fi";
+import { FiAward, FiGlobe, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiTrendingUp, FiUsers, FiZap } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
 import ModeGrid from "@/components/ModeGrid";
@@ -14,7 +13,6 @@ import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
-import { webglSupported } from "@/lib/fx";
 import { useT } from "@/lib/i18n";
 
 const MODES = [
@@ -29,8 +27,6 @@ const MODES = [
   { value: "solo", labelKey: "mode.solo" },
 ];
 const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
-
-const HeroScene = dynamic(() => import("@/components/three/HeroScene"), { ssr: false });
 
 /**
  * Numeric form field that never fights the user's keystrokes.
@@ -79,29 +75,45 @@ function NumberField({ value, min, max, step, onCommit }) {
 
 function Landing() {
   const t = useT();
-  const quality = useStore((s) => s.quality);
-  const [gl, setGl] = useState(false);
-  useEffect(() => setGl(webglSupported()), []);
-  const show3d = gl && quality !== "off";
+  // Real live counts for the hero stat chips (the endpoint is public);
+  // chips simply stay hidden until real numbers arrive — never faked.
+  const [stats, setStats] = useState(null);
+  useEffect(() => {
+    api("/api/rooms/meta/stats").then(setStats).catch(() => {});
+  }, []);
   const features = [
     { icon: FiRotateCw, title: t("land.f1t"), body: t("land.f1b") },
     { icon: FiLayers, title: t("land.f2t"), body: t("land.f2b") },
     { icon: FiAward, title: t("land.f3t"), body: t("land.f3b") },
   ];
+  const chips = stats ? [
+    { icon: FiUsers, value: stats.onlinePlayers, label: t("dash.online") },
+    { icon: FiLayers, value: stats.activeRooms, label: t("dash.rooms") },
+    { icon: FiZap, value: stats.gamesInProgress, label: t("dash.inGame") },
+  ].filter((c) => typeof c.value === "number") : [];
   return (
     <div className="mx-auto max-w-6xl py-4 sm:py-8">
       <section className="hero-stage">
-        {show3d ? <HeroScene /> : <div className="hero-fallback" aria-hidden />}
+        <div className="hero-art" aria-hidden />
         <div className="hero-copy">
-          <motion.h1 initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [.2, .8, .2, 1] }} className="hero-title">
-            TRUTH<span className="hero-amp">&amp;</span>DARE
+          <motion.h1 initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [.2, .8, .2, 1] }} className="hero-title hero-title--concept">
+            {t("land.heroTitle")}
           </motion.h1>
-          <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .12, ease: [.22, 1, .36, 1] }} className="mt-4 max-w-md text-base leading-7 text-zinc-200 sm:text-lg">{t("land.tagline")}</motion.p>
-          <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .22, ease: [.22, 1, .36, 1] }} className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link href="/register" className="btn-primary px-7 py-3.5">{t("land.createAccount")} <FiPlay /></Link>
-            <Link href="/login" className="btn-ghost px-7 py-3.5">{t("land.loginGuest")}</Link>
+          <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .1, ease: [.22, 1, .36, 1] }} className="hero-modes">{t("land.heroModes")}</motion.p>
+          <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .18, ease: [.22, 1, .36, 1] }} className="mt-4 max-w-md text-base leading-7 text-zinc-200 sm:text-lg">{t("land.heroSub")}</motion.p>
+          <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .26, ease: [.22, 1, .36, 1] }} className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <Link href="/login" className="btn-primary px-7 py-3.5"><FiPlay /> {t("land.playNow")}</Link>
+            <Link href="/register" className="btn-ghost px-7 py-3.5"><FiPlus /> {t("land.createRoomBtn")}</Link>
           </motion.div>
-          {show3d && <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .5, delay: .4 }} className="mt-5 text-xs text-muted">{t("land.dragHint")}</motion.p>}
+          {chips.length > 0 && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .5, delay: .4 }} className="mt-7 flex flex-wrap gap-2.5">
+              {chips.map((chip) => (
+                <span key={chip.label} className="stat-chip">
+                  <chip.icon size={15} aria-hidden /> <strong>{chip.value}</strong> {chip.label}
+                </span>
+              ))}
+            </motion.div>
+          )}
         </div>
       </section>
       <section className="mt-5 grid gap-4 sm:grid-cols-3">
@@ -237,11 +249,15 @@ function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <section className="dashboard-hero flex flex-wrap items-center justify-between gap-5 px-5 py-6 sm:px-7 sm:py-7">
+      <section className="dashboard-hero dashboard-hero--art flex flex-wrap items-center justify-between gap-5 px-5 py-6 sm:px-7 sm:py-7">
         <div className="relative z-10">
           <p className="eyebrow mb-2">Your game space</p>
           <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: user.username })}</h1>
           <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · {user.stats?.coins || 0} {t("dash.coins")}</p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button onClick={quickMatch} className="btn-primary px-6 py-3"><FiPlay /> {t("land.playNow")}</button>
+            <button onClick={() => setShowCreate(true)} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
+          </div>
         </div>
         <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
           <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.onlinePlayers === "number" ? <AnimatedNumber value={stats.onlinePlayers} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
@@ -251,25 +267,18 @@ function Dashboard() {
       </section>
       <section className="grid gap-4 sm:grid-cols-3">
         {[
-          { icon: FiRotateCw, title: t("land.f1t"), body: t("land.f1b"), href: "/watch" },
-          { icon: FiLayers, title: t("land.f2t"), body: t("land.f2b"), action: () => setShowCreate(true) },
-          { icon: FiAward, title: t("land.f3t"), body: t("land.f3b"), href: "/leaderboard" },
-        ].map((f) => {
-          const inner = (
-            <>
-              <div className="mb-4 grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-primary" aria-hidden>
-                <f.icon size={20} />
-              </div>
-              <h2 className="font-bold text-white">{f.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">{f.body}</p>
-            </>
-          );
-          return f.href ? (
-            <Link key={f.title} href={f.href} className="card card-hover block p-5 sm:p-6">{inner}</Link>
-          ) : (
-            <button key={f.title} type="button" onClick={f.action} className="card card-hover p-5 text-left sm:p-6">{inner}</button>
-          );
-        })}
+          { icon: FiTrendingUp, title: t("feat.levelUp"), body: t("feat.levelUpSub"), href: "/leaderboard", accent: "gold" },
+          { icon: FiAward, title: t("feat.tournaments"), body: t("feat.tournamentsSub"), href: "/tournaments", accent: "gold" },
+          { icon: FiUsers, title: t("feat.friends"), body: t("feat.friendsSub"), href: "/friends", accent: "violet" },
+        ].map((f) => (
+          <Link key={f.title} href={f.href} className="card card-hover feature-card block p-5 sm:p-6" data-accent={f.accent}>
+            <div className="feature-card-ic" aria-hidden>
+              <f.icon size={22} />
+            </div>
+            <h2 className="font-bold text-white">{f.title}</h2>
+            <p className="mt-1.5 text-sm leading-6 text-muted">{f.body}</p>
+          </Link>
+        ))}
       </section>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -444,7 +453,11 @@ function Dashboard() {
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 truncate font-semibold">{r.name} {r.hasPassword && <FiLock size={13} className="shrink-0 text-muted" aria-label="Password required" />}</p>
                   <p className="text-xs text-muted">
-                    {r.code} · {t(`mode.${r.mode}`)} · {r.status === "playing" ? t("dash.inGameStatus") : t("dash.lobbyStatus")} · {r.playerCount}/{r.maxPlayers} {t("dash.playersCount")}
+                    {r.code} · {r.status === "playing" ? t("dash.inGameStatus") : t("dash.lobbyStatus")} · {r.playerCount}/{r.maxPlayers} {t("dash.playersCount")}
+                  </p>
+                  <p className="mt-1.5 flex flex-wrap gap-1.5">
+                    <span className="meta-pill">{t(`mode.${r.mode}`)}</span>
+                    <span className="meta-pill">{r.language === "bn" ? "বাংলা" : r.language === "en" ? "English" : "BN + EN"}</span>
                   </p>
                 </div>
                 <div className="ml-auto flex -space-x-2">

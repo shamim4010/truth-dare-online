@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   FiAward, FiDisc, FiMessageCircle, FiPlay, FiSkipForward, FiStar, FiTrendingUp, FiZap,
 } from "react-icons/fi";
+import { FaCrown } from "react-icons/fa";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -62,12 +63,13 @@ function ProfileView() {
 
   return (
     <div className="space-y-4">
-      <div className="card flex flex-wrap items-center gap-4 p-6">
+      <div className="card profile-hero flex flex-wrap items-center gap-4 p-6">
         <Avatar user={{ ...user, avatarColor: color }} size={76} />
         <div>
-          <h1 className="text-2xl font-extrabold">
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold">
             {user.username}
-            {user.isGuest && <span className="ml-2 rounded bg-white/10 px-2 py-0.5 text-xs text-muted">GUEST</span>}
+            <FaCrown size={19} className="shrink-0 text-amber-300" aria-hidden />
+            {user.isGuest && <span className="rounded bg-white/10 px-2 py-0.5 text-xs text-muted">GUEST</span>}
           </h1>
           <p className="text-sm text-muted">{user.email || "Guest account"} · Joined {new Date(user.createdAt).toLocaleDateString()}</p>
           <div className="mt-2 w-56">
@@ -76,7 +78,7 @@ function ProfileView() {
               <span>{xpIntoLevel}/100 XP to level {level + 1}</span>
             </div>
             <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${xpIntoLevel}%` }} />
+              <div className="xp-fill h-full rounded-full" style={{ width: `${xpIntoLevel}%` }} />
             </div>
           </div>
         </div>

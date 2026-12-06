@@ -6,8 +6,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   FiAward, FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiGlobe, FiLock, FiLogOut,
   FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSettings, FiSkipForward,
-  FiTarget, FiTrendingUp, FiUpload, FiVideo, FiX, FiXCircle, FiZap,
+  FiTarget, FiTrendingUp, FiUpload, FiUsers, FiVideo, FiX, FiXCircle, FiZap,
 } from "react-icons/fi";
+import { FaCrown } from "react-icons/fa";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
 import ModeGrid from "@/components/ModeGrid";
@@ -841,6 +842,9 @@ export default function RoomPage() {
             {room.hasPassword && <> · <FiLock size={12} className="inline align-[-2px]" /> {t("room.privateRoom")}</>}
           </p>
         </div>
+        <button onClick={copyInvite} className="room-code-chip" title={t("room.invite")}>
+          Room: #{room.code} <FiCopy size={12} aria-hidden />
+        </button>
         <div className="ml-auto flex gap-2">
           <button onClick={copyInvite} className="btn-ghost px-3 py-2 text-sm"><FiCopy /> {t("room.invite")}</button>
           {isHost && room.status === "playing" && (
@@ -914,8 +918,8 @@ export default function RoomPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
+      <div className="room-layout">
+        <div className="room-stage-col">
           <div className="card relative p-5">
             {g?.paused && (
               <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-black/70">
@@ -1124,6 +1128,13 @@ export default function RoomPage() {
                   </span>
                 </div>
 
+                {(phase === "awaitingSpin" || phase === "spinning") && (
+                  <div className="mb-1 text-center">
+                    <h2 className="spin-title">{t("room.spinTitle")}</h2>
+                    <p className="spin-sub">{t("room.spinSub")}</p>
+                  </div>
+                )}
+
                 {(phase === "awaitingSpin" || phase === "spinning" || phase === "chooseType" || phase === "dealing") && (
                   <div className="bottle-pedestal">
                     <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
@@ -1133,7 +1144,7 @@ export default function RoomPage() {
                 {phase === "awaitingSpin" && (
                   <div className="mt-4 text-center">
                     {isHost ? (
-                      <button onClick={() => socket.emit("game:spin")} className="btn-primary px-8 py-3 text-lg">
+                      <button onClick={() => socket.emit("game:spin")} className="btn-spin px-10 py-3.5 text-lg">
                         <FiRotateCw /> {t("room.spinBottle")}
                       </button>
                     ) : (
@@ -1544,8 +1555,20 @@ export default function RoomPage() {
             )}
           </div>
 
-          {/* reactions + scoreboard */}
+        </div>
+
+        <aside className="room-players-col space-y-4">
+          {/* players panel: reactions + scoreboard */}
           <div className="card p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <FiUsers size={16} className="text-primary" aria-hidden />
+              <h3 className="font-bold">{t("room.playersTitle")} <span className="font-semibold text-muted">({active.length}/{room.settings.maxPlayers})</span></h3>
+              {room.status === "playing" && (
+                <span className="ml-auto inline-flex items-center gap-1.5 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-red-400" />{t("watch.live")}
+                </span>
+              )}
+            </div>
             {!iAmSpectator && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-muted">{t("room.react")}</span>
@@ -1571,6 +1594,7 @@ export default function RoomPage() {
                   <Avatar user={p} size={30} />
                   <span className="w-24 truncate text-sm font-medium sm:w-28">
                     {p.username}
+                    {p.userId === room.hostId && <FaCrown size={12} className="ml-1 inline align-[-1px] text-amber-300" aria-label={t("room.host")} />}
                     {!p.connected && <span className="text-xs text-red-400"> {t("room.offlineTag")}</span>}
                   </span>
                   {p.waiting && (
@@ -1621,9 +1645,9 @@ export default function RoomPage() {
           </div>
 
           {!iAmSpectator && <VoicePanel roomCode={room.code} meId={me.id} />}
-        </div>
+        </aside>
 
-        <div className="lg:sticky lg:top-24 lg:h-[calc(100vh-8rem)]">
+        <div className="room-chat-col lg:sticky lg:top-24 lg:h-[calc(100vh-8rem)]">
           <ChatPanel socket={socket} roomCode={room.code} meId={me.id} hostId={room.hostId} readOnly={iAmSpectator} />
         </div>
       </div>

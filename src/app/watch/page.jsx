@@ -15,11 +15,26 @@ import { useT } from "@/lib/i18n";
  * effect on the game, and none of the players' private state (the server
  * never sends spectators the dealer's private card preview).
  */
+const FILTERS = [
+  { value: "all", labelKey: "watch.filterAll" },
+  { value: "lobby", labelKey: "watch.filterLobby" },
+  { value: "playing", labelKey: "watch.filterLive" },
+  { value: "seats", labelKey: "watch.filterSeats" },
+];
+
 function WatchList() {
   const t = useT();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
+
+  const visible = rooms.filter((r) => {
+    if (filter === "lobby") return r.status === "lobby";
+    if (filter === "playing") return r.status === "playing";
+    if (filter === "seats") return r.playerCount < r.maxPlayers;
+    return true;
+  });
 
   const load = useCallback(async () => {
     try {
@@ -51,6 +66,26 @@ function WatchList() {
         <button onClick={load} className="btn-ghost px-3 py-2 text-xs"><FiRefreshCw /> {t("dash.refresh")}</button>
       </div>
 
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("watch.title")}>
+        {FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            aria-pressed={filter === f.value}
+            onClick={() => setFilter(f.value)}
+            className={`filter-chip ${filter === f.value ? "is-active" : ""}`}
+          >
+            {t(f.labelKey)}
+            <span className="filter-chip-count">
+              {f.value === "all" ? rooms.length
+                : f.value === "lobby" ? rooms.filter((r) => r.status === "lobby").length
+                : f.value === "playing" ? rooms.filter((r) => r.status === "playing").length
+                : rooms.filter((r) => r.playerCount < r.maxPlayers).length}
+            </span>
+          </button>
+        ))}
+      </div>
+
       <div className="card p-5">
         {loading && rooms.length === 0 && (
           <div className="grid gap-2 py-4" aria-label="Loading live rooms">
@@ -69,8 +104,14 @@ function WatchList() {
             <p>{t("watch.empty")}</p>
           </div>
         )}
+        {!loading && !error && rooms.length > 0 && visible.length === 0 && (
+          <div className="py-10 text-center text-muted">
+            <FiEye className="mx-auto mb-2 text-3xl" />
+            <p>{t("watch.empty")}</p>
+          </div>
+        )}
         <div className="space-y-2">
-          {rooms.map((r) => (
+          {visible.map((r) => (
             <div key={r.code} className="room-row flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate font-semibold">
@@ -82,9 +123,13 @@ function WatchList() {
                   )}
                 </p>
                 <p className="text-xs text-muted">
-                  {r.code} · {t(`mode.${r.mode}`)} · {t("watch.host", { name: r.hostName || "—" })} ·{" "}
+                  {r.code} · {t("watch.host", { name: r.hostName || "—" })} ·{" "}
                   {t("watch.players", { n: r.playerCount, max: r.maxPlayers })}
                   {r.spectatorCount > 0 && <> · <FiEye size={12} className="inline" /> {t("watch.watching", { n: r.spectatorCount })}</>}
+                </p>
+                <p className="mt-1.5 flex flex-wrap gap-1.5">
+                  <span className="meta-pill">{t(`mode.${r.mode}`)}</span>
+                  <span className="meta-pill">{r.language === "bn" ? "বাংলা" : r.language === "en" ? "English" : "BN + EN"}</span>
                 </p>
               </div>
               <div className="ml-auto flex -space-x-2">

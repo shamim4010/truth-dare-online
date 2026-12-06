@@ -1,7 +1,9 @@
 import "./globals.css";
+import "./hero-art.css";
 import { Bricolage_Grotesque, Hind_Siliguri } from "next/font/google";
 import Providers from "@/components/Providers";
 import Navbar from "@/components/Navbar";
+import FeatureStrip from "@/components/FeatureStrip";
 import Toasts from "@/components/Toasts";
 import ConnectionBanner from "@/components/ConnectionBanner";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -48,6 +50,7 @@ export default function RootLayout({ children }) {
           <Navbar />
           <ConnectionBanner />
           <main id="main" className="mx-auto w-full max-w-7xl px-4 py-6"><ErrorBoundary>{children}</ErrorBoundary></main>
+          <FeatureStrip />
           <Toasts />
         </Providers>
       </body>
