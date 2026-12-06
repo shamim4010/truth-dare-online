@@ -146,11 +146,12 @@ export default function VoicePanel({ roomCode, meId }) {
   return (
     <div className="card p-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">
-          Voice &amp; Video <span className="ml-1 rounded bg-accent/20 px-1.5 py-0.5 text-[10px] text-accent">Phase 2</span>
+        <h3 className="flex items-center gap-2 whitespace-nowrap text-sm font-bold uppercase tracking-wide text-white">
+          <FiMic size={17} className="shrink-0 text-fuchsia-300" aria-hidden />
+          Voice &amp; Video <span className="ml-1 whitespace-nowrap rounded bg-accent/25 px-1.5 py-0.5 text-[10px] font-bold text-accent">Phase 2</span>
         </h3>
         {!joined ? (
-          <button onClick={join} className="btn-secondary px-3 py-1.5 text-sm">
+          <button onClick={join} className="voice-join-btn">
             <FiMic /> Join Voice
           </button>
         ) : (

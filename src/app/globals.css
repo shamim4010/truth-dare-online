@@ -1912,3 +1912,298 @@ body {
   transition: transform .2s var(--ease-out);
 }
 .toggle-pill.is-on .toggle-knob { transform: translateX(22px); }
+
+/* ============================================================
+   ROOM · NEBULA GLASS (reference lobby redesign)
+   The room page sits on the generated purple nebula artwork
+   (--room-art) and every panel becomes frosted glass: translucent
+   violet fill, backdrop blur, neon violet border + glow.
+   Scoped to .room-shell so the rest of the app is untouched.
+   ============================================================ */
+.room-shell { position: relative; isolation: isolate; }
+.room-shell::before {
+  content: ""; position: fixed; inset: 0; z-index: -2;
+  background: #0a0218 var(--room-art) center 18% / cover no-repeat;
+}
+.room-shell::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(120% 55% at 50% 0%, rgba(88, 28, 175, .18), transparent 60%),
+    linear-gradient(180deg, rgba(10, 2, 24, .38), rgba(10, 2, 24, .55) 45%, rgba(8, 1, 20, .78));
+}
+.room-glass {
+  /* His .glass-card spec: 145deg #32105cdd -> #16092bd9, 26px radius,
+     ::before sheen folded into the background stack (no stacking risk). */
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .032), transparent 45%),
+    linear-gradient(145deg, rgba(50, 16, 92, .55), rgba(22, 9, 43, .58));
+  -webkit-backdrop-filter: blur(16px) saturate(1.45);
+  backdrop-filter: blur(16px) saturate(1.45);
+  border: 1px solid rgba(190, 70, 255, .4);
+  border-radius: 26px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 10px 35px rgba(0, 0, 0, .33),
+    0 0 18px rgba(141, 0, 255, .13);
+}
+.room-shell .card {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .032), transparent 45%),
+    linear-gradient(145deg, rgba(50, 16, 92, .52), rgba(22, 9, 43, .56));
+  -webkit-backdrop-filter: blur(16px) saturate(1.45);
+  backdrop-filter: blur(16px) saturate(1.45);
+  border: 1px solid rgba(190, 70, 255, .38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 10px 35px rgba(0, 0, 0, .33),
+    0 0 18px rgba(141, 0, 255, .12);
+}
+.room-shell .modal-backdrop .card {
+  background: linear-gradient(165deg, rgba(52, 18, 104, .92), rgba(22, 5, 52, .96));
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+
+/* Header: room-art tile (dice + crown), pills and action buttons */
+.room-art-tile {
+  position: relative; flex-shrink: 0;
+  width: 92px; height: 92px; border-radius: 20px; overflow: visible;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(90% 90% at 30% 20%, rgba(217, 70, 239, .5), transparent 55%),
+    radial-gradient(100% 100% at 75% 85%, rgba(124, 58, 237, .55), transparent 60%),
+    linear-gradient(150deg, #3b1173, #1c0742 70%);
+  border: 1.5px solid rgba(216, 180, 254, .65);
+  box-shadow: 0 0 22px rgba(168, 85, 247, .5), inset 0 0 24px rgba(168, 85, 247, .35), inset 0 1px 0 rgba(255,255,255,.25);
+}
+@media (min-width: 640px) { .room-art-tile { width: 108px; height: 108px; } }
+.room-art-crown {
+  position: absolute; top: -13px; left: -9px; z-index: 2;
+  filter: drop-shadow(0 3px 8px rgba(245, 189, 79, .55));
+  transform: rotate(-10deg);
+}
+.pill-public {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .18rem .6rem; border-radius: 999px;
+  font-size: .68rem; font-weight: 800; letter-spacing: .02em; color: #d9ffe3;
+  background: linear-gradient(180deg, #22c55e, #15803d);
+  border: 1px solid rgba(134, 239, 172, .55);
+  box-shadow: 0 0 12px rgba(34, 197, 94, .4), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.pill-private {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .18rem .6rem; border-radius: 999px;
+  font-size: .68rem; font-weight: 800; letter-spacing: .02em; color: #ffe9c9;
+  background: linear-gradient(180deg, #b45309, #92400e);
+  border: 1px solid rgba(252, 211, 119, .5);
+  box-shadow: 0 0 12px rgba(245, 158, 11, .3), inset 0 1px 0 rgba(255,255,255,.3);
+}
+.btn-invite {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  min-height: 46px; padding: .55rem 1.15rem; border-radius: 999px;
+  font-weight: 700; font-size: .9rem; color: #fff; cursor: pointer;
+  background: linear-gradient(145deg, #281044, #17082d);
+  border: 1px solid rgba(190, 70, 255, .4);
+  box-shadow: 0 0 16px rgba(147, 51, 234, .22), inset 0 1px 0 rgba(255,255,255,.12);
+  transition: transform var(--dur) var(--ease-out), background var(--dur-fast) ease, box-shadow var(--dur) ease;
+}
+.btn-invite:hover { background: linear-gradient(145deg, #3a1570, #1e0a3d); transform: translateY(-1px); }
+.btn-invite:active { transform: scale(.97); }
+.btn-close-dark {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  min-height: 46px; padding: .55rem 1.15rem; border-radius: 999px;
+  font-weight: 700; font-size: .9rem; color: #e7e2f5; cursor: pointer;
+  background: rgba(13, 4, 32, .66);
+  border: 1px solid rgba(196, 141, 255, .3);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  transition: transform var(--dur) var(--ease-out), border-color var(--dur-fast) ease;
+}
+.btn-close-dark:hover { border-color: rgba(196, 141, 255, .6); transform: translateY(-1px); }
+.btn-close-dark:active { transform: scale(.97); }
+.btn-leave {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  min-height: 46px; padding: .55rem 1.15rem; border-radius: 999px;
+  font-weight: 800; font-size: .9rem; color: #ffd9d4; cursor: pointer;
+  background: linear-gradient(180deg, rgba(190, 18, 32, .5), rgba(127, 10, 26, .55));
+  border: 1px solid rgba(248, 113, 113, .65);
+  box-shadow: 0 0 18px rgba(239, 68, 68, .4), inset 0 1px 0 rgba(255,255,255,.18);
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) ease, filter var(--dur-fast) ease;
+}
+.btn-leave:hover { filter: brightness(1.15); transform: translateY(-1px); }
+.btn-leave:active { transform: scale(.97); }
+
+/* Lobby: player rows, ready chips, big start button */
+.lobby-player-row {
+  display: flex; align-items: center; gap: .8rem;
+  padding: .65rem .8rem; border-radius: 16px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(196, 141, 255, .18);
+}
+.avatar-crown { position: relative; flex-shrink: 0; }
+.avatar-crown .avatar-crown-ic {
+  position: absolute; top: -11px; right: -7px; z-index: 2;
+  filter: drop-shadow(0 2px 5px rgba(245, 189, 79, .6));
+  transform: rotate(10deg);
+}
+.ready-chip {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .14rem .55rem; border-radius: 8px;
+  font-size: .7rem; font-weight: 800; color: #dcfce7;
+  background: linear-gradient(180deg, #22c55e, #16a34a);
+  border: 1px solid rgba(134, 239, 172, .5);
+  box-shadow: 0 0 10px rgba(34, 197, 94, .35);
+}
+.idle-chip {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .14rem .55rem; border-radius: 8px;
+  font-size: .7rem; font-weight: 700; color: var(--muted);
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .12);
+}
+.btn-start-game {
+  display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+  min-height: 54px; padding: .8rem 1.4rem; border-radius: 16px;
+  font-weight: 850; font-size: 1rem; color: #fff; cursor: pointer;
+  background: linear-gradient(112deg, #7c3aed, #a855f7 55%, #d946ef 135%);
+  border: 1px solid rgba(216, 180, 254, .6);
+  box-shadow: 0 14px 34px rgba(147, 51, 234, .5), 0 0 24px rgba(168, 85, 247, .4), inset 0 1px rgba(255,255,255,.4);
+  text-shadow: 0 1px 8px rgba(60, 0, 110, .45);
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) ease, filter var(--dur-fast) ease;
+}
+.btn-start-game:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+.btn-start-game:active:not(:disabled) { transform: scale(.98); }
+.btn-start-game:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.btn-settings-outline {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 54px; padding: .8rem 1.2rem; border-radius: 16px;
+  font-weight: 700; font-size: .95rem; color: #efe7ff; cursor: pointer;
+  background: rgba(16, 4, 40, .5);
+  border: 1px solid rgba(196, 141, 255, .45);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1);
+  transition: transform var(--dur) var(--ease-out), border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+.btn-settings-outline:hover { border-color: rgba(216, 180, 254, .75); background: rgba(88, 28, 175, .25); transform: translateY(-1px); }
+.btn-settings-outline:active { transform: scale(.98); }
+.players-count-dot { display: inline-flex; align-items: center; gap: .45rem; font-weight: 700; font-size: .9rem; color: #e9e2f7; }
+.players-count-dot .dot { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, .9); }
+
+/* Chat: round gradient send button + empty-state bubble */
+.chat-send-btn {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 46px; height: 46px; border-radius: 50%; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #d000ff, #7800ed);
+  border: 1px solid rgba(240, 171, 252, .45);
+  box-shadow: 0 0 22px rgba(169, 0, 255, .45), inset 0 1px rgba(255,255,255,.35);
+  transition: transform var(--dur) var(--ease-out), filter var(--dur-fast) ease;
+}
+.chat-send-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.chat-send-btn:active { transform: scale(.94); }
+.chat-emoji-btn {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 42px; height: 46px; border-radius: 12px; color: var(--muted); cursor: pointer;
+  background: transparent; border: none;
+  transition: color var(--dur-fast) ease, transform var(--dur) var(--ease-out);
+}
+.chat-emoji-btn:hover { color: #f0abfc; }
+.chat-emoji-btn:active { transform: scale(.92); }
+.chat-empty-bubble { filter: drop-shadow(0 0 18px rgba(168, 85, 247, .45)); }
+.chat-see-all {
+  font-size: .8rem; font-weight: 700; color: #d8b4fe; cursor: pointer;
+  background: none; border: none; padding: .25rem .1rem;
+  transition: color var(--dur-fast) ease;
+}
+.chat-see-all:hover { color: #f0abfc; }
+
+/* Voice: his cyan Join Voice gradient (pasted stylesheet) */
+.voice-join-btn {
+  display: inline-flex; align-items: center; gap: .45rem;
+  padding: .7rem 1.25rem; border-radius: 999px;
+  font-weight: 900; font-size: .88rem; color: #071725; cursor: pointer; white-space: nowrap;
+  background: linear-gradient(135deg, #55f6ff, #16d4e9);
+  border: 1px solid rgba(165, 243, 252, .6);
+  box-shadow: 0 0 25px rgba(38, 234, 255, .33), inset 0 1px rgba(255,255,255,.5);
+  transition: transform var(--dur) var(--ease-out), filter var(--dur-fast) ease;
+}
+.voice-join-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.voice-join-btn:active { transform: scale(.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-start-game, .btn-leave, .btn-invite, .btn-close-dark, .btn-settings-outline, .chat-send-btn, .voice-join-btn { transition: none; }
+}
+
+/* ============================================================
+   ROOM · USER "DARK NEON" STYLESHEET — ADOPTED TREATMENTS
+   His pasted design tokens + component treatments, adapted to
+   the app's components and scoped to .room-shell (the tab-bar
+   treatment is the one deliberate global: it styles only the
+   app's own bottom navigation component).
+   ============================================================ */
+.room-shell {
+  --bg: #080414;
+  --bg-secondary: #100622;
+  --surface: #1a0b35;
+  --surface-light: #29104b;
+  --primary: #a900ff;
+  --primary-light: #d45cff;
+  --pink: #ff168f;
+  --cyan: #26eaff;
+  --gold: #ffc83d;
+  --muted: #b7a6d3;
+  --border: rgba(190, 70, 255, .4);
+  --glow: 0 0 22px rgba(169, 0, 255, .45);
+}
+
+/* Lobby player avatar: his violet ring + glow */
+.room-shell .avatar-crown > img,
+.room-shell .avatar-crown > div {
+  border: 2px solid var(--primary-light);
+  box-shadow: var(--glow);
+}
+
+/* Reaction round buttons: his 51px circles */
+.room-shell .reaction-btn {
+  width: 51px; height: 51px; min-width: 51px; min-height: 51px;
+  border: 1px solid rgba(255, 255, 255, .07);
+  background: rgba(255, 255, 255, .035);
+  font-size: 23px;
+}
+.room-shell .reaction-btn:hover { background: rgba(255, 255, 255, .08); }
+.room-shell .reaction-btn:active { transform: scale(.85); background: rgba(121, 0, 217, .4); }
+
+/* Chat composer: his pill input shell with a transparent field */
+.room-shell .chat-input-area {
+  border: 1px solid var(--border);
+  border-radius: 35px;
+  background: #0b041a;
+  padding: 7px;
+}
+.room-shell .chat-input-area .input {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.room-shell .chat-input-area .input:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Start button: his neonPulse glow animation */
+@keyframes neonPulse {
+  0%, 100% { box-shadow: 0 14px 34px rgba(147, 51, 234, .45), 0 0 12px rgba(169, 0, 255, .27), inset 0 1px rgba(255,255,255,.4); }
+  50% { box-shadow: 0 14px 34px rgba(147, 51, 234, .5), 0 0 28px rgba(169, 0, 255, .6), inset 0 1px rgba(255,255,255,.4); }
+}
+.room-shell .btn-start-game:not(:disabled) { animation: neonPulse 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .room-shell .btn-start-game { animation: none; }
+}
+
+/* Bottom navigation: his blurred bar, 23px top radius, violet top glow.
+   Styles only the app's .tabbar component (mobile, hidden in rooms). */
+.tabbar {
+  background: rgba(16, 5, 31, .96);
+  border: 1px solid rgba(169, 0, 255, .4);
+  border-bottom: 0;
+  border-radius: 23px 23px 0 0;
+  box-shadow: 0 -8px 35px rgba(169, 0, 255, .2);
+}
+.tabbar-tab.is-active { color: var(--primary-light, #d45cff); }

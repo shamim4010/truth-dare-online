@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   FiAward, FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiGlobe, FiLock, FiLogOut,
   FiHome, FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSettings, FiSkipForward, FiStar,
-  FiTarget, FiTrendingUp, FiUpload, FiUsers, FiVideo, FiX, FiXCircle, FiZap,
+  FiTarget, FiTrendingUp, FiUpload, FiUserPlus, FiUsers, FiVideo, FiX, FiXCircle, FiZap,
 } from "react-icons/fi";
 import { FaCrown } from "react-icons/fa";
 import AuthGuard from "@/components/AuthGuard";
@@ -22,6 +22,7 @@ import { TrophyIcon } from "@/app/leaderboard/page";
 import CardMeta from "@/components/CardMeta";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { playFx } from "@/lib/fx";
+import { CrownMark } from "@/components/Logo";
 import ChatPanel from "@/components/ChatPanel";
 import VoicePanel from "@/components/VoicePanel";
 import { getSocket } from "@/lib/socket";
@@ -30,6 +31,40 @@ import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api";
 
 const REACTIONS = ["❤️", "😂", "😮", "👏", "🔥", "🎉"];
+
+/**
+ * Room header art tile: two neon dice with the gold crown on top,
+ * drawn as inline SVG (no external image) to match the reference.
+ */
+function RoomArtTile() {
+  const die = (x, y, size, rotate, pips, fill, pip) => (
+    <g transform={`translate(${x} ${y}) rotate(${rotate} ${size / 2} ${size / 2})`}>
+      <rect width={size} height={size} rx={size * 0.22} fill={fill} stroke="rgba(240,171,252,.75)" strokeWidth="1.6" />
+      {pips.map(([cx, cy], i) => (
+        <circle key={i} cx={size * cx} cy={size * cy} r={size * 0.085} fill={pip} />
+      ))}
+    </g>
+  );
+  return (
+    <div className="room-art-tile" aria-hidden>
+      <CrownMark size={34} className="room-art-crown" />
+      <svg viewBox="0 0 100 100" className="h-[78%] w-[78%]" aria-hidden focusable="false">
+        <defs>
+          <linearGradient id="dieA" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#4c1d95" />
+            <stop offset="1" stopColor="#1e0745" />
+          </linearGradient>
+          <linearGradient id="dieB" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#6d28d9" />
+            <stop offset="1" stopColor="#2a0a56" />
+          </linearGradient>
+        </defs>
+        {die(6, 34, 52, -10, [[0.28, 0.28], [0.72, 0.28], [0.5, 0.5], [0.28, 0.72], [0.72, 0.72]], "url(#dieA)", "#f0abfc")}
+        {die(48, 14, 46, 12, [[0.3, 0.3], [0.7, 0.7]], "url(#dieB)", "#e9d5ff")}
+      </svg>
+    </div>
+  );
+}
 
 /** Small line icon for a card type: ice message for Truth, flare bolt for Dare. */
 function TypeIcon({ type, size = 14 }) {
@@ -931,7 +966,7 @@ export default function RoomPage() {
   };
 
   return (
-    <div className="relative">
+    <div className="room-shell relative">
       {/* floating reactions */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 top-0 z-40 overflow-hidden">
         <AnimatePresence>
@@ -951,31 +986,40 @@ export default function RoomPage() {
         </AnimatePresence>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold">{room.name}</h1>
-          <p className="text-sm text-muted">
-            Room <span className="font-mono font-bold text-white">{room.code}</span> · {t(`mode.${room.settings.mode}`)} ·{" "}
-            {room.settings.language === "bn" ? "বাংলা" : room.settings.language === "en" ? "English" : "BN + EN"} ·{" "}
-            {t("room.firstTo", { n: room.settings.winScore })}
-            {(room.spectatorCount || 0) > 0 && <> · <FiEye size={13} className="inline align-[-2px]" /> {t("room.watchingCount", { n: room.spectatorCount })}</>}
-            {room.hasPassword && <> · <FiLock size={12} className="inline align-[-2px]" /> {t("room.privateRoom")}</>}
-          </p>
+      <div className="room-glass mb-4 p-4 sm:p-5">
+        <div className="flex items-start gap-3.5 sm:gap-4">
+          <RoomArtTile />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-xl font-extrabold sm:text-2xl">{room.name}</h1>
+              {room.isPublic ? (
+                <span className="pill-public"><FiGlobe size={11} aria-hidden /> {t("room.publicRoom")}</span>
+              ) : (
+                <span className="pill-private"><FiLock size={11} aria-hidden /> {t("room.privateRoom")}</span>
+              )}
+              <button onClick={copyInvite} className="room-code-chip ml-auto" title={t("room.invite")}>
+                <FiCopy size={12} aria-hidden /> Room: #{room.code}
+              </button>
+            </div>
+            <p className="mt-1.5 text-sm text-muted">
+              Room <span className="font-mono font-bold text-fuchsia-300">{room.code}</span> · {t(`mode.${room.settings.mode}`)} ·{" "}
+              {room.settings.language === "bn" ? "বাংলা" : room.settings.language === "en" ? "English" : "BN + EN"} ·{" "}
+              {t("room.firstTo", { n: room.settings.winScore })}
+              {(room.spectatorCount || 0) > 0 && <> · <FiEye size={13} className="inline align-[-2px]" /> {t("room.watchingCount", { n: room.spectatorCount })}</>}
+            </p>
+          </div>
         </div>
-        <button onClick={copyInvite} className="room-code-chip" title={t("room.invite")}>
-          Room: #{room.code} <FiCopy size={12} aria-hidden />
-        </button>
-        <div className="ml-auto flex gap-2">
-          <button onClick={copyInvite} className="btn-ghost px-3 py-2 text-sm"><FiCopy /> {t("room.invite")}</button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button onClick={copyInvite} className="btn-invite flex-1 basis-24 px-2 text-[.82rem]"><FiUserPlus size={15} aria-hidden /> {t("room.invite")}</button>
           {isHost && room.status === "playing" && (
             g?.paused
-              ? <button onClick={() => socket.emit("game:resume")} className="btn-secondary px-3 py-2 text-sm"><FiPlay /> {t("room.resume")}</button>
-              : <button onClick={() => socket.emit("game:pause")} className="btn-ghost px-3 py-2 text-sm"><FiPause /> {t("room.pause")}</button>
+              ? <button onClick={() => socket.emit("game:resume")} className="btn-invite flex-1 basis-24 px-2 text-[.82rem]"><FiPlay /> {t("room.resume")}</button>
+              : <button onClick={() => socket.emit("game:pause")} className="btn-close-dark flex-1 basis-24 px-2 text-[.82rem]"><FiPause /> {t("room.pause")}</button>
           )}
           {isHost && (
-            <button onClick={() => setShowCloseConfirm(true)} className="btn-ghost px-3 py-2 text-sm text-red-300"><FiXCircle /> {t("room.closeRoom")}</button>
+            <button onClick={() => setShowCloseConfirm(true)} className="btn-close-dark flex-1 basis-24 px-2 text-[.82rem]"><FiXCircle size={15} aria-hidden /> {t("room.closeRoom")}</button>
           )}
-          <button onClick={leave} className="btn-ghost px-3 py-2 text-sm text-red-300"><FiLogOut /> {t("room.leave")}</button>
+          <button onClick={leave} className="btn-leave flex-1 basis-24 px-2 text-[.82rem]"><FiLogOut size={15} aria-hidden /> {t("room.leave")}</button>
         </div>
       </div>
 
@@ -1049,9 +1093,19 @@ export default function RoomPage() {
 
             {room.status === "lobby" && (
               <div>
-                <h2 className="text-lg font-bold">{t("room.lobby")}</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <FiUsers size={22} className="text-fuchsia-300" aria-hidden />
+                  <h2 className="text-xl font-extrabold">{t("room.lobby")}</h2>
+                  <span className="players-count-dot ml-auto">
+                    <span className="dot" aria-hidden />
+                    {t("room.playersCount", { n: active.length, max: room.settings.maxPlayers })}
+                  </span>
+                </div>
+                <p className="mt-2.5 text-sm text-[#ddd0f5]">
+                  <span aria-hidden>🚀</span> {t("room.lobbyDesc")}
+                </p>
                 <p className="mt-1 text-sm text-muted">
-                  {t("room.lobbyDesc")}{" "}
+                  <span aria-hidden>🦋</span>{" "}
                   {t("room.lobbyMeta", {
                     mode: t(`mode.${room.settings.mode}`),
                     max: room.settings.maxPlayers,
@@ -1062,15 +1116,27 @@ export default function RoomPage() {
                 </p>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {players.map((p) => (
-                    <div key={p.userId} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2">
-                      <Avatar user={p} size={36} />
+                    <div key={p.userId} className="lobby-player-row">
+                      <span className="avatar-crown">
+                        <Avatar user={p} size={44} />
+                        {p.isHost && <CrownMark size={22} className="avatar-crown-ic" />}
+                      </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">
-                          {displayNameOf(p)} {p.userId === me.id && <span className="text-muted">{t("room.you")}</span>}
-                          {p.isHost && <span className="ml-1 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">{t("room.host")}</span>}
-                          {p.spectator && <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px]">{t("room.spectator")}</span>}
+                        <p className="flex flex-wrap items-center gap-1.5 truncate text-sm font-semibold">
+                          <span className="truncate">{displayNameOf(p)}</span>
+                          {p.userId === me.id && <span className="text-muted">{t("room.you")}</span>}
+                          {p.isHost && <span className="rounded bg-primary/25 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-primary">{t("room.host")}</span>}
+                          {p.spectator && <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px]">{t("room.spectator")}</span>}
                         </p>
-                        <p className="text-xs text-muted">{p.connected ? (p.ready ? t("room.ready") : t("room.notReady")) : t("room.offline")}</p>
+                        <p className="mt-1">
+                          {!p.connected ? (
+                            <span className="idle-chip">{t("room.offline")}</span>
+                          ) : p.ready ? (
+                            <span className="ready-chip"><FiCheck size={12} aria-hidden /> {t("room.ready").replace("✅ ", "")}</span>
+                          ) : (
+                            <span className="idle-chip">{t("room.notReady")}</span>
+                          )}
+                        </p>
                       </div>
                       {isHost && p.userId !== me.id && (
                         <div className="ml-auto flex gap-1">
@@ -1081,11 +1147,11 @@ export default function RoomPage() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-5 flex flex-wrap gap-2">
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
                   {!isHost && mePlayer && !mePlayer.spectator && (
                     <button
                       onClick={() => socket.emit("room:ready", { ready: !mePlayer.ready })}
-                      className={mePlayer.ready ? "btn-ghost" : "btn-primary"}
+                      className={mePlayer.ready ? "btn-settings-outline flex-1" : "btn-start-game flex-1"}
                     >
                       {mePlayer.ready ? <><FiX /> {t("room.notReady")}</> : <><FiCheck /> {t("room.imReady")}</>}
                     </button>
@@ -1093,14 +1159,14 @@ export default function RoomPage() {
                   {isHost && (
                     <button
                       onClick={() => socket.emit("game:start")}
-                      className="btn-primary"
+                      className="btn-start-game flex-1"
                       disabled={active.length < room.settings.minPlayers}
                     >
                       <FiPlay /> {t("room.startGame", { ready: active.filter((p) => p.ready).length, total: active.length })}
                     </button>
                   )}
                   {isHost && (
-                    <button onClick={openSettings} className="btn-ghost">
+                    <button onClick={openSettings} className="btn-settings-outline">
                       <FiSettings /> {t("room.settingsBtn")}
                     </button>
                   )}
@@ -1217,7 +1283,7 @@ export default function RoomPage() {
                       </div>
                     )}
                     {settingsError && <p className="mt-3 text-sm text-rose-300">{settingsError}</p>}
-                    <div className="mt-4 flex gap-2">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       <button onClick={saveSettings} disabled={settingsBusy} className="btn-primary">{t("room.settingsSave")}</button>
                       <button onClick={() => setShowSettings(false)} className="btn-ghost">{t("room.cancel")}</button>
                     </div>
@@ -1759,7 +1825,7 @@ export default function RoomPage() {
                 <span className="text-sm font-semibold text-muted">{t("room.react")}</span>
                 {REACTIONS.map((e) => (
                   <button key={e} onClick={() => socket.emit("game:react", { emoji: e })}
-                    className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-white/5 text-lg transition-all duration-200 ease-out hover:bg-white/10 active:scale-90">
+                    className="reaction-btn grid place-items-center rounded-full transition-all duration-200 ease-out">
                     {e}
                   </button>
                 ))}
@@ -1776,7 +1842,12 @@ export default function RoomPage() {
                   <span className={`tnum w-5 text-center text-xs font-bold ${rank === 0 && p.score > 0 ? "text-primary" : "text-muted"}`}>
                     {rank + 1}
                   </span>
-                  <Avatar user={p} size={30} />
+                  <span className="relative shrink-0">
+                    <Avatar user={p} size={30} />
+                    {p.connected && (
+                      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#1c0742] bg-green-400" aria-hidden />
+                    )}
+                  </span>
                   <span className="w-24 truncate text-sm font-medium sm:w-28">
                     {displayNameOf(p)}
                     {p.userId === room.hostId && <FaCrown size={12} className="ml-1 inline align-[-1px] text-amber-300" aria-label={t("room.host")} />}
@@ -1804,8 +1875,8 @@ export default function RoomPage() {
                       <FiZap size={11} />{p.streak}
                     </motion.span>
                   )}
-                  <span className="w-16 text-right text-sm font-bold">
-                    <AnimatedNumber value={p.score} /> <span className="text-xs font-medium text-muted">{t("room.pts")}</span>
+                  <span className="w-[4.5rem] text-right text-sm font-bold">
+                    <AnimatedNumber value={p.score} /> <span className="text-xs font-medium text-muted">{t("room.pts")}</span> <span aria-hidden>⭐</span>
                   </span>
                   {isHost && p.userId !== me.id && (
                     <button className="btn-ghost px-2 py-1 text-xs" title={t("room.makeHost")}
@@ -1857,7 +1928,7 @@ export default function RoomPage() {
           >
             <h3 className="font-bold">{t("room.closeConfirmTitle")}</h3>
             <p className="mt-2 text-sm text-muted">{t("room.closeConfirmBody")}</p>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button className="btn-accent flex-1" onClick={closeRoom}>{t("room.closeConfirmBtn")}</button>
               <button className="btn-ghost" onClick={() => setShowCloseConfirm(false)}>{t("room.cancel")}</button>
             </div>
@@ -1886,7 +1957,7 @@ export default function RoomPage() {
             <h3 className="font-bold">{t("room.report")}</h3>
             <textarea className="input mt-3" rows={3} maxLength={500} placeholder={t("room.reportPh")}
               value={reportReason} onChange={(e) => setReportReason(e.target.value)} />
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button className="btn-accent flex-1" disabled={reportReason.trim().length < 3} onClick={submitReport}>{t("room.submitReport")}</button>
               <button className="btn-ghost" onClick={() => setReportTarget(null)}>{t("room.cancel")}</button>
             </div>

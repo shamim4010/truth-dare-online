@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FiEye, FiSend, FiTrash2 } from "react-icons/fi";
+import { FiEye, FiSend, FiSmile, FiTrash2 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 
@@ -14,6 +14,8 @@ export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = f
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState({});
   const [replyTo, setReplyTo] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+  const [showEmojis, setShowEmojis] = useState(false);
   const listRef = useRef(null);
   const typingTimeout = useRef(null);
   const typingSentRef = useRef(false); // true while a "typing" state is outstanding
@@ -78,12 +80,41 @@ export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = f
 
   return (
     <div className="card flex h-full min-h-[420px] flex-col p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{t("chat.title")}</h3>
-      <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto pr-1" style={{ maxHeight: 460 }}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-white">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden focusable="false">
+            <path fill="#e879f9" d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V5a2 2 0 0 1 2-2z" opacity=".92" />
+            <circle cx="8.5" cy="10" r="1.4" fill="#2a0a56" />
+            <circle cx="12.5" cy="10" r="1.4" fill="#2a0a56" />
+            <circle cx="16.5" cy="10" r="1.4" fill="#2a0a56" />
+          </svg>
+          {t("chat.title")}
+        </h3>
+        {messages.length > 0 && (
+          <button type="button" className="chat-see-all" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+            {expanded ? t("chat.seeLess") : t("chat.seeAll")} <span aria-hidden>›</span>
+          </button>
+        )}
+      </div>
+      <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto pr-1" style={{ maxHeight: expanded ? "none" : 460 }}>
         {messages.length === 0 && (
-          <p className="py-6 text-center text-sm text-muted">
-            {t("chat.empty")}
-          </p>
+          <div className="flex flex-col items-center py-8 text-center">
+            <svg viewBox="0 0 64 64" width="72" height="72" className="chat-empty-bubble" aria-hidden focusable="false">
+              <defs>
+                <linearGradient id="chatBubbleGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#a855f7" />
+                  <stop offset="1" stopColor="#6d28d9" />
+                </linearGradient>
+              </defs>
+              <path fill="url(#chatBubbleGrad)" d="M32 6c13.8 0 25 9.6 25 21.4 0 11.9-11.2 21.5-25 21.5-3.1 0-6.1-.5-8.9-1.4L12 54l2.2-9.6C9.8 40 7 34 7 27.4 7 15.6 18.2 6 32 6z" />
+              <circle cx="21" cy="27" r="3.4" fill="#f5d0fe" />
+              <circle cx="32" cy="27" r="3.4" fill="#f5d0fe" />
+              <circle cx="43" cy="27" r="3.4" fill="#f5d0fe" />
+              <circle cx="47" cy="47" r="7.5" fill="#2a0a56" stroke="#c084fc" strokeWidth="2" />
+              <path d="M44 47.2 46.2 49.4 50.4 44.8" stroke="#4ade80" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <p className="mt-4 text-sm font-medium text-[#ddd0f5]">{t("chat.emptyShort")}</p>
+          </div>
         )}
         {messages.map((m) => (
           <div key={m.id} className={`group rounded-xl px-3 py-2 ${m.kind !== "chat" ? "bg-secondary/10" : m.senderId === meId ? "bg-primary/15" : "bg-white/[0.04]"}`}>
@@ -150,7 +181,31 @@ export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = f
               <button onClick={() => setReplyTo(null)} className="text-muted hover:text-white">✕</button>
             </div>
           )}
-          <div className="mt-3 flex gap-2">
+          {showEmojis && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {QUICK_EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full bg-white/5 text-lg transition-all hover:bg-white/10 active:scale-90"
+                  onClick={() => setInput((v) => (v + e).slice(0, 500))}
+                  aria-label={`Insert ${e}`}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="chat-input-area mt-3 flex items-center gap-1.5">
+            <button
+              type="button"
+              className="chat-emoji-btn"
+              onClick={() => setShowEmojis((v) => !v)}
+              aria-expanded={showEmojis}
+              aria-label="Emoji"
+            >
+              <FiSmile size={21} />
+            </button>
             <input
               className="input"
               placeholder={t("chat.placeholder")}
@@ -159,8 +214,8 @@ export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = f
               onChange={onType}
               onKeyDown={(e) => { if (e.key === "Enter") send(); }}
             />
-            <button onClick={send} className="btn-primary shrink-0 px-4" aria-label={t("chat.send")}>
-              <FiSend />
+            <button onClick={send} className="chat-send-btn" aria-label={t("chat.send")}>
+              <FiSend size={19} />
             </button>
           </div>
           <p className="mt-2 text-[11px] text-muted">{t("chat.footer")}</p>
