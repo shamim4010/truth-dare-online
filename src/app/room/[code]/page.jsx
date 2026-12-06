@@ -36,26 +36,66 @@ function TypeIcon({ type, size = 14 }) {
   return <Icon size={size} className="inline-block align-[-2px]" aria-hidden />;
 }
 
-function compressImage(file) {
+/** Max photos in one multi-image proof (server enforces the same cap). */
+const PROOF_PHOTO_MAX_ITEMS = 4;
+/** Server per-photo data-URL cap in chars (PROOF_LIMITS.photo in game.js). */
+const PROOF_PHOTO_CHAR_LIMIT = 2_200_000;
+
+function loadImage(src) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const max = 1000;
-        const scale = Math.min(1, max / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.75));
-      };
-      img.onerror = reject;
-      img.src = reader.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("unsupported"));
+    img.src = src;
+  });
+}
+
+/**
+ * Turn a picked gallery image into a submit-ready JPEG data URL.
+ *
+ * The old pipeline drew the image on a bare canvas and encoded JPEG —
+ * JPEG has no alpha channel, so every transparent pixel of a PNG/WebP
+ * (screenshots, downloaded or edited gallery photos) came out PURE BLACK
+ * and a mostly-transparent photo rendered as a solid black box. Here the
+ * image is flattened onto a WHITE background (how gallery apps show
+ * transparency), the decode is validated (HEIC and other formats the
+ * browser cannot decode are rejected with an "unsupported" error instead
+ * of a black/broken preview), and the encode retries smaller until it
+ * fits the server's per-photo cap.
+ */
+async function processImageFile(file) {
+  const raw = await readAsDataUrl(file);
+  const img = await loadImage(raw);
+  if (!img.naturalWidth || !img.naturalHeight) throw new Error("unsupported");
+  for (const [max, quality] of [[1200, 0.82], [900, 0.68], [720, 0.55]]) {
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const out = canvas.toDataURL("image/jpeg", quality);
+    if (out.length <= PROOF_PHOTO_CHAR_LIMIT) return out;
+  }
+  throw new Error("toobig");
+}
+
+/**
+ * Reject videos the browser cannot actually play (e.g. HEVC .mov files)
+ * BEFORE they are accepted — an unplayable video would otherwise show
+ * the dealer a black video box. Resolves when metadata loads.
+ */
+function validateVideoFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    const done = (ok) => { URL.revokeObjectURL(url); ok ? resolve() : reject(new Error("unsupported")); };
+    video.onloadedmetadata = () => done(video.videoWidth > 0);
+    video.onerror = () => done(false);
+    video.preload = "metadata";
+    video.src = url;
   });
 }
 
@@ -122,6 +162,33 @@ function ProofMedia({ data, mediaType, className = "" }) {
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={data} alt="Dare proof" className={`mx-auto max-h-80 rounded-xl ${className}`} />;
+}
+
+/**
+ * Renders a whole proof submission: a multi-item gallery when the
+ * submission carries `items` (multi-image proofs), otherwise the
+ * legacy single payload (`data` + `mediaType`, or lastProof's `image`).
+ */
+function ProofGallery({ items, data, mediaType }) {
+  const list = Array.isArray(items) && items.length
+    ? items
+    : (data ? [{ data, mediaType: mediaType || "photo" }] : []);
+  if (!list.length) return null;
+  if (list.length === 1) {
+    return <ProofMedia data={list[0].data} mediaType={list[0].mediaType || mediaType || "photo"} />;
+  }
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {list.map((item, i) => (
+        <ProofMedia
+          key={i}
+          data={item.data}
+          mediaType={item.mediaType || "photo"}
+          className="h-40 w-full object-cover"
+        />
+      ))}
+    </div>
+  );
 }
 
 function LoadingCard({ type }) {
@@ -208,6 +275,14 @@ export default function RoomPage() {
   const [anyChoice, setAnyChoice] = useState(null); // answerer's own pick when the card medium is "any"
   const [answer, setAnswer] = useState("");
   const [proofData, setProofData] = useState("");
+  // Photo proofs can carry several images at once (multi-image proof);
+  // video/voice proofs stay single-file in proofData.
+  const [proofImages, setProofImages] = useState([]);
+  const proofImagesRef = useRef([]);
+  const updateProofImages = (next) => {
+    proofImagesRef.current = next;
+    setProofImages(next);
+  };
   const [recording, setRecording] = useState(false);
   const recorderRef = useRef(null);
   const recChunksRef = useRef([]);
@@ -489,6 +564,7 @@ export default function RoomPage() {
     setAnyChoice(null);
     setAnswer("");
     setProofData("");
+    updateProofImages([]);
   }, [phaseKey]);
 
   // State-derived spin trigger: the room state itself carries the spin
@@ -773,7 +849,7 @@ export default function RoomPage() {
         try {
           setProofData(await readAsDataUrl(blob));
         } catch {
-          toast(t("room.fileTooBig"), "error");
+          toast(t("room.fileUnsupported"), "error");
         }
       };
       recorderRef.current = rec;
@@ -784,19 +860,55 @@ export default function RoomPage() {
     }
   };
 
-  const pickProofFile = async (file, kind) => {
-    if (!file) return;
+  /**
+   * Handle picked proof files. Photos accept MULTIPLE files at once —
+   * each is decoded/flattened by processImageFile and appended (up to
+   * PROOF_PHOTO_MAX_ITEMS); a file that is too large, not an image, or
+   * in a format the browser cannot decode (HEIC…) is rejected with its
+   * own message and never becomes a black preview. Video/voice stay
+   * single-file; videos are play-tested before being accepted.
+   */
+  const pickProofFiles = async (fileList, kind) => {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    if (kind === "photo") {
+      for (const file of files) {
+        if (proofImagesRef.current.length >= PROOF_PHOTO_MAX_ITEMS) {
+          toast(t("room.tooManyPhotos", { max: PROOF_PHOTO_MAX_ITEMS }), "error");
+          break;
+        }
+        if (file.size > MEDIA_MAX.photo) {
+          toast(t("room.fileTooBig"), "error");
+          continue;
+        }
+        if (file.type && !file.type.startsWith("image/")) {
+          toast(t("room.fileUnsupported"), "error");
+          continue;
+        }
+        try {
+          const data = await processImageFile(file);
+          updateProofImages([...proofImagesRef.current, data]);
+        } catch (err) {
+          toast(t(err && err.message === "toobig" ? "room.fileTooBig" : "room.fileUnsupported"), "error");
+        }
+      }
+      return;
+    }
+    const file = files[0];
     if (file.size > (MEDIA_MAX[kind] || MEDIA_MAX.photo)) {
       toast(t("room.fileTooBig"), "error");
       return;
     }
     try {
-      if (kind === "photo") setProofData(await compressImage(file));
-      else setProofData(await readAsDataUrl(file));
+      if (kind === "video") await validateVideoFile(file);
+      setProofData(await readAsDataUrl(file));
     } catch {
-      toast(t("room.fileTooBig"), "error");
+      toast(t("room.fileUnsupported"), "error");
     }
   };
+
+  const removeProofImage = (index) =>
+    updateProofImages(proofImagesRef.current.filter((_, i) => i !== index));
 
   const submitReport = async () => {
     try {
@@ -1299,7 +1411,7 @@ export default function RoomPage() {
                             <p className="text-sm font-semibold">{t("room.pickMedium")}</p>
                             <MediumSelector
                               value=""
-                              onChange={(m) => { setAnyChoice(m); setProofData(""); }}
+                              onChange={(m) => { setAnyChoice(m); setProofData(""); updateProofImages([]); }}
                               options={g.card.type === "truth" ? TRUTH_MEDIUM_OPTIONS : MEDIUM_OPTIONS}
                             />
                           </div>
@@ -1309,7 +1421,7 @@ export default function RoomPage() {
                             <button
                               type="button"
                               className="btn-ghost px-3 py-1 text-xs"
-                              onClick={() => { setAnyChoice(null); setProofData(""); setAnswer(""); }}
+                              onClick={() => { setAnyChoice(null); setProofData(""); updateProofImages([]); setAnswer(""); }}
                             >
                               {t("room.changeMedium")} · {t(`medium.${subMedium}`)}
                             </button>
@@ -1336,23 +1448,44 @@ export default function RoomPage() {
                           </>
                         ) : subMedium ? (
                           <>
-                            {proofData ? (
+                            {subMedium === "photo" ? (
+                              proofImages.length ? (
+                                <div className="grid grid-cols-2 gap-2">
+                                  {proofImages.map((data, i) => (
+                                    <div key={i} className="relative">
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img src={data} alt="" className="h-36 w-full rounded-xl object-cover" />
+                                      <button
+                                        type="button"
+                                        aria-label={t("room.removePhoto")}
+                                        className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white transition hover:bg-black/90"
+                                        onClick={() => removeProofImage(i)}
+                                      >
+                                        <FiX size={14} />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-center text-sm text-muted">{t("room.proofPhotoHelp")}</p>
+                              )
+                            ) : proofData ? (
                               <ProofMedia data={proofData} mediaType={subMedium} />
                             ) : (
                               <p className="text-center text-sm text-muted">
-                                {subMedium === "photo" && t("room.proofPhotoHelp")}
                                 {subMedium === "video" && t("room.proofVideoHelp")}
                                 {subMedium === "voice" && t("room.proofVoiceHelp")}
                               </p>
                             )}
                             {subMedium === "photo" && (
                               <label className="btn-ghost w-full cursor-pointer">
-                                <FiCamera /> {proofData ? t("room.changePhoto") : t("room.uploadPhoto")}
+                                <FiCamera /> {proofImages.length ? t("room.addPhotos") : t("room.uploadPhoto")}
                                 <input
                                   type="file"
                                   accept="image/*"
+                                  multiple
                                   className="hidden"
-                                  onChange={(e) => { void pickProofFile(e.target.files?.[0], "photo"); e.target.value = ""; }}
+                                  onChange={(e) => { void pickProofFiles(e.target.files, "photo"); e.target.value = ""; }}
                                 />
                               </label>
                             )}
@@ -1363,7 +1496,7 @@ export default function RoomPage() {
                                   type="file"
                                   accept="video/*"
                                   className="hidden"
-                                  onChange={(e) => { void pickProofFile(e.target.files?.[0], "video"); e.target.value = ""; }}
+                                  onChange={(e) => { void pickProofFiles(e.target.files, "video"); e.target.value = ""; }}
                                 />
                               </label>
                             )}
@@ -1382,15 +1515,26 @@ export default function RoomPage() {
                                     type="file"
                                     accept="audio/*"
                                     className="hidden"
-                                    onChange={(e) => { void pickProofFile(e.target.files?.[0], "voice"); e.target.value = ""; }}
+                                    onChange={(e) => { void pickProofFiles(e.target.files, "voice"); e.target.value = ""; }}
                                   />
                                 </label>
                               </>
                             )}
                             <button
                               className="btn-accent w-full"
-                              disabled={!proofData || recording}
-                              onClick={() => { socket.emit("game:proof", { data: proofData, mediaType: subMedium }); setProofData(""); }}
+                              disabled={subMedium === "photo" ? proofImages.length === 0 : (!proofData || recording)}
+                              onClick={() => {
+                                if (subMedium === "photo") {
+                                  socket.emit("game:proof", {
+                                    items: proofImages.map((data) => ({ data, mediaType: "photo" })),
+                                    mediaType: "photo",
+                                  });
+                                  updateProofImages([]);
+                                } else {
+                                  socket.emit("game:proof", { data: proofData, mediaType: subMedium });
+                                  setProofData("");
+                                }
+                              }}
                             >
                               {t("room.submitProof")}
                             </button>
@@ -1451,7 +1595,7 @@ export default function RoomPage() {
                             {g.submission.text}
                           </p>
                         ) : (
-                          <ProofMedia data={g.submission.data} mediaType={g.submission.mediaType || "photo"} />
+                          <ProofGallery items={g.submission.items} data={g.submission.data} mediaType={g.submission.mediaType || "photo"} />
                         )}
                       </div>
                       {isReviewer ? (
@@ -1496,7 +1640,7 @@ export default function RoomPage() {
                       <div className="mt-3 rounded-2xl bg-accent/10 p-4">
                         <p className="text-sm text-muted">{t("room.proofLabel", { name: displayNameOf(g.lastProof) })}</p>
                         <div className="mt-2">
-                          <ProofMedia data={g.lastProof.image} mediaType={g.lastProof.mediaType || "photo"} />
+                          <ProofGallery items={g.lastProof.items} data={g.lastProof.image} mediaType={g.lastProof.mediaType || "photo"} />
                         </div>
                       </div>
                     )}

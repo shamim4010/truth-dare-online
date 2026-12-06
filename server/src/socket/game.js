@@ -10,6 +10,12 @@ const { awardForAccept, awardForSkip, computeTitles } = require("../services/sco
 const PROOF_TYPES = ["photo", "video", "voice"];
 // Max base64 data-URL lengths per proof type (chars ≈ bytes of payload).
 const PROOF_LIMITS = { photo: 2_200_000, video: 28_000_000, voice: 12_000_000 };
+// Multi-item proofs: a photo proof may carry a small set of images at
+// once (multi-image proof); video/voice proofs stay single-file.
+const PROOF_MAX_ITEMS = { photo: 4, video: 1, voice: 1 };
+// Cap on the summed data-URL length of one submission (chars), so a
+// multi-image proof can never crowd out the socket buffer.
+const PROOF_TOTAL_LIMIT = 12_000_000;
 const PROOF_PREFIX = { photo: "data:image/", video: "data:video/", voice: "data:audio/" };
 // Answer mediums a dealer can require when sending a card. "text" is a
 // written answer, photo/video/voice are media submissions, "any" lets the
@@ -607,6 +613,7 @@ async function completeTurn(io, room, { outcome, points = 0, award = null, answe
       g.lastProof = {
         userId: player.userId, username: player.username, displayName: player.displayName || "",
         image: proof.data, mediaType: proof.mediaType || "photo",
+        ...(Array.isArray(proof.items) && proof.items.length ? { items: proof.items } : {}),
       };
     }
   }
@@ -684,31 +691,58 @@ async function submitProof(io, room, user, socket, payload) {
   if (medium === "text") {
     return fail(socket, "This card must be answered with written text, not a media submission.");
   }
-  // Accept { data, mediaType } (new clients), { data } / { image } or a bare
+  // Accept { items: [{ data, mediaType }, ...] } (multi-image proofs),
+  // { data, mediaType } (single file), { data } / { image } or a bare
   // string (old clients — media type is then inferred from the data URL).
-  const data = String(
-    typeof payload === "string" ? payload : (payload && (payload.data || payload.image)) || ""
-  );
-  let mediaType =
-    payload && typeof payload === "object" && PROOF_TYPES.includes(payload.mediaType)
-      ? payload.mediaType
-      : PROOF_TYPES.find((pt) => data.startsWith(PROOF_PREFIX[pt])) || null;
-  if (!mediaType) return fail(socket, "Submission must be a photo, video or voice recording.");
-  if (!data.startsWith(PROOF_PREFIX[mediaType])) {
+  const notMediaMsg = (mt) => (mt === "photo"
+    ? "That file is not an image."
+    : mt === "video" ? "That file is not a video." : "That file is not an audio recording.");
+  const rawItems = payload && Array.isArray(payload.items) && payload.items.length
+    ? payload.items
+    : [{
+        data: String(typeof payload === "string" ? payload : (payload && (payload.data || payload.image)) || ""),
+        mediaType: payload && typeof payload === "object" ? payload.mediaType : undefined,
+      }];
+  const items = [];
+  for (const raw of rawItems) {
+    const d = String((raw && (raw.data || raw.image)) || "");
+    const mt = raw && PROOF_TYPES.includes(raw.mediaType)
+      ? raw.mediaType
+      : PROOF_TYPES.find((pt) => d.startsWith(PROOF_PREFIX[pt])) || null;
+    if (d && mt) items.push({ data: d, mediaType: mt });
+  }
+  if (!items.length) return fail(socket, "Submission must be a photo, video or voice recording.");
+  const mediaType = items[0].mediaType;
+  if (items.some((it) => it.mediaType !== mediaType)) {
+    return fail(socket, "All proof files must be of the same type.");
+  }
+  for (const it of items) {
+    if (!it.data.startsWith(PROOF_PREFIX[it.mediaType])) return fail(socket, notMediaMsg(it.mediaType));
+  }
+  if (items.length > (PROOF_MAX_ITEMS[mediaType] || 1)) {
     return fail(socket, mediaType === "photo"
-      ? "That file is not an image."
-      : mediaType === "video" ? "That file is not a video." : "That file is not an audio recording.");
+      ? `You can send up to ${PROOF_MAX_ITEMS.photo} photos at once.`
+      : "Please send one file at a time.");
   }
   // A fixed medium must match exactly; "any" accepts every media type.
   if (medium !== "any" && medium !== mediaType) {
     return fail(socket, `This card must be answered with a ${medium} submission.`);
   }
-  if (data.length > PROOF_LIMITS[mediaType]) {
-    return fail(socket, mediaType === "photo"
-      ? "Image is too large (max ~1.6 MB)."
-      : "File is too large — please send a smaller/shorter file.");
+  for (const it of items) {
+    if (it.data.length > PROOF_LIMITS[mediaType]) {
+      return fail(socket, mediaType === "photo"
+        ? "Image is too large (max ~1.6 MB)."
+        : "File is too large — please send a smaller/shorter file.");
+    }
   }
-  enterReview(io, room, { kind: "proof", data, mediaType, byId: user.id, at: Date.now() });
+  if (items.reduce((sum, it) => sum + it.data.length, 0) > PROOF_TOTAL_LIMIT) {
+    return fail(socket, "Those files are too large together — please send fewer or smaller files.");
+  }
+  // `data`/`mediaType` mirror the first item so older clients and the
+  // round-end summary keep working; `items` carries the full set.
+  enterReview(io, room, {
+    kind: "proof", data: items[0].data, mediaType, items, byId: user.id, at: Date.now(),
+  });
 }
 
 /**
@@ -757,7 +791,7 @@ async function reviewSubmission(io, room, user, socket, accept) {
   } else {
     await completeTurn(io, room, {
       outcome: "completed", award,
-      proof: { data: sub.data, mediaType: sub.mediaType || "photo" },
+      proof: { data: sub.data, mediaType: sub.mediaType || "photo", items: sub.items },
     });
   }
 }

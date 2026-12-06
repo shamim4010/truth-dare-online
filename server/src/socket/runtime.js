@@ -175,6 +175,9 @@ function roomView(room) {
                 kind: g.submission.kind,
                 text: g.submission.kind === "answer" ? g.submission.text : "",
                 data: g.submission.kind === "proof" ? g.submission.data : "",
+                items: g.submission.kind === "proof" && Array.isArray(g.submission.items)
+                  ? g.submission.items
+                  : [],
                 mediaType: g.submission.mediaType || "",
                 byId: g.submission.byId,
                 at: g.submission.at || 0,

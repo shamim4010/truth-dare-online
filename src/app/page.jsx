@@ -124,27 +124,27 @@ function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <section className="dashboard-hero dashboard-hero--art flex flex-wrap items-center justify-between gap-5 px-5 py-6 sm:px-7 sm:py-7">
+      <section className="dashboard-hero dashboard-hero--art flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:gap-5 sm:px-7 sm:py-7">
         <div className="relative z-10">
           <p className="eyebrow mb-2">Your game space</p>
           <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: displayNameOf(user) })}</h1>
           <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · {user.stats?.coins || 0} {t("dash.coins")}</p>
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-3 sm:mt-5">
             <button onClick={quickMatch} className="btn-primary px-6 py-3"><FiPlay /> {t("land.playNow")}</button>
             <button onClick={() => setCreateOpen(true)} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
           </div>
         </div>
         <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
-          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.onlinePlayers === "number" ? <AnimatedNumber value={stats.onlinePlayers} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
-          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.activeRooms === "number" ? <AnimatedNumber value={stats.activeRooms} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
-          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.gamesInProgress === "number" ? <AnimatedNumber value={stats.gamesInProgress} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
+          <div className="stat-tile text-center"><p className="text-lg font-extrabold text-paper sm:text-xl">{typeof stats?.onlinePlayers === "number" ? <AnimatedNumber value={stats.onlinePlayers} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
+          <div className="stat-tile text-center"><p className="text-lg font-extrabold text-paper sm:text-xl">{typeof stats?.activeRooms === "number" ? <AnimatedNumber value={stats.activeRooms} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
+          <div className="stat-tile text-center"><p className="text-lg font-extrabold text-paper sm:text-xl">{typeof stats?.gamesInProgress === "number" ? <AnimatedNumber value={stats.gamesInProgress} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
         </div>
       </section>
       {/* Primary actions sit at the top, right under the hero: create a
           room (opens the popup form) or quick-join one by code. */}
       <section aria-label={t("dash.quickAccess")} className="grid gap-3 sm:grid-cols-3">
-        <button onClick={() => setCreateOpen(true)} className="btn-primary py-3.5"><FiPlus /> {t("dash.createRoom")}</button>
-        <button onClick={quickMatch} className="btn-secondary py-3.5"><FiZap /> {t("dash.quickMatch")}</button>
+        <button onClick={() => setCreateOpen(true)} className="btn-primary py-3"><FiPlus /> {t("dash.createRoom")}</button>
+        <button onClick={quickMatch} className="btn-secondary py-3"><FiZap /> {t("dash.quickMatch")}</button>
         <div className="flex gap-2">
           <input className="input min-w-0 uppercase tracking-[.18em]" aria-label={t("dash.roomCode")} placeholder={t("dash.roomCode")} maxLength={6}
             value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase())} />
