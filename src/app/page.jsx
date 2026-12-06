@@ -8,6 +8,7 @@ import { motion } from "framer-motion";
 import { FiAward, FiGlobe, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiUsers, FiZap } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
+import ModeGrid from "@/components/ModeGrid";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -248,6 +249,28 @@ function Dashboard() {
           <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.gamesInProgress === "number" ? <AnimatedNumber value={stats.gamesInProgress} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
         </div>
       </section>
+      <section className="grid gap-4 sm:grid-cols-3">
+        {[
+          { icon: FiRotateCw, title: t("land.f1t"), body: t("land.f1b"), href: "/watch" },
+          { icon: FiLayers, title: t("land.f2t"), body: t("land.f2b"), action: () => setShowCreate(true) },
+          { icon: FiAward, title: t("land.f3t"), body: t("land.f3b"), href: "/leaderboard" },
+        ].map((f) => {
+          const inner = (
+            <>
+              <div className="mb-4 grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-primary" aria-hidden>
+                <f.icon size={20} />
+              </div>
+              <h2 className="font-bold text-white">{f.title}</h2>
+              <p className="mt-2 text-sm leading-6 text-muted">{f.body}</p>
+            </>
+          );
+          return f.href ? (
+            <Link key={f.title} href={f.href} className="card card-hover block p-5 sm:p-6">{inner}</Link>
+          ) : (
+            <button key={f.title} type="button" onClick={f.action} className="card card-hover p-5 text-left sm:p-6">{inner}</button>
+          );
+        })}
+      </section>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="eyebrow mb-1">Discover and play</p>
@@ -276,6 +299,11 @@ function Dashboard() {
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="card p-5">
           <h2 className="font-bold">{t("dash.createTitle")}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ModeGrid
+              mode={form.mode}
+              difficulty={form.difficulty}
+              onPick={(p) => setForm((f) => ({ ...f, mode: p.mode, difficulty: p.difficulty }))}
+            />
             <div>
               <label className="label">{t("dash.roomName")}</label>
               <input className="input" maxLength={60} placeholder={t("dash.roomNamePh")} value={form.name} onChange={(e) => { set("name")(e); setCreateError(null); }} />

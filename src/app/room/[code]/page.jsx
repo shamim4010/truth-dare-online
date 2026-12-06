@@ -10,6 +10,7 @@ import {
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
+import ModeGrid from "@/components/ModeGrid";
 import Avatar from "@/components/Avatar";
 import Bottle from "@/components/Bottle";
 import PlayingCard from "@/components/PlayingCard";
@@ -985,6 +986,11 @@ export default function RoomPage() {
                   <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
                     <h3 className="font-bold">{t("room.settingsTitle")}</h3>
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      <ModeGrid
+                        mode={settingsForm.mode}
+                        difficulty={settingsForm.difficulty}
+                        onPick={(p) => setSettingsForm((f) => ({ ...f, mode: p.mode, difficulty: p.difficulty }))}
+                      />
                       <div>
                         <label className="label">{t("dash.roomName")}</label>
                         <input className="input" maxLength={60} value={settingsForm.name} onChange={setSetting("name")} />
@@ -1119,7 +1125,9 @@ export default function RoomPage() {
                 </div>
 
                 {(phase === "awaitingSpin" || phase === "spinning" || phase === "chooseType" || phase === "dealing") && (
-                  <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
+                  <div className="bottle-pedestal">
+                    <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
+                  </div>
                 )}
 
                 {phase === "awaitingSpin" && (

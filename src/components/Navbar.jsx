@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FiBell, FiEye, FiHome, FiLogOut, FiSettings, FiShield, FiStar,
+  FiBell, FiBookOpen, FiEye, FiHome, FiLogOut, FiSettings, FiShield, FiStar,
   FiUser, FiUsers, FiClock, FiAward, FiGift,
 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/", labelKey: "nav.dashboard", icon: FiHome },
   { href: "/watch", labelKey: "nav.watch", icon: FiEye },
   { href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar },
+  { href: "/rules", labelKey: "nav.rules", icon: FiBookOpen },
   { href: "/friends", labelKey: "nav.friends", icon: FiUsers },
   { href: "/tournaments", labelKey: "nav.tournaments", icon: FiAward },
   { href: "/history", labelKey: "nav.history", icon: FiClock },
