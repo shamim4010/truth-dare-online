@@ -2207,3 +2207,250 @@ body {
   box-shadow: 0 -8px 35px rgba(169, 0, 255, .2);
 }
 .tabbar-tab.is-active { color: var(--primary-light, #d45cff); }
+
+/* ============================================================
+   ANIME GLASS · APP-WIDE (full-game glassmorphism + neon glow)
+   The room's nebula + frosted-glass treatment, generalised to
+   every page: the anime nebula world becomes the global backdrop
+   (body::before, reusing --room-art + a faint crown watermark),
+   the shared .card becomes frosted glass everywhere, and the
+   chrome (header, tab bar, feature strip, modals, dropdowns)
+   gets the same glass + neon glow. Appended last so it wins;
+   deleting this block returns the previous build untouched.
+   The room keeps its own scoped art/glass (.room-shell rules
+   above carry equal or higher specificity where it matters).
+   ============================================================ */
+
+/* ── 1 · Global anime backdrop ───────────────────────────────
+   One fixed layer behind everything: crown watermark (the Logo
+   crown path as an inline SVG, gold at 5.5% — pure CSS, no extra
+   asset weight), nebula artwork up top, pink/cyan nebula washes,
+   and a dark violet veil that deepens downward so text stays
+   readable on every page. The room page opts out: it paints its
+   own scoped nebula layer already. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 36'%3E%3Cg fill='%23FFC83D' fill-opacity='0.055'%3E%3Ccircle cx='5' cy='9' r='3.1'/%3E%3Ccircle cx='24' cy='5' r='3.6'/%3E%3Ccircle cx='43' cy='9' r='3.1'/%3E%3Cpath d='M7 27 L4.6 12.6 L15.5 19.8 L24 8.6 L32.5 19.8 L43.4 12.6 L41 27 Z'/%3E%3Crect x='7' y='28.4' width='34' height='5' rx='2.5'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse 72% 36% at 86% 4%, rgba(255, 46, 136, .13), transparent 70%),
+    radial-gradient(ellipse 62% 32% at 6% 24%, rgba(45, 212, 238, .09), transparent 72%),
+    linear-gradient(180deg, rgba(13, 3, 34, .40) 0%, rgba(12, 3, 30, .66) 34%, rgba(9, 2, 24, .90) 66%, rgba(8, 1, 20, .96) 100%),
+    var(--room-art);
+  background-size: 430px auto, auto, auto, auto, cover;
+  background-position: 50% -64px, center, center, center, 50% 0%;
+  background-repeat: no-repeat;
+}
+body:has(.room-shell)::before { content: none; }
+
+/* ── 2 · Frosted glass surfaces ──────────────────────────────
+   The room's glass spec, generalised: translucent violet fill,
+   backdrop blur + saturate, neon violet border, inset highlight,
+   soft outer glow. Fills stay dark enough for text contrast;
+   without backdrop-filter support the dark fill alone still
+   reads fine over the veiled backdrop. */
+.glass {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .045), transparent 45%),
+    linear-gradient(150deg, rgba(62, 22, 116, .66), rgba(24, 8, 52, .74));
+  -webkit-backdrop-filter: blur(16px) saturate(1.45);
+  backdrop-filter: blur(16px) saturate(1.45);
+  border: 1px solid rgba(190, 70, 255, .34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 16px 44px rgba(3, 0, 14, .45),
+    0 0 20px rgba(147, 51, 234, .13);
+}
+.card {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .04), transparent 45%),
+    linear-gradient(155deg, rgba(62, 22, 116, .60), rgba(24, 8, 52, .72));
+  -webkit-backdrop-filter: blur(13px) saturate(1.4);
+  backdrop-filter: blur(13px) saturate(1.4);
+  border: 1px solid rgba(190, 70, 255, .32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 18px 46px rgba(3, 0, 14, .5),
+    0 0 22px rgba(147, 51, 234, .12);
+}
+.card-hover:hover {
+  border-color: rgba(255, 46, 136, .55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .09),
+    0 24px 56px rgba(3, 0, 14, .55),
+    0 0 30px rgba(255, 46, 136, .16);
+}
+/* Big stage panels get the same glass (also inside the room,
+   whose backdrop is the same nebula world). */
+.game-stage {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(168, 85, 247, .22), transparent 58%),
+    linear-gradient(135deg, rgba(255, 255, 255, .035), transparent 45%),
+    linear-gradient(155deg, rgba(56, 20, 104, .62), rgba(20, 6, 44, .74));
+  -webkit-backdrop-filter: blur(13px) saturate(1.4);
+  backdrop-filter: blur(13px) saturate(1.4);
+  border: 1px solid rgba(190, 70, 255, .36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 24px 70px rgba(3, 0, 14, .5),
+    0 0 40px rgba(147, 51, 234, .15);
+}
+.challenge-card {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .04), transparent 45%),
+    linear-gradient(145deg, rgba(255, 46, 136, .16), rgba(30, 10, 62, .72) 62%);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid rgba(255, 46, 136, .42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 20px 52px rgba(3, 0, 14, .48),
+    0 0 30px rgba(255, 46, 136, .14);
+}
+.award-panel {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .035), transparent 45%),
+    linear-gradient(145deg, rgba(255, 46, 136, .11), rgba(30, 10, 62, .68) 60%);
+  -webkit-backdrop-filter: blur(10px) saturate(1.35);
+  backdrop-filter: blur(10px) saturate(1.35);
+  border: 1px solid rgba(255, 46, 136, .32);
+}
+/* Auth: glass, but a step more opaque so forms stay calm. */
+.auth-shell {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .04), transparent 45%),
+    linear-gradient(150deg, rgba(56, 20, 106, .88), rgba(18, 5, 42, .94));
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgba(190, 70, 255, .36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 28px 84px rgba(3, 0, 14, .55),
+    0 0 42px rgba(147, 51, 234, .16);
+}
+/* Profile hero keeps its gold tint, now as glass over the nebula. */
+.profile-hero {
+  background:
+    linear-gradient(120deg, rgba(255, 217, 59, .08), rgba(62, 22, 116, .55) 48%, rgba(22, 7, 50, .68));
+}
+/* Leaderboard podium + Your Rank: frosted, accent borders kept. */
+.lb-podium {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .04), transparent 45%),
+    linear-gradient(155deg, rgba(76, 29, 149, .48), rgba(26, 9, 56, .66));
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 14px 36px rgba(3, 0, 14, .42),
+    0 0 20px rgba(147, 51, 234, .12);
+}
+.your-rank {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .035), transparent 45%),
+    linear-gradient(120deg, rgba(255, 217, 59, .13), rgba(76, 29, 149, .42) 55%, rgba(24, 8, 52, .68));
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+}
+/* Dashboard hero: artwork stays; border + glow join the system. */
+.dashboard-hero {
+  border-color: rgba(190, 70, 255, .38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 18px 52px rgba(3, 0, 14, .48),
+    0 0 30px rgba(147, 51, 234, .14);
+}
+
+/* ── 2b · Repeated rows: glass tint, NO blur (performance) ───
+   Rows repeat inside scrolling lists (watch rooms, scoreboards,
+   stat grids, mode pickers), so they get the translucent fill +
+   neon border + inset highlight only — backdrop-filter here
+   would jank the scroll on low-end phones. */
+.room-row, .player-tile, .stat-tile, .home-stat, .mode-card {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .035), transparent 45%),
+    linear-gradient(150deg, rgba(88, 34, 160, .30), rgba(26, 9, 56, .48));
+  border-color: rgba(190, 70, 255, .26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.room-row:hover { background: linear-gradient(150deg, rgba(120, 48, 205, .38), rgba(34, 12, 70, .52)); border-color: rgba(255, 46, 136, .5); }
+.score-row {
+  background: rgba(52, 18, 104, .34);
+  border-color: rgba(190, 70, 255, .20);
+}
+.score-row.is-leader { background: rgba(255, 46, 136, .12); border-color: rgba(255, 46, 136, .34); }
+
+/* ── 3 · Chrome glass: header, tab bar, strip, menus, modals ── */
+.app-header {
+  background: rgba(17, 5, 38, .78);
+  border-bottom: 1px solid rgba(190, 70, 255, .30);
+  box-shadow: 0 10px 34px rgba(3, 0, 14, .4), 0 1px 22px rgba(147, 51, 234, .16);
+}
+.tabbar {
+  background: rgba(16, 5, 31, .80);
+  -webkit-backdrop-filter: blur(20px) saturate(1.45);
+  backdrop-filter: blur(20px) saturate(1.45);
+}
+.feature-strip {
+  background: linear-gradient(180deg, rgba(34, 12, 70, .42), rgba(13, 3, 30, .66));
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  backdrop-filter: blur(14px) saturate(1.35);
+  border-top: 1px solid rgba(190, 70, 255, .30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 -6px 28px rgba(147, 51, 234, .10);
+}
+.custom-select-panel {
+  background: linear-gradient(165deg, rgba(48, 18, 94, .88), rgba(20, 6, 44, .92));
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-color: rgba(190, 70, 255, .42);
+}
+/* Modals everywhere: deeper violet dim + a more opaque glass
+   panel (the room's own modal rule above still wins in-room). */
+.modal-backdrop { background: rgba(8, 1, 22, .80); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.modal-backdrop .card {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .05), transparent 45%),
+    linear-gradient(160deg, rgba(56, 19, 108, .94), rgba(20, 5, 48, .97));
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid rgba(190, 70, 255, .42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .09),
+    0 30px 80px rgba(2, 0, 10, .6),
+    0 0 34px rgba(147, 51, 234, .20);
+}
+
+/* ── 4 · Neon glow accents ─────────────────────────────────── */
+.logo-tile {
+  box-shadow:
+    0 5px 18px rgba(88, 28, 135, .45),
+    0 0 20px rgba(255, 181, 46, .38),
+    inset 0 1px rgba(255, 255, 255, .18),
+    inset 0 0 12px rgba(245, 189, 79, .16);
+}
+.btn-ghost { box-shadow: 0 0 14px rgba(147, 51, 234, .16), inset 0 1px rgba(255, 255, 255, .06); }
+.nav-link.active { box-shadow: 0 5px 18px rgba(255, 46, 136, .32), 0 0 16px rgba(168, 85, 247, .30), inset 0 1px rgba(255, 255, 255, .25); }
+.home-section-title { text-shadow: 0 0 18px rgba(168, 85, 247, .40); }
+.eyebrow { text-shadow: 0 0 14px rgba(255, 46, 136, .45); }
+
+/* ── 5 · Anime sparkles (CSS only, static — no animation) ────
+   A few tiny star-dots sprinkled over the header art surfaces.
+   Pure background layers on empty pseudo-elements: no markup,
+   no motion, nothing for reduced-motion to tame. */
+.hero-stage::after, .dashboard-hero::after {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  border-radius: inherit;
+  background-image:
+    radial-gradient(circle at 14% 20%, rgba(255, 255, 255, .85) 0 1.4px, transparent 2.6px),
+    radial-gradient(circle at 32% 64%, rgba(255, 170, 214, .7) 0 1.1px, transparent 2.2px),
+    radial-gradient(circle at 57% 14%, rgba(255, 227, 122, .8) 0 1.3px, transparent 2.4px),
+    radial-gradient(circle at 71% 42%, rgba(255, 255, 255, .65) 0 1px, transparent 2px),
+    radial-gradient(circle at 86% 22%, rgba(165, 243, 252, .75) 0 1.2px, transparent 2.3px),
+    radial-gradient(circle at 93% 66%, rgba(255, 255, 255, .6) 0 1px, transparent 2px),
+    radial-gradient(circle at 44% 84%, rgba(240, 171, 252, .55) 0 1px, transparent 2px),
+    radial-gradient(circle at 6% 78%, rgba(255, 255, 255, .5) 0 1px, transparent 2px);
+}
+/* (Dashboard hero copy already carries relative z-10 and the landing
+   copy z-index 2, so the sparkles stay behind the text. The auth
+   shell is deliberately excluded: its form content is unpositioned
+   and the dots would paint over the inputs.) */
+
