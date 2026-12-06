@@ -10,6 +10,7 @@ import {
 import { FaCrown } from "react-icons/fa";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar, { displayNameOf } from "@/components/Avatar";
+import PageBanner from "@/components/PageBanner";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -124,6 +125,7 @@ function ProfileView() {
         </Link>
       </div>
 
+      <PageBanner art="profile" overlap />
       <div className="card profile-hero flex flex-col items-center p-6 text-center">
         <div className="relative">
           <span className="profile-avatar-ring p-1">

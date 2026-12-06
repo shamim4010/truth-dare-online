@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./hero-art.css";
 import "./room-art.css";
+import "./anime-art.css";
 import { Bricolage_Grotesque, Hind_Siliguri } from "next/font/google";
 import Providers from "@/components/Providers";
 import Navbar from "@/components/Navbar";

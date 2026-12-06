@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FiArrowLeft, FiAward, FiSettings, FiStar } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar, { displayNameOf } from "@/components/Avatar";
+import PageBanner from "@/components/PageBanner";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -210,6 +211,7 @@ export default function LeaderboardPage() {
   return (
     <AuthGuard>
       <div className="mx-auto max-w-3xl">
+        <PageBanner art="leaderboard" />
         <div className="mb-4 flex items-center justify-between">
           <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>
             <FiArrowLeft size={18} />

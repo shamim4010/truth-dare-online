@@ -2454,3 +2454,203 @@ body:has(.room-shell)::before { content: none; }
    shell is deliberately excluded: its form content is unpositioned
    and the dots would paint over the inputs.) */
 
+
+/* ============================================================
+   ANIME ART · EVERY SCREEN + GLOWING BORDERS
+   Every screen now carries its own anime artwork (anime-art.css
+   variables, placed by the PageBanner component as a header
+   strip), and the glass system gets visibly GLOWING borders:
+   cards, tiles, rows and buttons all rim-lit in neon violet,
+   with the ghost/secondary buttons turned to glass. Appended
+   last so it wins; deleting this block returns the previous
+   build untouched. The room keeps its own scoped treatment.
+   ============================================================ */
+
+/* ── 1 · Per-screen anime banners ────────────────────────────
+   A rounded art strip at the top of each page: the screen's
+   anime scene under a light bottom veil, rimmed with the neon
+   border + glow. --overlap pulls the following content up over
+   the banner's lower edge (glass card riding over the art). */
+.page-banner {
+  position: relative;
+  height: 128px;
+  margin-bottom: 16px;
+  border-radius: 22px;
+  overflow: hidden;
+  background-image:
+    linear-gradient(180deg, rgba(24, 7, 52, .03) 52%, rgba(13, 3, 30, .44)),
+    var(--banner-art, var(--art-cozy));
+  background-size: cover;
+  background-position: 50% 26%;
+  border: 1px solid rgba(216, 110, 255, .55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    inset 0 -20px 36px rgba(10, 2, 26, .38),
+    0 14px 34px rgba(3, 0, 14, .45),
+    0 0 26px rgba(190, 70, 255, .35),
+    0 0 56px rgba(255, 46, 136, .10);
+}
+@media (min-width: 640px) { .page-banner { height: 176px; } }
+.page-banner--watch { --banner-art: var(--art-watch); }
+.page-banner--leaderboard { --banner-art: var(--art-leaderboard); }
+.page-banner--friends { --banner-art: var(--art-friends); background-position: 50% 20%; }
+.page-banner--profile { --banner-art: var(--art-profile); }
+.page-banner--cozy { --banner-art: var(--art-cozy); }
+.page-banner--hero { --banner-art: var(--hero-art); }
+/* The next block rides up over the art's lower edge. */
+.page-banner--overlap { margin-bottom: -34px; }
+.page-banner--overlap ~ * { position: relative; z-index: 2; }
+
+/* ── 2 · Glowing borders: cards + big panels ─────────────────
+   Same glass fills as the ANIME GLASS layer, but the borders
+   now visibly glow: brighter neon violet rims + a violet halo,
+   pink on hover. Blur stays on panels only (perf rule kept). */
+.card {
+  border-color: rgba(206, 96, 255, .48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 18px 46px rgba(3, 0, 14, .5),
+    0 0 18px rgba(168, 85, 247, .22),
+    0 0 44px rgba(147, 51, 234, .10);
+}
+.card-hover:hover {
+  border-color: rgba(255, 92, 168, .75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .09),
+    0 24px 56px rgba(3, 0, 14, .55),
+    0 0 26px rgba(255, 46, 136, .30),
+    0 0 54px rgba(168, 85, 247, .16);
+}
+.glass {
+  border-color: rgba(206, 96, 255, .5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 16px 44px rgba(3, 0, 14, .45),
+    0 0 22px rgba(168, 85, 247, .22);
+}
+.game-stage {
+  border-color: rgba(216, 110, 255, .52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 24px 70px rgba(3, 0, 14, .5),
+    0 0 34px rgba(168, 85, 247, .24),
+    0 0 64px rgba(147, 51, 234, .12);
+}
+.challenge-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 20px 52px rgba(3, 0, 14, .48),
+    0 0 28px rgba(255, 46, 136, .26);
+}
+.award-panel { box-shadow: 0 0 22px rgba(255, 46, 136, .18); }
+.lb-podium {
+  border: 1px solid rgba(206, 96, 255, .40);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 14px 36px rgba(3, 0, 14, .42),
+    0 0 22px rgba(168, 85, 247, .22);
+}
+.your-rank {
+  border: 1px solid rgba(255, 201, 77, .38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 0 22px rgba(255, 181, 46, .18),
+    0 0 40px rgba(147, 51, 234, .10);
+}
+.auth-shell {
+  border-color: rgba(216, 110, 255, .52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 28px 84px rgba(3, 0, 14, .55),
+    0 0 34px rgba(168, 85, 247, .26),
+    0 0 64px rgba(147, 51, 234, .12);
+}
+.dashboard-hero {
+  border-color: rgba(216, 110, 255, .55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 18px 52px rgba(3, 0, 14, .48),
+    0 0 30px rgba(168, 85, 247, .24);
+}
+.modal-backdrop .card {
+  border-color: rgba(216, 110, 255, .58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .09),
+    0 30px 80px rgba(2, 0, 10, .6),
+    0 0 30px rgba(168, 85, 247, .30);
+}
+.custom-select-panel {
+  border-color: rgba(216, 110, 255, .55);
+  box-shadow: 0 18px 44px rgba(3, 0, 14, .5), 0 0 22px rgba(168, 85, 247, .24);
+}
+
+/* ── 3 · Repeated rows: glowing rims, still NO blur ────────── */
+.room-row, .player-tile, .stat-tile, .home-stat, .mode-card {
+  border-color: rgba(206, 96, 255, .42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .06),
+    0 0 12px rgba(147, 51, 234, .18);
+}
+.room-row:hover {
+  border-color: rgba(255, 92, 168, .68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 0 18px rgba(255, 46, 136, .26);
+}
+.score-row { border-color: rgba(190, 70, 255, .32); box-shadow: 0 0 10px rgba(147, 51, 234, .12); }
+.score-row.is-leader { border-color: rgba(255, 92, 168, .55); box-shadow: 0 0 14px rgba(255, 46, 136, .20); }
+
+/* ── 4 · Buttons: stronger neon glow; ghost goes glass ───────
+   Gradient buttons keep their fills and 3D base shadow, with a
+   coloured halo added. The ghost button becomes true glass:
+   translucent violet fill, backdrop blur, glowing rim. */
+.btn-primary {
+  box-shadow:
+    0 2px 0 #B5791A,
+    0 10px 26px -8px rgba(244, 181, 63, .45),
+    0 0 22px rgba(255, 190, 60, .40),
+    0 0 48px rgba(255, 170, 40, .15);
+}
+.btn-secondary {
+  box-shadow:
+    0 2px 0 #3B8FBF,
+    0 10px 26px -8px rgba(127, 208, 255, .4),
+    0 0 20px rgba(96, 200, 255, .36);
+}
+.btn-accent {
+  box-shadow:
+    0 2px 0 #B52E14,
+    0 10px 26px -8px rgba(255, 85, 53, .45),
+    0 0 20px rgba(255, 100, 60, .36);
+}
+.btn-ghost {
+  background: linear-gradient(150deg, rgba(96, 36, 168, .34), rgba(30, 10, 62, .44));
+  -webkit-backdrop-filter: blur(8px) saturate(1.3);
+  backdrop-filter: blur(8px) saturate(1.3);
+  border: 1px solid rgba(206, 96, 255, .5);
+  box-shadow:
+    0 0 14px rgba(147, 51, 234, .24),
+    inset 0 1px rgba(255, 255, 255, .08);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: linear-gradient(150deg, rgba(120, 48, 205, .42), rgba(38, 13, 76, .5));
+  border-color: rgba(255, 92, 168, .72);
+  box-shadow:
+    0 0 20px rgba(255, 46, 136, .30),
+    inset 0 1px rgba(255, 255, 255, .1);
+}
+/* Inputs join the glow system on focus. */
+.input { border-color: rgba(190, 70, 255, .34); }
+.input:focus {
+  border-color: rgba(255, 200, 90, .85);
+  box-shadow:
+    0 0 0 3px rgba(244, 181, 63, .18),
+    0 0 16px rgba(244, 181, 63, .24);
+}
+/* Active tab in the bottom bar glows a touch harder. */
+.tabbar-tab.is-active {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 170, 214, .38),
+    0 0 20px rgba(255, 46, 136, .30),
+    0 0 34px rgba(168, 85, 247, .18);
+}
