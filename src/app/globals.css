@@ -1349,3 +1349,19 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
 }
 .custom-select-option.is-selected .custom-select-dot::after { background: #ff4da6; }
 .custom-select-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Crown logo (brand update) ───────────────────────────────
+   The gold crown lives on a deep-violet neon tile; the wordmark's
+   ampersand carries the pink brand gradient. Replaces the old
+   gift-box .brand-mark tile in the navbar. */
+.logo-tile {
+  display: grid; place-items: center; flex: none;
+  background: linear-gradient(150deg, #3B1470, #1B0740 72%);
+  border: 1px solid rgba(245,189,79,.45);
+  box-shadow: 0 5px 18px rgba(88,28,135,.45), inset 0 1px rgba(255,255,255,.18), inset 0 0 12px rgba(245,189,79,.14);
+}
+.logo-amp {
+  background: linear-gradient(120deg, #FF7AC0, #FF2E88);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+}

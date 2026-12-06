@@ -8,6 +8,7 @@ import { api, API_URL } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { LangToggle } from "@/components/Navbar";
+import { LogoMark } from "@/components/Logo";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -65,6 +66,7 @@ export default function RegisterPage() {
   return (
     <div className="mx-auto max-w-md py-7 sm:py-12">
       <div className="auth-shell p-6 sm:p-8">
+        <div className="mb-4 flex justify-center"><LogoMark size={48} /></div>
         <h1 className="text-center text-2xl font-extrabold">{t("auth.createTitle")}</h1>
         <p className="mt-2 text-center text-sm text-muted">{t("auth.joinTagline")}</p>
         <div className="mt-3 flex justify-center"><LangToggle /></div>

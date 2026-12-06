@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useT } from "@/lib/i18n";
+import Logo from "./Logo";
 
 const TIP_KEYS = ["load.tip1", "load.tip2", "load.tip3", "load.tip4", "load.tip5", "load.tip6"];
 const TIP_MS = 2800;
@@ -57,9 +58,9 @@ export default function LoadingScreen() {
       >
         <BottleMark />
       </motion.div>
-      <p className="mt-6 text-xl font-extrabold tracking-tight text-paper">
-        TRUTH<span className="hero-amp">&amp;</span>DARE
-      </p>
+      <div className="mt-6 text-xl text-paper">
+        <Logo stacked />
+      </div>
       <p className="mt-1.5 text-sm text-muted">{t("load.tagline")}</p>
       <div className="mt-6 h-1.5 w-52 max-w-[70vw] overflow-hidden rounded-full bg-white/10">
         <motion.div

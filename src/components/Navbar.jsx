@@ -6,12 +6,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
   FiBell, FiBookOpen, FiEye, FiHome, FiLogOut, FiSettings, FiShield, FiStar,
-  FiUser, FiUsers, FiClock, FiAward, FiGift,
+  FiUser, FiUsers, FiClock, FiAward,
 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import Avatar, { displayNameOf } from "./Avatar";
+import Logo from "./Logo";
 
 const LINKS = [
   { href: "/", labelKey: "nav.dashboard", icon: FiHome },
@@ -87,9 +88,8 @@ export default function Navbar() {
   return (
     <header className="app-header sticky top-0 z-50">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-base font-extrabold tracking-tight text-paper">
-          <span className="brand-mark"><FiGift size={17} /></span>
-          <span>TRUTH <span className="text-primary">&amp;</span> DARE</span>
+        <Link href="/" className="flex shrink-0 items-center text-base font-extrabold tracking-tight text-paper" aria-label="TRUTH & DARE — home">
+          <Logo />
         </Link>
         <nav className="ml-4 hidden items-center gap-1 lg:flex">
           {LINKS.map(({ href, labelKey, icon: Icon }) => (

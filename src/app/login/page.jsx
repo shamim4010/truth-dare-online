@@ -8,6 +8,7 @@ import { api, API_URL } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { LangToggle } from "@/components/Navbar";
+import { LogoMark } from "@/components/Logo";
 
 export default function LoginPage() {
   return (
@@ -99,6 +100,7 @@ function LoginForm() {
   return (
     <div className="mx-auto max-w-md py-7 sm:py-12">
       <div className="auth-shell p-6 sm:p-8">
+        <div className="mb-4 flex justify-center"><LogoMark size={48} /></div>
         <h1 className="text-center text-3xl font-extrabold text-paper">
           TRUTH <span className="text-primary">&amp;</span> DARE
         </h1>

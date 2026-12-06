@@ -19,6 +19,8 @@ export const metadata = {
   applicationName: "TRUTH & DARE",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://truth-dare-online-shamim4010s-projects.vercel.app"),
   manifest: "/manifest.webmanifest",
+  // The deploy pipeline ships text only, so the crown ships as icon.svg
+  // (the PNG/ICO set is generated in public/ for binary-capable syncs).
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   openGraph: { title: "TRUTH & DARE — Play Together", description: "A real-time online Truth & Dare party game.", type: "website" },
 };
