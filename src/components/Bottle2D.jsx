@@ -12,6 +12,7 @@ import { useStore } from "@/lib/store";
 export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
   const quality = useStore((s) => s.quality);
   const [rotation, setRotation] = useState(0);
+  const [isSpinning, setIsSpinning] = useState(false);
   const lastSpinRef = useRef(null);
 
   useEffect(() => {
@@ -23,8 +24,14 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
     const key = spinEvent.spinId != null ? spinEvent.spinId : spinEvent;
     if (key === lastSpinRef.current) return;
     lastSpinRef.current = key;
+    setIsSpinning(true);
+    const spinTimer = setTimeout(() => setIsSpinning(false), quality === "off" ? 850 : 3150);
     const idx = players.findIndex((p) => p.userId === spinEvent.targetId);
-    if (idx < 0) return;
+    if (idx < 0) {
+      clearTimeout(spinTimer);
+      setIsSpinning(false);
+      return;
+    }
     const per = 360 / players.length;
     const target = idx * per;
     setRotation((prev) => {
@@ -33,7 +40,8 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
       if (next <= prev) next += 360;
       return next;
     });
-  }, [spinEvent, players]);
+    return () => clearTimeout(spinTimer);
+  }, [spinEvent, players, quality]);
 
   const n = Math.max(players.length, 1);
   const per = 360 / n;
@@ -71,13 +79,18 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
       })}
       {/* bottle */}
       <motion.div
-        className="absolute left-1/2 top-1/2"
+        className={`bottle-2d-wrap absolute left-1/2 top-1/2 ${isSpinning ? "is-spinning" : ""}`}
         style={{ x: "-50%", y: "-50%" }}
         animate={{ rotate: rotation }}
         transition={{ duration: quality === "off" ? 0.7 : 3, ease: [0.15, 0.9, 0.25, 1] }}
       >
         <svg width="54" height="150" viewBox="0 0 54 150" aria-label="Spinning bottle">
           <defs>
+            <filter id="bottleNeonGlow" x="-90%" y="-30%" width="280%" height="170%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feColorMatrix in="blur" type="matrix" values="0.7 0 0 0 0.35  0 0.35 0 0 0.05  0 0 1 0 0.8  0 0 0 1 0" result="violetGlow" />
+              <feMerge><feMergeNode in="violetGlow" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
             <linearGradient id="bottleGlass" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0" stopColor="#D98B0B" />
               <stop offset=".38" stopColor="#FFCB5C" />
@@ -85,11 +98,14 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
               <stop offset="1" stopColor="#B5791A" />
             </linearGradient>
           </defs>
-          <rect x="21" y="0" width="12" height="14" rx="2" fill="#8A5A10" />
+          <path d="M27 2 C18 -3 12 4 14 12" fill="none" stroke="#d8b4fe" strokeWidth="2" strokeLinecap="round" opacity=".9" filter="url(#bottleNeonGlow)" />
+          <path d="M27 2 C36 -3 42 4 40 12" fill="none" stroke="#a855f7" strokeWidth="2" strokeLinecap="round" opacity=".8" filter="url(#bottleNeonGlow)" />
+          <rect x="21" y="0" width="12" height="14" rx="2" fill="#8b5cf6" filter="url(#bottleNeonGlow)" />
           <path
             d="M21 14 h12 v16 c0 6 9 10 9 22 v82 a12 12 0 0 1 -12 12 h-6 a12 12 0 0 1 -12 -12 v-82 c0 -12 9 -16 9 -22 z"
             fill="url(#bottleGlass)"
             opacity="0.96"
+            filter="url(#bottleNeonGlow)"
           />
           <rect x="19" y="34" width="5" height="96" rx="2.5" fill="#FFF3D6" opacity="0.35" />
           <rect x="15" y="76" width="24" height="30" rx="4" fill="#241432" opacity="0.92" />

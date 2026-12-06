@@ -30,7 +30,7 @@ function seatPos(i, n) {
   return [Math.sin(a) * SEAT_RADIUS, 0.05, -Math.cos(a) * SEAT_RADIUS];
 }
 
-function SpinningBottle({ players, spinEvent, currentIdx, quality, onSettled, onTick, onStart }) {
+function SpinningBottle({ players, spinEvent, currentIdx, quality, isSpinning, onSettled, onTick, onStart }) {
   const group = useRef();
   const anim = useRef(null);
   const rot = useRef(-(Math.max(currentIdx, 0) / Math.max(players.length, 1)) * TAU);
@@ -78,7 +78,7 @@ function SpinningBottle({ players, spinEvent, currentIdx, quality, onSettled, on
 
   return (
     <group ref={group} position={[0, 0.52, 0]}>
-      <BottleModel quality={quality} />
+      <BottleModel quality={quality} isSpinning={isSpinning} />
     </group>
   );
 }
@@ -134,7 +134,7 @@ export default function BottleStage({ players, spinEvent, currentPlayerId }) {
         </Suspense>
         <TableTop />
         <Seats players={players} activeId={activeId} />
-        <SpinningBottle players={players} spinEvent={spinEvent} currentIdx={currentIdx} quality={quality} {...handlers} />
+        <SpinningBottle players={players} spinEvent={spinEvent} currentIdx={currentIdx} quality={quality} isSpinning={!settled} {...handlers} />
       </Canvas>
     </div>
   );

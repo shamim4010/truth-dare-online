@@ -504,3 +504,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   @keyframes arena-arrive { from { opacity:.72; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
 }
+
+/* Premium bottle energy: the original glass bottle remains the hero. */
+.bottle-2d-wrap {
+  filter: drop-shadow(0 0 8px rgba(168,85,247,.38));
+  transform-origin: center;
+  will-change: transform, filter;
+}
+.bottle-2d-wrap svg { overflow: visible; }
+.bottle-2d-wrap.is-spinning {
+  filter: drop-shadow(0 0 12px rgba(192,132,252,.88)) drop-shadow(0 0 24px rgba(124,58,237,.52));
+}
+.bottle-2d-wrap.is-spinning::before {
+  content:"";
+  position:absolute;
+  width:26px;
+  height:26px;
+  left:50%;
+  top:3px;
+  transform:translateX(-50%);
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(245,208,254,.65),rgba(168,85,247,.25) 42%,transparent 72%);
+  filter:blur(3px);
+  pointer-events:none;
+  animation:bottle-head-pulse .55s ease-in-out infinite alternate;
+}
+@keyframes bottle-head-pulse {
+  from { opacity:.55; scale:.8; }
+  to { opacity:1; scale:1.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bottle-2d-wrap.is-spinning::before { animation:none; }
+}

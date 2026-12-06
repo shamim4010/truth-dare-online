@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
 /**
@@ -23,9 +24,23 @@ function useBottleGeometry() {
   }, []);
 }
 
-export default function BottleModel({ quality = "high" }) {
+export default function BottleModel({ quality = "high", isSpinning = false }) {
   const geo = useBottleGeometry();
   const high = quality === "high";
+  const energyRef = useRef();
+  const sparkRef = useRef();
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (energyRef.current) {
+      const pulse = 1 + Math.sin(t * (isSpinning ? 11 : 2.2)) * (isSpinning ? 0.12 : 0.025);
+      energyRef.current.scale.setScalar(pulse);
+      energyRef.current.rotation.y = t * (isSpinning ? 2.8 : 0.28);
+    }
+    if (sparkRef.current) {
+      sparkRef.current.rotation.y = -t * (isSpinning ? 3.8 : 0.35);
+      sparkRef.current.visible = isSpinning;
+    }
+  });
   return (
     <group rotation={[-Math.PI / 2, 0, 0]}>
       <mesh geometry={geo} castShadow>
@@ -48,11 +63,30 @@ export default function BottleModel({ quality = "high" }) {
         <cylinderGeometry args={[0.512, 0.512, 0.08, 48, 1, true]} />
         <meshStandardMaterial color="#FF5535" roughness={0.6} side={THREE.DoubleSide} />
       </mesh>
-      {/* flare cap */}
+      {/* Original bottle cap with a premium violet energy halo. */}
       <mesh position={[0, BOTTLE_LENGTH / 2 - 0.07, 0]}>
         <cylinderGeometry args={[0.215, 0.215, 0.2, 40]} />
-        <meshStandardMaterial color="#FF5535" roughness={0.35} metalness={0.4} />
+        <meshStandardMaterial color="#c084fc" emissive="#7c3aed" emissiveIntensity={0.45} roughness={0.28} metalness={0.48} />
       </mesh>
+      <group ref={energyRef} position={[0, BOTTLE_LENGTH / 2 - 0.02, 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.29, 0.025, 8, 48]} />
+          <meshBasicMaterial color="#d8b4fe" transparent opacity={isSpinning ? 0.95 : 0.48} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.39, 0.012, 6, 48]} />
+          <meshBasicMaterial color="#a855f7" transparent opacity={isSpinning ? 0.72 : 0.2} />
+        </mesh>
+      </group>
+      <group ref={sparkRef} position={[0, BOTTLE_LENGTH / 2 + 0.02, 0]}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[Math.cos(i * Math.PI * 2 / 3) * 0.38, 0, Math.sin(i * Math.PI * 2 / 3) * 0.38]}>
+            <sphereGeometry args={[0.035, 10, 10]} />
+            <meshBasicMaterial color={i === 1 ? "#f0abfc" : "#c4b5fd"} />
+          </mesh>
+        ))}
+      </group>
+      <pointLight position={[0, BOTTLE_LENGTH / 2 + 0.12, 0]} color="#a855f7" intensity={isSpinning ? 1.8 : 0.45} distance={isSpinning ? 2.3 : 1.2} />
     </group>
   );
 }
