@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { FiArrowLeft } from "react-icons/fi";
 import { useT } from "@/lib/i18n";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
@@ -63,34 +65,34 @@ function SettingsView() {
   return (
     <div className="space-y-4">
       <ExperienceCard />
-      <div className="card p-6">
-        <h2 className="font-bold">Preferences</h2>
-        <div className="mt-3 space-y-2">
+      <div className="card p-5 sm:p-6">
+        <h2 className="font-bold text-white">Notifications &amp; Language</h2>
+        <div className="mt-2 divide-y divide-purple-400/15">
           <Toggle checked={settings.notifications}
             onChange={(v) => setSettings((s) => ({ ...s, notifications: v }))}
             label={t("set.notifications")} />
           <Toggle checked={settings.sound}
             onChange={(v) => setSettings((s) => ({ ...s, sound: v }))}
             label={t("set.sound")} />
-        </div>
-        <div className="pref-row mt-1">
-          <span>Interface language</span>
-          <div className="w-40">
-            <CustomSelect value={settings.language}
-              onChange={(v) => setSettings((s) => ({ ...s, language: v }))}
-              options={[
-                { value: "en", label: "English" },
-                { value: "bn", label: "বাংলা" },
-                { value: "mixed", label: "Mixed" },
-              ]} />
+          <div className="pref-row">
+            <span className="font-semibold text-white">Interface language</span>
+            <div className="w-40">
+              <CustomSelect value={settings.language}
+                onChange={(v) => setSettings((s) => ({ ...s, language: v }))}
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "bn", label: "বাংলা" },
+                  { value: "mixed", label: "Mixed" },
+                ]} />
+            </div>
           </div>
         </div>
-        <button onClick={saveSettings} disabled={saving} className="btn-primary mt-4">Save Preferences</button>
+        <button onClick={saveSettings} disabled={saving} className="btn-primary mt-4 w-full sm:w-auto">Save Preferences</button>
       </div>
 
       {!user.isGuest && (
-        <div className="card p-6">
-          <h2 className="font-bold">Change password</h2>
+        <div className="card p-5 sm:p-6">
+          <h2 className="font-bold text-white">Change password</h2>
           <div className="mt-3 space-y-2">
             {user.hasPassword && (
               <input type="password" className="input" placeholder="Current password" value={currentPassword}
@@ -103,7 +105,7 @@ function SettingsView() {
             </div>
           </div>
           <div className="mt-5 border-t border-white/5 pt-4">
-            <p className="text-sm font-semibold">Forgot password</p>
+            <p className="text-sm font-semibold text-white">Forgot password</p>
             <div className="mt-2 flex gap-2">
               <input type="email" className="input" placeholder="Your account email" value={forgotEmail}
                 onChange={(e) => setForgotEmail(e.target.value)} />
@@ -114,8 +116,8 @@ function SettingsView() {
         </div>
       )}
 
-      <div className="card p-6">
-        <h2 className="font-bold">Blocked users</h2>
+      <div className="card p-5 sm:p-6">
+        <h2 className="font-bold text-white">Blocked users</h2>
         {blocked.length === 0 && <p className="mt-2 text-sm text-muted">You have not blocked anyone.</p>}
         <div className="mt-3 space-y-2">
           {blocked.map((b) => (
@@ -128,10 +130,11 @@ function SettingsView() {
         </div>
       </div>
 
-      <div className="card p-6">
-        <h2 className="font-bold">Session</h2>
-        <p className="mt-1 text-sm text-muted">Signed in as {user.username}{user.isGuest ? " (guest)" : ""}.</p>
-        <button onClick={logout} className="btn-accent mt-3">Log Out</button>
+      <div className="card p-5 sm:p-6">
+        <h2 className="font-bold text-white">About &amp; Session</h2>
+        <p className="mt-1 text-xs text-muted">Version 1.0.0</p>
+        <p className="mt-2 text-sm text-muted">Signed in as <strong className="text-white">{user.username}</strong>{user.isGuest ? " (guest)" : ""}.</p>
+        <button onClick={logout} className="btn-accent mt-4 w-full sm:w-auto">Log Out</button>
       </div>
     </div>
   );
@@ -140,10 +143,10 @@ function SettingsView() {
 function Toggle({ checked, onChange, label }) {
   return (
     <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 text-left transition hover:bg-white/[.06]">
-      <span className="font-semibold">{label}</span>
-      <span className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-primary" : "bg-white/15"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
+      className="pref-row w-full text-left transition hover:text-white">
+      <span className="font-semibold text-white">{label}</span>
+      <span className={`toggle-pill ${checked ? "is-on" : ""}`}>
+        <span className="toggle-knob" />
       </span>
     </button>
   );
@@ -154,17 +157,18 @@ function ExperienceCard() {
   const { quality, sound, haptics, setPref } = useStore((s) => s);
   const options = [["high", "set.effectsHigh"], ["low", "set.effectsLow"], ["off", "set.effectsOff"]];
   return (
-    <div className="card p-6">
-      <h2 className="mb-3 font-bold">{t("set.effects")}</h2>
+    <div className="card p-5 sm:p-6">
+      <h2 className="mb-3 font-bold text-white">Game Settings</h2>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{t("set.effects")}</p>
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
         {options.map(([value, key]) => (
           <button key={value} type="button" onClick={() => setPref("quality", value)} aria-pressed={quality === value}
-            className={`rounded-xl border px-4 py-3 text-sm font-semibold transition ${quality === value ? "border-primary bg-primary/15 text-white" : "border-white/10 bg-white/[.03] text-muted hover:text-white"}`}>
+            className={`pill-opt text-center ${quality === value ? "is-active" : ""}`}>
             {t(key)}
           </button>
         ))}
       </div>
-      <div className="space-y-2">
+      <div className="divide-y divide-purple-400/15">
         <Toggle checked={sound} onChange={(v) => setPref("sound", v)} label={t("set.sound")} />
         <Toggle checked={haptics} onChange={(v) => setPref("haptics", v)} label={t("set.haptics")} />
       </div>
@@ -173,10 +177,17 @@ function ExperienceCard() {
 }
 
 export default function SettingsPage() {
+  const t = useT();
   return (
     <AuthGuard>
       <div className="mx-auto max-w-3xl">
-        <h1 className="mb-5 text-2xl font-extrabold">Settings</h1>
+        <div className="mb-5 flex items-center justify-between">
+          <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>
+            <FiArrowLeft size={18} />
+          </Link>
+          <h1 className="text-xl font-extrabold text-white sm:text-2xl">Settings</h1>
+          <span className="w-11" aria-hidden />
+        </div>
         <SettingsView />
       </div>
     </AuthGuard>

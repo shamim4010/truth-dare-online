@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
-  FiAward, FiCamera, FiDisc, FiMessageCircle, FiPlay, FiSkipForward, FiStar, FiTrash2, FiTrendingUp, FiZap,
+  FiArrowLeft, FiAward, FiCamera, FiChevronRight, FiClock, FiDisc,
+  FiMessageCircle, FiPlay, FiSettings, FiSkipForward, FiStar, FiTrash2,
+  FiTrendingUp, FiUsers, FiZap,
 } from "react-icons/fi";
 import { FaCrown } from "react-icons/fa";
 import AuthGuard from "@/components/AuthGuard";
@@ -48,9 +51,6 @@ function ProfileView() {
       .catch((e) => toast(e.message, "error"));
   }, [toast]);
 
-  // Profile photo: validate, then downscale on a canvas (max 256px, JPEG)
-  // so the stored data URL stays small — the same data-URL pattern dare
-  // proofs already use. The result is only persisted on Save.
   const onPhotoFile = (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -97,7 +97,6 @@ function ProfileView() {
         body: {
           bio,
           avatarColor: color,
-          // An emptied field resets the display name to the username.
           displayName: displayName.trim() || user.username,
           avatarUrl,
         },
@@ -115,23 +114,60 @@ function ProfileView() {
 
   return (
     <div className="space-y-4">
-      <div className="card profile-hero flex flex-wrap items-center gap-4 p-6">
-        <Avatar user={{ ...user, avatarColor: color, avatarUrl }} size={76} />
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-extrabold">
-            {displayNameOf({ ...user, displayName })}
-            <FaCrown size={19} className="shrink-0 text-amber-300" aria-hidden />
-            {user.isGuest && <span className="rounded bg-white/10 px-2 py-0.5 text-xs text-muted">GUEST</span>}
-          </h1>
-          <p className="text-sm text-muted">@{user.username} · {user.email || "Guest account"} · Joined {new Date(user.createdAt).toLocaleDateString()}</p>
-          <div className="mt-2 w-56">
-            <div className="flex justify-between text-xs text-muted">
-              <span>Level {level}</span>
-              <span>{xpIntoLevel}/100 XP to level {level + 1}</span>
-            </div>
-            <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white/10">
-              <div className="xp-fill h-full rounded-full" style={{ width: `${xpIntoLevel}%` }} />
-            </div>
+      <div className="flex items-center justify-between">
+        <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>
+          <FiArrowLeft size={18} />
+        </Link>
+        <h1 className="text-lg font-extrabold tracking-tight text-white">My Profile</h1>
+        <Link href="/settings" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.settings")}>
+          <FiSettings size={18} />
+        </Link>
+      </div>
+
+      <div className="card profile-hero flex flex-col items-center p-6 text-center">
+        <div className="relative">
+          <span className="profile-avatar-ring p-1">
+            <Avatar user={{ ...user, avatarColor: color, avatarUrl }} size={88} />
+          </span>
+          <span className="profile-crown-chip" aria-hidden>
+            <FaCrown size={13} />
+          </span>
+        </div>
+        <h2 className="mt-3 flex items-center gap-2 text-2xl font-extrabold text-white">
+          {displayNameOf({ ...user, displayName })} (You)
+          {user.isGuest && <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-muted">GUEST</span>}
+        </h2>
+        <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+          <span className="status-dot inline-block h-2 w-2" /> Online
+        </p>
+        <p className="mt-1 text-xs text-muted">@{user.username} · {user.email || "Guest account"} · Joined {new Date(user.createdAt).toLocaleDateString()}</p>
+
+        <div className="mt-4 w-full max-w-sm">
+          <div className="flex justify-between text-xs font-bold">
+            <span className="text-white">Lv.{level}</span>
+            <span className="text-[#ff8ac2] tnum">{xpIntoLevel}%</span>
+          </div>
+          <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-black/40 border border-purple-400/20">
+            <div className="xp-fill h-full rounded-full transition-all duration-500" style={{ width: `${xpIntoLevel}%` }} />
+          </div>
+          <p className="mt-1 text-[11px] text-muted">{xpIntoLevel}/100 XP to level {level + 1}</p>
+        </div>
+
+        <div className="mt-5 grid w-full max-w-md grid-cols-3 gap-2.5">
+          <div className="home-stat home-stat--sm" data-accent="gold">
+            <span className="hs-ic" aria-hidden><FiAward size={15} /></span>
+            <span className="hs-value tnum">{stats.gamesWon || 0}</span>
+            <span className="hs-label">Wins</span>
+          </div>
+          <div className="home-stat home-stat--sm" data-accent="cyan">
+            <span className="hs-ic" aria-hidden><FiPlay size={15} /></span>
+            <span className="hs-value tnum">{stats.gamesPlayed || 0}</span>
+            <span className="hs-label">Games</span>
+          </div>
+          <div className="home-stat home-stat--sm" data-accent="violet">
+            <span className="hs-ic" aria-hidden><FiStar size={15} /></span>
+            <span className="hs-value tnum">{xp}</span>
+            <span className="hs-label">XP</span>
           </div>
         </div>
       </div>
@@ -140,28 +176,50 @@ function ProfileView() {
         {STAT_ROWS.map(([key, label, Icon]) => (
           <div key={key} className="card p-4">
             <p className="text-primary"><Icon size={20} /></p>
-            <p className="tnum mt-2 text-xl font-bold">{stats[key] || 0}</p>
+            <p className="tnum mt-2 text-xl font-bold text-white">{stats[key] || 0}</p>
             <p className="text-xs text-muted">{label}</p>
           </div>
         ))}
       </div>
 
-      <div className="card p-6">
-        <h2 className="font-bold">Achievements</h2>
+      <div className="card p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-white">Achievements</h2>
+          <span className="text-xs font-semibold text-[#ff7ac0]">{(data.achievements || []).length} unlocked</span>
+        </div>
         {(!data.achievements || data.achievements.length === 0) && (
           <p className="mt-2 text-sm text-muted">No achievements yet — play a game to unlock your first badge!</p>
         )}
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2.5">
           {(data.achievements || []).map((a) => (
-            <span key={a.id} className="flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-sm" title={a.def?.description || ""}>
-              <span className="text-primary">{a.def?.icon || <FiAward size={14} />}</span> {a.def?.name || a.achievementKey}
+            <span key={a.id} className="achievement-chip" title={a.def?.description || ""}>
+              <span className="achievement-ic">{a.def?.icon || <FiAward size={15} />}</span>
+              <span className="font-semibold text-white">{a.def?.name || a.achievementKey}</span>
             </span>
           ))}
         </div>
       </div>
 
+      <div className="card divide-y divide-purple-400/15 overflow-hidden">
+        <Link href="/history" className="profile-menu-row">
+          <span className="profile-menu-ic" data-accent="pink"><FiClock size={17} /></span>
+          <span className="font-semibold text-white">{t("nav.history")}</span>
+          <FiChevronRight className="ml-auto text-muted" size={18} />
+        </Link>
+        <Link href="/friends" className="profile-menu-row">
+          <span className="profile-menu-ic" data-accent="cyan"><FiUsers size={17} /></span>
+          <span className="font-semibold text-white">{t("nav.friends")}</span>
+          <FiChevronRight className="ml-auto text-muted" size={18} />
+        </Link>
+        <Link href="/settings" className="profile-menu-row">
+          <span className="profile-menu-ic" data-accent="gold"><FiSettings size={17} /></span>
+          <span className="font-semibold text-white">{t("nav.settings")}</span>
+          <FiChevronRight className="ml-auto text-muted" size={18} />
+        </Link>
+      </div>
+
       <div className="card p-6">
-        <h2 className="font-bold">Edit profile</h2>
+        <h2 className="font-bold text-white">Edit profile</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="displayName">{t("prof.displayName")}</label>

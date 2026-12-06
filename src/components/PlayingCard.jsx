@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { motion } from "framer-motion";
 import { useStore } from "@/lib/store";
 import { playFx } from "@/lib/fx";
+import { CrownMark } from "./Logo";
 
 /**
  * A dealt Truth/Dare card. It flips face-up in 3D when dealt and tilts toward
@@ -41,6 +42,9 @@ export default function PlayingCard({ type, children }) {
           style={{ transition: "transform .18s ease-out" }}
         >
           <span className="playing-card-corner" aria-hidden>{type === "truth" ? "?" : "!"}</span>
+          <div className="playing-card-crown" aria-hidden>
+            <CrownMark size={40} />
+          </div>
           {children}
         </div>
       </motion.div>

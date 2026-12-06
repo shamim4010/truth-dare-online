@@ -17,10 +17,6 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
 
   useEffect(() => {
     if (!spinEvent) return;
-    // Key spins by the server's monotonic spinId so every spin animates
-    // exactly once — even one that arrived before this component mounted
-    // (the ref deliberately starts null; see BottleStage for the bug this
-    // pattern avoids).
     const key = spinEvent.spinId != null ? spinEvent.spinId : spinEvent;
     if (key === lastSpinRef.current) return;
     lastSpinRef.current = key;
@@ -65,11 +61,11 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
               }`}
               style={{ transform: "translateX(-50%)" }}
             >
-              <div className={`rounded-full transition-shadow duration-300 ${isCurrent ? "ring-2 ring-secondary ring-offset-2 ring-offset-bg" : ""}`}>
+              <div className={`rounded-full transition-shadow duration-300 ${isCurrent ? "ring-2 ring-[#ffd93b] ring-offset-2 ring-offset-bg shadow-[0_0_16px_rgba(255,217,59,0.55)]" : "ring-1 ring-purple-300/30"}`}>
                 <Avatar user={p} size={44} />
               </div>
-              <span className={`max-w-[76px] truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors duration-200 ${
-                isCurrent ? "bg-secondary font-bold text-[#06202E]" : "bg-black/50 text-zinc-200"
+              <span className={`max-w-[76px] truncate rounded-full px-2 py-0.5 text-[11px] font-bold transition-colors duration-200 ${
+                isCurrent ? "bg-gradient-to-r from-[#ffe27a] to-[#ffb52e] text-[#2a1500] shadow-md" : "bg-[#1a0838]/85 text-zinc-200 border border-purple-400/25"
               }`}>
                 {displayNameOf(p)}
               </span>
@@ -77,42 +73,59 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
           </div>
         );
       })}
-      {/* bottle */}
+      {/* Neon purple/blue glass bottle with gold crown emblem */}
       <motion.div
         className={`bottle-2d-wrap absolute left-1/2 top-1/2 ${isSpinning ? "is-spinning" : ""}`}
         style={{ x: "-50%", y: "-50%" }}
         animate={{ rotate: rotation }}
         transition={{ duration: quality === "off" ? 0.7 : 3, ease: [0.15, 0.9, 0.25, 1] }}
       >
-        <svg width="54" height="150" viewBox="0 0 54 150" aria-label="Spinning bottle">
+        <svg width="58" height="156" viewBox="0 0 58 156" aria-label="Spinning bottle">
           <defs>
             <filter id="bottleNeonGlow" x="-90%" y="-30%" width="280%" height="170%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feColorMatrix in="blur" type="matrix" values="0.7 0 0 0 0.35  0 0.35 0 0 0.05  0 0 1 0 0.8  0 0 0 1 0" result="violetGlow" />
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feColorMatrix in="blur" type="matrix" values="0.65 0 0 0 0.45  0 0.3 0 0 0.1  0 0 1 0 0.9  0 0 0 1 0" result="violetGlow" />
               <feMerge><feMergeNode in="violetGlow" /><feMergeNode in="SourceGraphic" /></feMerge>
             </filter>
-            <linearGradient id="bottleGlass" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#D98B0B" />
-              <stop offset=".38" stopColor="#FFCB5C" />
-              <stop offset=".62" stopColor="#F4B53F" />
-              <stop offset="1" stopColor="#B5791A" />
+            <linearGradient id="bottleNeonGlass" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#38bdf8" />
+              <stop offset=".35" stopColor="#7c3aed" />
+              <stop offset=".75" stopColor="#4c1d95" />
+              <stop offset="1" stopColor="#db2777" />
+            </linearGradient>
+            <linearGradient id="bottleCapGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fff3b0" />
+              <stop offset="0.5" stopColor="#ffb52e" />
+              <stop offset="1" stopColor="#d97706" />
             </linearGradient>
           </defs>
-          <path d="M27 2 C18 -3 12 4 14 12" fill="none" stroke="#d8b4fe" strokeWidth="2" strokeLinecap="round" opacity=".9" filter="url(#bottleNeonGlow)" />
-          <path d="M27 2 C36 -3 42 4 40 12" fill="none" stroke="#a855f7" strokeWidth="2" strokeLinecap="round" opacity=".8" filter="url(#bottleNeonGlow)" />
-          <rect x="21" y="0" width="12" height="14" rx="2" fill="#8b5cf6" filter="url(#bottleNeonGlow)" />
+          {/* energy wisps at neck */}
+          <path d="M29 3 C20 -2 13 5 15 13" fill="none" stroke="#67e8f9" strokeWidth="2" strokeLinecap="round" opacity=".9" filter="url(#bottleNeonGlow)" />
+          <path d="M29 3 C38 -2 45 5 43 13" fill="none" stroke="#f472b6" strokeWidth="2" strokeLinecap="round" opacity=".85" filter="url(#bottleNeonGlow)" />
+          {/* cap */}
+          <rect x="23" y="1" width="12" height="13" rx="3" fill="url(#bottleCapGold)" filter="url(#bottleNeonGlow)" />
+          {/* body */}
           <path
-            d="M21 14 h12 v16 c0 6 9 10 9 22 v82 a12 12 0 0 1 -12 12 h-6 a12 12 0 0 1 -12 -12 v-82 c0 -12 9 -16 9 -22 z"
-            fill="url(#bottleGlass)"
+            d="M23 14 h12 v16 c0 6 10 10 10 23 v85 a13 13 0 0 1 -13 13 h-6 a13 13 0 0 1 -13 -13 v-85 c0 -13 10 -17 10 -23 z"
+            fill="url(#bottleNeonGlass)"
+            stroke="rgba(216,180,254,0.75)"
+            strokeWidth="1.5"
             opacity="0.96"
             filter="url(#bottleNeonGlow)"
           />
-          <rect x="19" y="34" width="5" height="96" rx="2.5" fill="#FFF3D6" opacity="0.35" />
-          <rect x="15" y="76" width="24" height="30" rx="4" fill="#241432" opacity="0.92" />
-          <text x="27" y="97" textAnchor="middle" fontSize="15" fill="#F4EADB">★</text>
+          {/* glass highlight */}
+          <rect x="19" y="34" width="5" height="98" rx="2.5" fill="#e0f2fe" opacity="0.38" />
+          {/* glowing crown emblem on bottle */}
+          <path
+            d="M20 96 L18 82 L24.5 88 L29 79 L33.5 88 L40 82 L38 96 Z"
+            fill="url(#bottleCapGold)"
+            stroke="#fff7d6"
+            strokeWidth="0.7"
+          />
+          <rect x="20" y="97.5" width="18" height="3.2" rx="1.6" fill="url(#bottleCapGold)" />
         </svg>
       </motion.div>
-      <div className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/70 ring-4 ring-black/30" />
+      <div className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-400/80 ring-4 ring-black/40 shadow-[0_0_12px_rgba(168,85,247,0.8)]" />
     </div>
   );
 }

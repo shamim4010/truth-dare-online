@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FiAward, FiStar } from "react-icons/fi";
+import Link from "next/link";
+import { FiArrowLeft, FiAward, FiSettings, FiStar } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar, { displayNameOf } from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -65,6 +66,7 @@ function Board() {
   const t = useT();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState("global");
 
   useEffect(() => {
     api("/api/users/leaderboard")
@@ -83,8 +85,9 @@ function Board() {
     );
   }
 
-  const top = rows.slice(0, 3);
-  const rest = rows.slice(3);
+  const filtered = tab === "online" ? rows.filter((r) => r.online || r.user.id === me.id) : rows;
+  const top = filtered.slice(0, 3);
+  const rest = filtered.slice(3);
   const [first, second, third] = top;
   const myRow = rows.find((r) => r.user.id === me.id);
 
@@ -96,23 +99,45 @@ function Board() {
         </span>
       )}
       <span className="lb-medal">{row.rank}</span>
-      <Avatar user={row.user} size={tone === "first" ? 56 : 44} />
-      <p className="mt-2 truncate font-bold text-white">
+      <span className={`lb-avatar-ring lb-avatar-ring--${tone}`}>
+        <Avatar user={row.user} size={tone === "first" ? 58 : 46} />
+      </span>
+      <p className="mt-2.5 max-w-full truncate font-bold text-white">
         {displayNameOf(row.user)}
         {row.user.id === me.id && <span className="text-muted"> {t("lb.you")}</span>}
-        {row.online && <span className="ml-2 inline-block h-2 w-2 rounded-full bg-emerald-400" />}
+        {row.online && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-emerald-400" />}
       </p>
       <PlayerMeta row={row} t={t} />
-      <p className="lb-points">
-        <FiStar size={13} aria-hidden /> {row.user.stats?.totalScore || 0} {t("lb.pts")}
+      <p className="lb-points tnum">
+        <FiStar size={13} aria-hidden /> {(row.user.stats?.totalScore || 0).toLocaleString()} {t("lb.pts")}
       </p>
     </div>
   );
 
   return (
     <div>
+      <div className="pill-group pill-group--seg mx-auto mb-5 max-w-xs" role="tablist" aria-label="Leaderboard filter">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "global"}
+          onClick={() => setTab("global")}
+          className={`pill-opt ${tab === "global" ? "is-active" : ""}`}
+        >
+          Global
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "online"}
+          onClick={() => setTab("online")}
+          className={`pill-opt ${tab === "online" ? "is-active" : ""}`}
+        >
+          Online
+        </button>
+      </div>
+
       {top.length >= 3 ? (
-        /* Concept podium: #2 and #3 flank a taller, crowned #1. */
         <div className="lb-podium-row">
           {podiumCard(second, "second")}
           {podiumCard(first, "first")}
@@ -134,22 +159,9 @@ function Board() {
           )}
         </>
       )}
-      {myRow && (
-        <div className="your-rank">
-          <span className="crown-badge" aria-hidden>
-            <CrownIcon size={28} />
-          </span>
-          <div className="min-w-0 text-left">
-            <p className="text-xs font-bold uppercase tracking-[.14em] text-muted">{t("lb.yourRank")}</p>
-            <p className="truncate text-lg font-extrabold text-white">
-              #{myRow.rank} · {myRow.user.stats?.totalScore || 0} {t("lb.pts")}
-            </p>
-          </div>
-          <p className="your-rank-cta">{t("lb.keepPlaying")}</p>
-        </div>
-      )}
+
       {rest.length > 0 && (
-        <div className="card overflow-hidden">
+        <div className="card overflow-hidden mb-4">
           {rest.map((row) => (
             <div
               key={row.user.id}
@@ -160,18 +172,33 @@ function Board() {
               <span className="lb-rank-chip tnum">{row.rank}</span>
               <Avatar user={row.user} size={38} />
               <div className="min-w-0">
-                <p className="truncate font-semibold">
+                <p className="truncate font-semibold text-white">
                   {displayNameOf(row.user)}
                   {row.user.id === me.id && <span className="text-muted"> {t("lb.you")}</span>}
                   {row.online && <span className="ml-2 inline-block h-2 w-2 rounded-full bg-emerald-400" />}
                 </p>
                 <PlayerMeta row={row} t={t} />
               </div>
-              <span className="lb-points ml-auto shrink-0">
-                <FiStar size={13} aria-hidden /> {row.user.stats?.totalScore || 0} {t("lb.pts")}
+              <span className="lb-points ml-auto shrink-0 tnum">
+                <FiStar size={13} aria-hidden /> {(row.user.stats?.totalScore || 0).toLocaleString()} {t("lb.pts")}
               </span>
             </div>
           ))}
+        </div>
+      )}
+
+      {myRow && (
+        <div className="your-rank">
+          <span className="crown-badge" aria-hidden>
+            <CrownIcon size={26} />
+          </span>
+          <div className="min-w-0 text-left">
+            <p className="text-xs font-bold uppercase tracking-[.14em] text-muted">{t("lb.yourRank")}</p>
+            <p className="truncate text-lg font-extrabold text-white tnum">
+              #{myRow.rank} · {(myRow.user.stats?.totalScore || 0).toLocaleString()} {t("lb.pts")}
+            </p>
+          </div>
+          <p className="your-rank-cta">{t("lb.keepPlaying")}</p>
         </div>
       )}
     </div>
@@ -183,6 +210,15 @@ export default function LeaderboardPage() {
   return (
     <AuthGuard>
       <div className="mx-auto max-w-3xl">
+        <div className="mb-4 flex items-center justify-between">
+          <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>
+            <FiArrowLeft size={18} />
+          </Link>
+          <span className="text-xs font-bold uppercase tracking-[.16em] text-muted">{t("nav.leaderboard")}</span>
+          <Link href="/settings" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.settings")}>
+            <FiSettings size={17} />
+          </Link>
+        </div>
         <div className="mb-6 text-center">
           <div className="lb-trophy lb-trophy--head" aria-hidden>
             <TrophyIcon size={38} />

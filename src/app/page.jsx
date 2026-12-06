@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { FiAward, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiStar, FiUsers, FiZap } from "react-icons/fi";
+import {
+  FiArrowRight, FiAward, FiDisc, FiLayers, FiLock, FiPlay, FiPlus,
+  FiRefreshCw, FiRotateCw, FiSmile, FiStar, FiUsers, FiZap,
+} from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
 import AnimatedNumber from "@/components/AnimatedNumber";
@@ -17,8 +20,6 @@ import { useT } from "@/lib/i18n";
 
 function Landing() {
   const t = useT();
-  // Real live counts for the hero stat chips (the endpoint is public);
-  // chips simply stay hidden until real numbers arrive — never faked.
   const [stats, setStats] = useState(null);
   useEffect(() => {
     api("/api/rooms/meta/stats").then(setStats).catch(() => {});
@@ -33,6 +34,12 @@ function Landing() {
     { icon: FiLayers, value: stats.activeRooms, label: t("dash.rooms") },
     { icon: FiZap, value: stats.gamesInProgress, label: t("dash.inGame") },
   ].filter((c) => typeof c.value === "number") : [];
+
+  const rawTitle = t("land.heroTitle");
+  const ampIdx = rawTitle.indexOf("&");
+  const titleHead = ampIdx >= 0 ? rawTitle.slice(0, ampIdx + 1) : rawTitle;
+  const titleTail = ampIdx >= 0 ? rawTitle.slice(ampIdx + 1).trim() : "";
+
   return (
     <div className="mx-auto max-w-6xl py-4 sm:py-8">
       <section className="hero-stage">
@@ -42,13 +49,14 @@ function Landing() {
             <CrownMark size={76} />
           </motion.div>
           <motion.h1 initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [.2, .8, .2, 1] }} className="hero-title hero-title--concept">
-            {t("land.heroTitle")}
+            {titleHead}{" "}
+            {titleTail && <span className="hero-title-dare">{titleTail}</span>}
           </motion.h1>
-          <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .1, ease: [.22, 1, .36, 1] }} className="hero-modes">{t("land.heroModes")}</motion.p>
+          <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .1, ease: [.22, 1, .36, 1] }} className="hero-modes hero-modes--gold">{t("land.heroModes")}</motion.p>
           <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .18, ease: [.22, 1, .36, 1] }} className="mt-4 max-w-md text-base leading-7 text-zinc-200 sm:text-lg">{t("land.heroSub")}</motion.p>
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .26, ease: [.22, 1, .36, 1] }} className="mt-7 flex flex-col gap-3 sm:flex-row">
             <Link href="/login" className="btn-primary px-7 py-3.5"><FiPlay /> {t("land.playNow")}</Link>
-            <Link href="/register" className="btn-ghost px-7 py-3.5"><FiPlus /> {t("land.createRoomBtn")}</Link>
+            <Link href="/register" className="btn-gold-outline px-7 py-3.5"><FiPlus className="text-[#ffd93b]" /> {t("land.createRoomBtn")}</Link>
           </motion.div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .5, delay: .34 }} className="splash-links mt-6">
             <Link href="/login">{t("land.login")}</Link>
@@ -75,8 +83,8 @@ function Landing() {
             transition={{ duration: .5, delay: .3 + i * .09, ease: [.22, 1, .36, 1] }}
             className="card card-hover p-5 sm:p-6"
           >
-            <div className="mb-4 grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-primary" aria-hidden>
-              <feature.icon size={20} />
+            <div className="feature-card-ic mb-4" aria-hidden>
+              <feature.icon size={22} />
             </div>
             <h2 className="font-bold text-white">{feature.title}</h2>
             <p className="mt-2 text-sm leading-6 text-muted">{feature.body}</p>
@@ -86,6 +94,12 @@ function Landing() {
     </div>
   );
 }
+
+const HOME_MODES = [
+  { id: "classic", icon: FiAward, accent: "yellow", mode: "classic", difficulty: "easy", titleKey: "mode.classic", subKey: "preset.softDesc" },
+  { id: "funny", icon: FiSmile, accent: "pink", mode: "funny", difficulty: "mixed", titleKey: "mode.funny", subKey: "preset.funDesc" },
+  { id: "challenge", icon: FiZap, accent: "teal", mode: "challenge", difficulty: "hard", titleKey: "mode.challenge", subKey: "preset.extremeDesc" },
+];
 
 function Dashboard() {
   const user = useStore((s) => s.user);
@@ -99,8 +113,12 @@ function Dashboard() {
   const [friends, setFriends] = useState([]);
   const [joinCode, setJoinCode] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [createPreset, setCreatePreset] = useState(null);
 
-  const openCreate = () => setCreateOpen(true);
+  const openCreate = (preset = null) => {
+    setCreatePreset(preset);
+    setCreateOpen(true);
+  };
 
   const loadRooms = useCallback(async () => {
     try {
@@ -117,11 +135,11 @@ function Dashboard() {
 
   useEffect(() => {
     loadRooms();
-    const t = setInterval(loadRooms, 8000);
+    const interval = setInterval(loadRooms, 8000);
     api("/api/users/friends")
       .then((d) => setFriends((d.friends || []).filter((f) => f.online)))
       .catch(() => {});
-    return () => clearInterval(t);
+    return () => clearInterval(interval);
   }, [loadRooms]);
 
   const quickMatch = () => {
@@ -129,41 +147,43 @@ function Dashboard() {
     if (open) router.push(`/room/${open.code}`);
     else {
       toast("No open rooms right now — creating one for you.", "info");
-      openCreate();
+      openCreate(null);
     }
   };
 
   return (
     <div className="space-y-5">
-      {/* Compact profile strip over the hero artwork (concept Home):
-          avatar + name/crown + level on the left, XP chip on the right,
-          one tagline line — short, so the actions below stay in view. */}
       <section className="dashboard-hero dashboard-hero--art dashboard-hero--mini">
         <div className="relative z-10 flex items-center gap-3">
-          <span className="profile-avatar-ring"><Avatar user={user} size={46} /></span>
+          <Link href="/profile" className="profile-avatar-ring shrink-0" aria-label={displayNameOf(user)}>
+            <Avatar user={user} size={46} />
+          </Link>
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[1.05rem] font-extrabold text-white">
               <span className="truncate">{displayNameOf(user)}</span>
               <CrownMark size={17} className="shrink-0" />
             </p>
             <p className="mt-0.5 text-xs font-medium text-zinc-300">
-              {t("dash.level")} {user.stats?.level || 1} · {user.stats?.coins || 0} {t("dash.coins")}
+              {t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP
             </p>
           </div>
-          <span className="stat-chip ml-auto shrink-0"><FiZap size={14} aria-hidden /> <strong>{user.stats?.xp || 0}</strong> XP</span>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <span className="coin-pill tnum" title={t("dash.coins")}>
+              <FiDisc size={14} className="text-[#ffd93b]" aria-hidden />
+              <strong>{(user.stats?.coins || 0).toLocaleString()}</strong>
+            </span>
+          </div>
         </div>
         <p className="relative z-10 mt-3 text-sm font-bold tracking-wide text-zinc-100">{t("land.heroModes")}</p>
       </section>
-      {/* Primary actions, concept shape: Quick Play (violet gradient),
-          Create Room (blue→violet gradient), then a compact join-by-code
-          row. Mode/difficulty picking lives only in the create modal. */}
+
       <section aria-label={t("dash.quickAccess")} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <button onClick={quickMatch} className="big-action btn-quick">
             <span className="ba-ic" aria-hidden><FiZap size={22} /></span>
             <span><span className="ba-title">{t("dash.quickPlay")}</span><span className="ba-sub">{t("dash.quickPlaySub")}</span></span>
           </button>
-          <button onClick={openCreate} className="big-action btn-create-big">
+          <button onClick={() => openCreate(null)} className="big-action btn-create-big">
             <span className="ba-ic" aria-hidden><FiPlus size={22} /></span>
             <span><span className="ba-title">{t("dash.createRoom")}</span><span className="ba-sub">{t("dash.createRoomSub")}</span></span>
           </button>
@@ -180,21 +200,55 @@ function Dashboard() {
           </button>
         </div>
       </section>
-      {/* Your Stats: three small tiles with the player's real numbers. */}
+
+      <section aria-label={t("dash.modesTitle")}>
+        <div className="mb-2.5 flex items-center justify-between">
+          <h2 className="home-section-title mb-0">{t("dash.modesTitle")}</h2>
+          <button type="button" onClick={() => openCreate(null)} className="inline-flex items-center gap-1 text-xs font-bold text-[#ff7ac0] hover:text-white transition">
+            <span>See All</span> <FiArrowRight size={13} />
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5">
+          {HOME_MODES.map((m) => {
+            const Icon = m.icon;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => openCreate({ mode: m.mode, difficulty: m.difficulty })}
+                className="mode-card mode-card--compact"
+                data-accent={m.accent}
+              >
+                <span className="mode-ic" aria-hidden>
+                  <Icon size={20} />
+                </span>
+                <span className="min-w-0">
+                  <span className="mode-name text-sm">{t(m.titleKey)}</span>
+                  <span className="mode-desc line-clamp-1 text-[11px]">{t(m.subKey)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       <section aria-label={t("dash.yourStats")}>
         <h2 className="home-section-title">{t("dash.yourStats")}</h2>
         <div className="grid grid-cols-3 gap-2.5">
           <div className="home-stat home-stat--sm" data-accent="gold"><span className="hs-ic" aria-hidden><FiAward size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.gamesWon || 0} /></span><span className="hs-label">{t("dash.wins")}</span></div>
-          <div className="home-stat home-stat--sm" data-accent="gold"><span className="hs-ic" aria-hidden><FiStar size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.level || 1} /></span><span className="hs-label">{t("dash.level")}</span></div>
+          <div className="home-stat home-stat--sm" data-accent="violet"><span className="hs-ic" aria-hidden><FiStar size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.level || 1} /></span><span className="hs-label">{t("dash.level")}</span></div>
           <div className="home-stat home-stat--sm" data-accent="cyan"><span className="hs-ic" aria-hidden><FiZap size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.xp || 0} /></span><span className="hs-label">XP</span></div>
         </div>
       </section>
+
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="eyebrow mb-1">Discover and play</p>
           <h2 className="text-xl font-extrabold sm:text-2xl">{t("dash.publicRooms")}</h2>
         </div>
-        <span className="text-xs text-muted">Live room list · refreshes automatically</span>
+        <span className="text-xs text-muted">
+          {stats ? `${stats.onlinePlayers || 0} ${t("dash.online")} · ` : ""}Live room list · refreshes automatically
+        </span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -220,11 +274,14 @@ function Dashboard() {
               <p>{t("dash.noRooms")}</p>
             </div>
           )}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {rooms.map((r) => (
-              <div key={r.code} className="room-row flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 truncate font-semibold">{r.name} {r.hasPassword && <FiLock size={13} className="shrink-0 text-muted" aria-label="Password required" />}</p>
+              <div key={r.code} className="room-row flex flex-wrap items-center gap-3 px-4 py-3.5">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 truncate font-bold text-white">
+                    {r.name}
+                    {r.hasPassword && <FiLock size={13} className="shrink-0 text-muted" aria-label="Password required" />}
+                  </p>
                   <p className="text-xs text-muted">
                     {r.code} · {r.status === "playing" ? t("dash.inGameStatus") : t("dash.lobbyStatus")} · {r.playerCount}/{r.maxPlayers} {t("dash.playersCount")}
                   </p>
@@ -265,7 +322,7 @@ function Dashboard() {
           </div>
         </div>
       </div>
-      <CreateRoomModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <CreateRoomModal open={createOpen} onClose={() => setCreateOpen(false)} preset={createPreset} />
     </div>
   );
 }

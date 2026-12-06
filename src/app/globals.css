@@ -1633,3 +1633,282 @@ body {
 .home-stat--sm .hs-value { font-size: .98rem; }
 /* Slightly tighter big actions so buttons + join row fit the fold. */
 .big-action { min-height: 62px; padding: 12px 16px; border-radius: 18px; }
+
+
+/* ─────────────── UI/UX FINAL POLISH · 10-SCREEN REFERENCE ───────────────
+   Refines Landing, Dashboard, Create Room steppers, Public Rooms search,
+   PlayingCard crown + cosmic glass, Profile, Leaderboard & Settings toggles
+   to match the 10-screen dark neon purple/gold/pink/cyan reference. */
+
+.hero-title-dare {
+  display: inline-block;
+  background: linear-gradient(95deg, #ff4da6 0%, #e879f9 55%, #a855f7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 24px rgba(255, 46, 136, .45));
+}
+.hero-modes--gold {
+  background: linear-gradient(90deg, #ffe27a, #ffb52e 55%, #ff8a3d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 14px rgba(255, 181, 46, .35));
+}
+.btn-gold-outline {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 0 24px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(20, 6, 44, .72);
+  border: 1.5px solid rgba(255, 217, 59, .62);
+  box-shadow: 0 10px 26px rgba(5, 0, 18, .45), 0 0 18px rgba(255, 181, 46, .16), inset 0 1px rgba(255, 255, 255, .1);
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+.btn-gold-outline:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #ffd93b;
+  background: rgba(38, 16, 74, .85);
+  box-shadow: 0 14px 32px rgba(5, 0, 18, .5), 0 0 24px rgba(255, 181, 46, .28);
+}
+.btn-gold-outline:active:not(:disabled) { transform: scale(.97); }
+
+/* Dashboard gold coin pill */
+.coin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: .84rem;
+  color: #ffe9a8;
+  background: linear-gradient(135deg, rgba(255, 181, 46, .18), rgba(30, 12, 60, .82));
+  border: 1.5px solid rgba(255, 217, 59, .45);
+  box-shadow: 0 6px 18px rgba(255, 181, 46, .16), inset 0 1px rgba(255, 255, 255, .14);
+}
+.coin-pill strong { color: #fff; font-weight: 850; }
+
+/* Compact 3-column Game Modes on Dashboard */
+.mode-card--compact {
+  padding: 14px 10px 12px;
+  border-radius: 18px;
+  gap: 8px;
+}
+.mode-card--compact .mode-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+/* NumberField - / + stepper */
+.stepper-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(10, 3, 26, .62);
+  border: 1px solid rgba(196, 141, 255, .26);
+}
+.stepper-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: #f6f0ff;
+  background: rgba(168, 85, 247, .22);
+  border: 1px solid rgba(196, 141, 255, .28);
+  transition: background var(--dur-fast) ease, transform var(--dur-fast) ease;
+}
+.stepper-btn:hover:not(:disabled) { background: rgba(255, 46, 136, .35); border-color: rgba(255, 170, 214, .45); }
+.stepper-btn:active:not(:disabled) { transform: scale(.93); }
+.stepper-btn:disabled { opacity: .38; cursor: not-allowed; }
+.stepper-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-weight: 800;
+  font-size: .98rem;
+  color: #fff;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.stepper-input::-webkit-outer-spin-button,
+.stepper-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Public Rooms search bar & count badge */
+.search-bar-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-bar-ic {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-bar-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px 10px 42px;
+  border-radius: 999px;
+  color: #faf6ff;
+  background: rgba(16, 5, 36, .72);
+  border: 1px solid rgba(196, 141, 255, .26);
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+.search-bar-input::placeholder { color: #9c88c4; }
+.search-bar-input:focus {
+  outline: none;
+  border-color: var(--neon-pink);
+  box-shadow: 0 0 0 3px rgba(255, 46, 136, .2);
+}
+.room-count-badge {
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: .74rem;
+  font-weight: 800;
+  color: #e9ddff;
+  background: rgba(168, 85, 247, .18);
+  border: 1px solid rgba(196, 141, 255, .28);
+}
+
+/* PlayingCard cosmic glass + crown */
+.playing-card {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(168, 85, 247, .24), transparent 65%),
+    linear-gradient(160deg, rgba(46, 18, 92, .96), rgba(18, 5, 42, .98));
+  border: 1.5px solid rgba(196, 141, 255, .48);
+  border-radius: 26px;
+  box-shadow: 0 24px 60px rgba(5, 0, 18, .6), 0 0 36px rgba(168, 85, 247, .25), inset 0 1px rgba(255, 255, 255, .12);
+}
+.playing-card.is-truth {
+  border-color: rgba(45, 212, 238, .62);
+  box-shadow: 0 24px 60px rgba(5, 0, 18, .6), 0 0 38px rgba(45, 212, 238, .22), inset 0 1px rgba(255, 255, 255, .12);
+}
+.playing-card.is-dare {
+  border-color: rgba(255, 46, 136, .62);
+  box-shadow: 0 24px 60px rgba(5, 0, 18, .6), 0 0 38px rgba(255, 46, 136, .24), inset 0 1px rgba(255, 255, 255, .12);
+}
+.playing-card-crown {
+  display: inline-grid;
+  place-items: center;
+  margin-bottom: 10px;
+  filter: drop-shadow(0 4px 14px rgba(255, 181, 46, .45));
+}
+
+/* Leaderboard avatar rings */
+.lb-avatar-ring {
+  display: inline-grid;
+  place-items: center;
+  padding: 2.5px;
+  border-radius: 999px;
+}
+.lb-avatar-ring--first {
+  background: linear-gradient(145deg, #fff3b0, #ffd93b, #ff7a18);
+  box-shadow: 0 0 20px rgba(255, 217, 59, .45);
+}
+.lb-avatar-ring--second {
+  background: linear-gradient(145deg, #a5f3fc, #2dd4ee, #a855f7);
+  box-shadow: 0 0 14px rgba(45, 212, 238, .3);
+}
+.lb-avatar-ring--third {
+  background: linear-gradient(145deg, #fbcfe8, #ff4d94, #c026d3);
+  box-shadow: 0 0 14px rgba(255, 77, 148, .3);
+}
+
+/* Profile crown badge, achievements & menu rows */
+.profile-crown-chip {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #3a1c00;
+  background: linear-gradient(145deg, #fff3b0, #ffb52e);
+  border: 2px solid #160737;
+  box-shadow: 0 4px 12px rgba(255, 181, 46, .45);
+}
+.achievement-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 8px;
+  border-radius: 999px;
+  font-size: .82rem;
+  background: rgba(168, 85, 247, .14);
+  border: 1px solid rgba(196, 141, 255, .28);
+}
+.achievement-ic {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #3a1c00;
+  background: linear-gradient(145deg, #ffe27a, #ffb52e);
+}
+.profile-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  transition: background-color var(--dur-fast) ease;
+}
+.profile-menu-row:hover { background: rgba(168, 85, 247, .10); }
+.profile-menu-ic {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid;
+  background: rgba(10, 3, 26, .4);
+}
+.profile-menu-ic[data-accent="pink"] { color: var(--neon-pink); border-color: rgba(255, 46, 136, .45); }
+.profile-menu-ic[data-accent="cyan"] { color: var(--neon-cyan); border-color: rgba(45, 212, 238, .45); }
+.profile-menu-ic[data-accent="gold"] { color: var(--gold-2); border-color: rgba(255, 181, 46, .45); }
+
+/* Settings neon toggle switch */
+.toggle-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 48px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(196, 141, 255, .25);
+  transition: background .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.toggle-pill.is-on {
+  background: linear-gradient(110deg, #38bdf8, #8b5cf6 60%, #ff2e88);
+  border-color: rgba(190, 245, 255, .5);
+  box-shadow: 0 0 14px rgba(56, 189, 248, .35);
+}
+.toggle-knob {
+  position: absolute;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+  transition: transform .2s var(--ease-out);
+}
+.toggle-pill.is-on .toggle-knob { transform: translateX(22px); }
