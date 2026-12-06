@@ -9,6 +9,7 @@ import {
   FiTarget, FiTrendingUp, FiUpload, FiVideo, FiX, FiXCircle, FiZap,
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
+import LoadingScreen from "@/components/LoadingScreen";
 import Avatar from "@/components/Avatar";
 import Bottle from "@/components/Bottle";
 import PlayingCard from "@/components/PlayingCard";
@@ -168,6 +169,12 @@ export default function RoomPage() {
   const [reportTarget, setReportTarget] = useState(null);
   const [reportReason, setReportReason] = useState("");
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  // Spectator -> player join-request state. Joining from Watch is a
+  // request the HOST approves; the pending list itself lives in room
+  // state (room.joinRequests), this is only local send/notice state.
+  const [reqBusy, setReqBusy] = useState(false);
+  const [reqError, setReqError] = useState("");
+  const [reqNotice, setReqNotice] = useState(""); // e.g. "host declined" note in the banner
   const joinedRef = useRef(false);
   // Set from the URL (?watch=1, e.g. from the Watch page) before joining:
   // watch mode joins as a spectator instead of taking a player seat.
@@ -261,6 +268,22 @@ export default function RoomPage() {
       setPreview(null);
       toast(t("room.previewExpired"), "info");
     };
+    const onJoinRequest = ({ username } = {}) => {
+      // Only the host's sockets in this room ever receive this event —
+      // the Accept/Decline prompt itself renders from room.joinRequests.
+      toast(t("room.joinRequestFrom", { name: username || "" }), "info");
+    };
+    const onJoinDecision = ({ accepted } = {}) => {
+      // Only the requester's sockets receive this. On accept the
+      // room:update right behind it flips this client into player mode.
+      if (accepted) {
+        setReqNotice("");
+        toast(t("room.requestAccepted"), "success");
+      } else {
+        setReqNotice(t("room.requestDeclined"));
+        toast(t("room.requestDeclined"), "error");
+      }
+    };
     sock.on("room:update", onUpdate);
     sock.on("game:spin", onSpin);
     sock.on("error:toast", onToast);
@@ -270,6 +293,8 @@ export default function RoomPage() {
     sock.on("room:closed", onClosed);
     sock.on("game:preview", onPreview);
     sock.on("game:preview-clear", onPreviewClear);
+    sock.on("room:join-request", onJoinRequest);
+    sock.on("room:join-decision", onJoinDecision);
     return () => {
       // Leave the old room when navigating away or switching room codes.
       // The server preserves membership if another tab is still in this room.
@@ -285,6 +310,8 @@ export default function RoomPage() {
       sock.off("room:closed", onClosed);
       sock.off("game:preview", onPreview);
       sock.off("game:preview-clear", onPreviewClear);
+      sock.off("room:join-request", onJoinRequest);
+      sock.off("room:join-decision", onJoinDecision);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, code]);
@@ -395,11 +422,7 @@ export default function RoomPage() {
   }
 
   if (!room) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/10 border-t-primary" />
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   const g = room.game;
@@ -408,6 +431,9 @@ export default function RoomPage() {
   const mePlayer = players.find((p) => p.userId === me.id);
   const iAmSpectator = Boolean(mePlayer?.spectator);
   const isHost = room.hostId === me.id;
+  const joinRequests = room.joinRequests || [];
+  const myRequestPending = iAmSpectator && joinRequests.some((r) => r.userId === me.id);
+  const seatFree = active.length < room.settings.maxPlayers;
   const current = g?.currentPlayerId ? players.find((p) => p.userId === g.currentPlayerId) : null;
   const isMyTurn = g?.currentPlayerId === me.id;
   const phase = g?.phase;
@@ -435,6 +461,38 @@ export default function RoomPage() {
   const leave = () => {
     socket?.emit("room:leave");
     router.push("/");
+  };
+
+  // Ask the host for a seat while spectating (public rooms only — the
+  // server enforces the same rules). Sending the request flips the banner
+  // into its pending state via room.joinRequests in room state; the
+  // host's decision arrives as room:join-decision. On accept, the
+  // room:update that follows flips iAmSpectator off and the player joins
+  // the rotation from the next turn.
+  const requestJoin = () => {
+    if (!socket || reqBusy) return;
+    setReqBusy(true);
+    setReqError("");
+    setReqNotice("");
+    socket.emit("room:request-join", {}, (res) => {
+      setReqBusy(false);
+      if (res?.ok) {
+        toast(t("room.requestSent"), "success");
+      } else {
+        setReqError(res?.error || "Could not send the join request.");
+        toast(res?.error || "Could not send the join request.", "error");
+      }
+    });
+  };
+
+  // Host-only: accept or decline a spectator's join request. The server
+  // re-validates everything (host, pending request, free seat at accept
+  // time) — a stale prompt just gets a clear error toast.
+  const decideJoin = (userId, accept) => {
+    if (!socket) return;
+    socket.emit("room:join-decision", { userId, accept }, (res) => {
+      if (!res?.ok) toast(res?.error || "Could not process that request.", "error");
+    });
   };
 
   const closeRoom = () => {
@@ -548,8 +606,54 @@ export default function RoomPage() {
       </div>
 
       {iAmSpectator && (
-        <div className="mb-4 rounded-xl border border-secondary/25 bg-secondary/[.07] px-4 py-2.5 text-sm text-[#D8F2FF]">
-          {t("room.watchingBanner")}
+        <div className="mb-4 rounded-xl border border-secondary/25 bg-secondary/[.07] px-4 py-3 text-sm text-[#D8F2FF]">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1">
+              {t("room.watchingBanner")}{" "}
+              {room.isPublic && seatFree
+                ? <span className="text-white">{t("room.seatFree")}</span>
+                : room.isPublic
+                  ? <span>{t("room.gameFullNote")}</span>
+                  : null}
+            </p>
+            {room.isPublic && seatFree && (
+              myRequestPending ? (
+                <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white">
+                  <FiClock size={14} className="shrink-0" /> <span className="min-w-0">{t("room.requestPending")}</span>
+                </span>
+              ) : (
+                <button onClick={requestJoin} disabled={reqBusy} className="btn-primary shrink-0 px-4 py-2 text-sm">
+                  <FiSend /> {t("room.requestJoin")}
+                </button>
+              )
+            )}
+          </div>
+          {reqNotice && <p className="mt-2 text-xs text-amber-300">{reqNotice}</p>}
+          {reqError && <p className="mt-2 text-xs text-red-300">{reqError}</p>}
+        </div>
+      )}
+
+      {isHost && joinRequests.length > 0 && (
+        <div className="mb-4 rounded-xl border border-primary/30 bg-primary/[.07] px-4 py-3">
+          <p className="text-sm font-bold">{t("room.joinRequestsTitle")}</p>
+          <div className="mt-2 space-y-2">
+            {joinRequests.map((r) => (
+              <div key={r.userId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar user={r} size={28} />
+                  <p className="min-w-0 text-sm">{t("room.joinRequestFrom", { name: r.username })}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => decideJoin(r.userId, true)} className="btn-primary shrink-0 px-3 py-1.5 text-sm">
+                    <FiCheck /> {t("room.joinAccept")}
+                  </button>
+                  <button onClick={() => decideJoin(r.userId, false)} className="btn-ghost shrink-0 px-3 py-1.5 text-sm text-red-300">
+                    <FiX /> {t("room.joinDecline")}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

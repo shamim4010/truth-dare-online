@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { FiAward, FiGlobe, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiUsers, FiZap } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
+import LoadingScreen from "@/components/LoadingScreen";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
@@ -29,6 +30,51 @@ const MODES = [
 const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
 
 const HeroScene = dynamic(() => import("@/components/three/HeroScene"), { ssr: false });
+
+/**
+ * Numeric form field that never fights the user's keystrokes.
+ *
+ * The previous controlled inputs clamped the value on EVERY change event,
+ * so clearing the field instantly snapped it back to the minimum and typing
+ * a multi-digit number overwrote itself mid-edit. This field keeps a local
+ * string while the user is typing and only parses + clamps to [min, max]
+ * when the value is committed (blur / Enter / form submit reads the last
+ * committed number, and clicking a submit button blurs first).
+ */
+function NumberField({ value, min, max, step, onCommit }) {
+  const [text, setText] = useState(String(value));
+  const [editing, setEditing] = useState(false);
+  // Keep the visible text in sync with the committed value whenever the
+  // user is not actively editing (e.g. defaults restored, stepper commit).
+  useEffect(() => {
+    if (!editing) setText(String(value));
+  }, [value, editing]);
+  const commit = (raw) => {
+    const n = parseInt(raw, 10);
+    if (Number.isNaN(n)) {
+      setText(String(value)); // empty / invalid input reverts to the last good value
+      return;
+    }
+    const clamped = Math.max(min, Math.min(max, n));
+    setText(String(clamped));
+    if (clamped !== value) onCommit(clamped);
+  };
+  return (
+    <input
+      className="input"
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={step}
+      value={text}
+      onFocus={() => setEditing(true)}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={(e) => { setEditing(false); commit(e.target.value); }}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+    />
+  );
+}
 
 function Landing() {
   const t = useT();
@@ -168,9 +214,11 @@ function Dashboard() {
     }
   };
 
+  // Text / select / checkbox fields only. Numeric fields go through
+  // NumberField, which clamps on commit instead of on every keystroke.
   const set = (k) => (e) => {
     const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setForm((f) => ({ ...f, [k]: e.target.type === "number" ? Math.max(Number(e.target.min || 0), Math.min(Number(e.target.max || 9999), Number(v))) : v }));
+    setForm((f) => ({ ...f, [k]: v }));
   };
   const toggleCat = (c) =>
     setForm((f) => ({
@@ -257,7 +305,7 @@ function Dashboard() {
             </div>
             <div>
               <label className="label">{t("dash.maxPlayers")}</label>
-              <input className="input" type="number" min={2} max={20} value={form.maxPlayers} onChange={set("maxPlayers")} />
+              <NumberField min={2} max={20} value={form.maxPlayers} onCommit={(n) => setForm((f) => ({ ...f, maxPlayers: n }))} />
             </div>
             <div>
               <label className="label">{t("dash.language")}</label>
@@ -278,11 +326,11 @@ function Dashboard() {
             </div>
             <div>
               <label className="label">{t("dash.turnTimer")}</label>
-              <input className="input" type="number" min={0} max={300} step={15} value={form.turnTimerSec} onChange={set("turnTimerSec")} />
+              <NumberField min={0} max={300} step={15} value={form.turnTimerSec} onCommit={(n) => setForm((f) => ({ ...f, turnTimerSec: n }))} />
             </div>
             <div>
               <label className="label">{t("dash.skipLimit")}</label>
-              <input className="input" type="number" min={0} max={10} value={form.skipLimit} onChange={set("skipLimit")} />
+              <NumberField min={0} max={10} value={form.skipLimit} onCommit={(n) => setForm((f) => ({ ...f, skipLimit: n }))} />
             </div>
             <div>
               <label className="label">{t("dash.pointsToWin")}</label>
@@ -398,11 +446,7 @@ export default function HomePage() {
   const user = useStore((s) => s.user);
   const authLoading = useStore((s) => s.authLoading);
   if (authLoading) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/10 border-t-primary" />
-      </div>
-    );
+    return <LoadingScreen />;
   }
   if (!user) return <Landing />;
   return (

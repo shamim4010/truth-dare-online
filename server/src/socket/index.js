@@ -125,6 +125,8 @@ async function removePlayer(io, room, userId, { explicit = false } = {}) {
   if (!player) return;
   const wasCurrent = room.game && room.game.currentPlayerId === userId;
   room.players.delete(userId);
+  // A departing spectator takes any pending join request with them.
+  if (room.joinRequests) room.joinRequests.delete(userId);
   try {
     const member = await db.collections.roomMembers.findOne({ roomCode: room.code, userId, leftAt: 0 });
     if (member) await db.collections.roomMembers.update(member.id, { leftAt: Date.now() });
@@ -382,6 +384,133 @@ function registerSocketHandlers(io) {
       reply({ ok: true, code: room.code, spectator: true });
       socket.emit("chat:history", await roomHistory(room.code));
       const msg = await saveRoomMessage(room, null, `${user.username} is watching the room.`);
+      io.to(room.code).emit("chat:message", msg);
+      game.emitRoom(io, room);
+      void persistRoomRecord(room);
+    });
+
+    // ---------- spectator asks to join the game (host decides) ----------
+    // Joining from Watch is a REQUEST flow, never a direct promotion: a
+    // spectator in a PUBLIC room sends a join request, the host Accepts or
+    // Declines it, and only an accepted requester becomes a player — from
+    // the next turn (the live turn is untouched; the engine picks each
+    // spin's target from the room's current non-spectator players). A
+    // declined requester simply stays a spectator. Private rooms have no
+    // spectators, so there is nothing to request there. The host's
+    // approval is the gate — no password is involved in this flow (a
+    // password still gates direct room:join entries, as before).
+    socket.on("room:request-join", async (_payload, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      if (roomJoinRateLimited(user.id)) {
+        return reply({ ok: false, error: "Too many room join attempts. Please wait a minute." });
+      }
+      const room = runtime.getRoom(socket.data.roomCode);
+      if (!room) return reply({ ok: false, error: "Room not found." });
+      const me = room.players.get(user.id);
+      if (!me) return reply({ ok: false, error: "You are not in this room." });
+      if (!me.spectator) return reply({ ok: true, code: room.code, spectator: false });
+      if (!room.isPublic) {
+        return reply({ ok: false, error: "This room is private — join requests are not allowed." });
+      }
+      const blockedByHost = await db.collections.blocks.findOne({ userId: room.hostId, blockedId: user.id });
+      const blockedHost = await db.collections.blocks.findOne({ userId: user.id, blockedId: room.hostId });
+      if (blockedByHost || blockedHost) {
+        return reply({ ok: false, error: "You cannot join this room." });
+      }
+      // One active room: a user already PLAYING somewhere else must leave
+      // that room before asking for a seat here (same rule as room:watch).
+      for (const other of runtime.allRooms()) {
+        if (other.code === room.code || !runtime.isActiveRoom(other)) continue;
+        const p = other.players.get(user.id);
+        if (p && !p.spectator) {
+          return reply({
+            ok: false,
+            errorCode: "playing-elsewhere",
+            error: "You are playing in another room. Leave it before joining this one.",
+          });
+        }
+      }
+      if (!room.joinRequests) room.joinRequests = new Map();
+      if (!room.joinRequests.has(user.id)) {
+        room.joinRequests.set(user.id, {
+          userId: user.id,
+          username: user.username,
+          avatarColor: user.avatarColor,
+          avatarUrl: user.avatarUrl || "",
+          requestedAt: Date.now(),
+        });
+        // Ping the host's sockets in this room so the prompt surfaces
+        // immediately (the request list also rides along in room state).
+        for (const sid of runtime.socketsOf(room.hostId)) {
+          const hs = nsp.sockets.get(sid);
+          if (hs && hs.data.roomCode === room.code) {
+            hs.emit("room:join-request", { userId: user.id, username: user.username });
+          }
+        }
+      }
+      reply({ ok: true, code: room.code, pending: true });
+      game.emitRoom(io, room);
+    });
+
+    // ---------- host accepts / declines a spectator's join request ----------
+    socket.on("room:join-decision", async ({ userId: targetId, accept } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      const room = runtime.getRoom(socket.data.roomCode);
+      if (!room) return reply({ ok: false, error: "Room not found." });
+      if (room.hostId !== user.id) {
+        return reply({ ok: false, error: "Only the host can decide on join requests." });
+      }
+      const reqId = String(targetId || "");
+      if (!room.joinRequests || !room.joinRequests.has(reqId)) {
+        return reply({ ok: false, error: "That join request is no longer pending." });
+      }
+      const notifyRequester = (payload) => {
+        for (const sid of runtime.socketsOf(reqId)) {
+          const ts = nsp.sockets.get(sid);
+          if (ts && ts.data.roomCode === room.code) ts.emit("room:join-decision", payload);
+        }
+      };
+      if (!accept) {
+        room.joinRequests.delete(reqId);
+        notifyRequester({ accepted: false });
+        reply({ ok: true });
+        game.emitRoom(io, room);
+        return;
+      }
+      const target = room.players.get(reqId);
+      if (!target || !target.spectator) {
+        room.joinRequests.delete(reqId);
+        return reply({ ok: false, error: "That player is no longer watching this room." });
+      }
+      // Seat availability is judged at ACCEPT time: if the game filled up
+      // while the request was pending, the accept fails with a clear
+      // error and the request stays pending for a later retry.
+      if (gameActiveCount(room) >= room.settings.maxPlayers) {
+        return reply({ ok: false, errorCode: "room-full", error: "Room is full." });
+      }
+      // One active room still applies to the promoted player.
+      for (const other of runtime.allRooms()) {
+        if (other.code === room.code || !runtime.isActiveRoom(other)) continue;
+        const p = other.players.get(reqId);
+        if (p && !p.spectator) {
+          return reply({
+            ok: false,
+            errorCode: "playing-elsewhere",
+            error: `${target.username} is playing in another room.`,
+          });
+        }
+      }
+      room.joinRequests.delete(reqId);
+      target.spectator = false;
+      target.connected = true;
+      if (room.status === "lobby") target.ready = false;
+      try {
+        const member = await db.collections.roomMembers.findOne({ roomCode: room.code, userId: reqId, leftAt: 0 });
+        if (member) await db.collections.roomMembers.update(member.id, { role: "player" });
+      } catch { /* best-effort */ }
+      notifyRequester({ accepted: true });
+      reply({ ok: true });
+      const msg = await saveRoomMessage(room, null, `${target.username} joined the game.`);
       io.to(room.code).emit("chat:message", msg);
       game.emitRoom(io, room);
       void persistRoomRecord(room);

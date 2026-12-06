@@ -34,6 +34,7 @@ function createRoomRecord({ code, name, host, settings, passwordHash }) {
     isPublic: settings.isPublic !== false,
     settings,
     players: new Map(),
+    joinRequests: new Map(), // userId -> { userId, username, avatarColor, avatarUrl, requestedAt }
     status: "lobby", // lobby | playing | finished
     game: null,
     createdAt: Date.now(),
@@ -127,6 +128,16 @@ function roomView(room) {
     players,
     playerCount: players.filter((p) => !p.spectator).length,
     spectatorCount: players.filter((p) => p.spectator).length,
+    // Pending spectator join requests (public rooms only). The host's
+    // client renders Accept/Decline prompts from this list; the decision
+    // itself travels over room:join-decision and is validated server-side.
+    joinRequests: [...(room.joinRequests ? room.joinRequests.values() : [])].map((r) => ({
+      userId: r.userId,
+      username: r.username,
+      avatarColor: r.avatarColor,
+      avatarUrl: r.avatarUrl || "",
+      requestedAt: r.requestedAt || 0,
+    })),
     game: g
       ? {
           phase: g.phase,

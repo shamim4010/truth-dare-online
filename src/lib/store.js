@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { api, setToken } from "./api";
+import { api, getToken, setToken } from "./api";
 
 let toastId = 0;
 
@@ -52,6 +52,14 @@ export const useStore = create((set, get) => ({
   },
 
   async hydrate() {
+    // No stored token means there is no session to restore: resolve
+    // immediately instead of waiting on a network round trip (which, on a
+    // cold free-tier backend, left logged-out visitors staring at the
+    // loading screen for the full wake-up time).
+    if (!getToken()) {
+      set({ user: null, authLoading: false });
+      return;
+    }
     try {
       const data = await api("/api/auth/me");
       set({ user: data.user, authLoading: false });

@@ -21,10 +21,28 @@ export const metadata = {
   openGraph: { title: "TRUTH & DARE — Play Together", description: "A real-time online Truth & Dare party game.", type: "website" },
 };
 
+// API / realtime origins, known at build time. Preconnecting lets the
+// browser finish DNS + TCP + TLS to the backend while the JS bundle is
+// still loading, so the first auth/data fetch doesn't pay for it serially
+// (the backend also cold-starts on the free tier — every saved round trip
+// shortens the loading screen).
+const preconnectOrigins = [...new Set(
+  [process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_SOCKET_URL]
+    .filter(Boolean)
+    .map((u) => { try { return new URL(u).origin; } catch { return null; } })
+    .filter(Boolean)
+)];
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${display.variable} ${bn.variable}`}>
       <body>
+        {preconnectOrigins.map((origin) => (
+          <link key={origin} rel="preconnect" href={origin} crossOrigin="anonymous" />
+        ))}
+        {preconnectOrigins.map((origin) => (
+          <link key={`dns-${origin}`} rel="dns-prefetch" href={origin} />
+        ))}
         <Providers>
           <a href="#main" className="skip-link">Skip to content</a>
           <Navbar />
