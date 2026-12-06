@@ -117,13 +117,18 @@ function LoadingCard({ type }) {
 }
 
 const MEDIUM_OPTIONS = ["text", "photo", "video", "voice", "any"];
+// Truth answers are TEXT ONLY — its format picker offers nothing else.
+const TRUTH_MEDIUM_OPTIONS = ["text"];
 
-/** Pill selector for an answer medium (text / photo / video / voice / any). */
-function MediumSelector({ value, onChange }) {
+/**
+ * Pill selector for an answer medium (text / photo / video / voice / any).
+ * Pass options={TRUTH_MEDIUM_OPTIONS} for Truth contexts.
+ */
+function MediumSelector({ value, onChange, options = MEDIUM_OPTIONS }) {
   const t = useT();
   return (
     <div className="flex flex-wrap items-center justify-center gap-1.5">
-      {MEDIUM_OPTIONS.map((m) => (
+      {options.map((m) => (
         <button
           key={m}
           type="button"
@@ -814,7 +819,11 @@ export default function RoomPage() {
                         />
                         <div className="mt-2 flex flex-col items-center gap-1.5 text-sm">
                           <span className="text-muted">{t("room.answerFormat")}:</span>
-                          <MediumSelector value={customMediumSel} onChange={setCustomMedium} />
+                          <MediumSelector
+                            value={customMediumSel}
+                            onChange={setCustomMedium}
+                            options={g.chosenType === "truth" ? TRUTH_MEDIUM_OPTIONS : MEDIUM_OPTIONS}
+                          />
                         </div>
                         <button
                           onClick={() => {
@@ -844,7 +853,11 @@ export default function RoomPage() {
                             <p className="mt-2 text-center text-xs text-muted">{t("room.previewOnlyYou")}</p>
                             <div className="mt-3 flex flex-col items-center gap-1.5 text-sm">
                               <span className="text-muted">{t("room.answerFormat")}:</span>
-                              <MediumSelector value={previewMedium} onChange={setPreviewMedium} />
+                              <MediumSelector
+                                value={previewMedium}
+                                onChange={setPreviewMedium}
+                                options={preview.type === "truth" ? TRUTH_MEDIUM_OPTIONS : MEDIUM_OPTIONS}
+                              />
                             </div>
                             <div className="mt-3 flex gap-2">
                               <button onClick={() => socket.emit("game:preview-random")} className="btn-ghost flex-1">
@@ -892,7 +905,11 @@ export default function RoomPage() {
                         {cardMedium === "any" && !subMedium && (
                           <div className="space-y-2 text-center">
                             <p className="text-sm font-semibold">{t("room.pickMedium")}</p>
-                            <MediumSelector value="" onChange={(m) => { setAnyChoice(m); setProofData(""); }} />
+                            <MediumSelector
+                              value=""
+                              onChange={(m) => { setAnyChoice(m); setProofData(""); }}
+                              options={g.card.type === "truth" ? TRUTH_MEDIUM_OPTIONS : MEDIUM_OPTIONS}
+                            />
                           </div>
                         )}
                         {cardMedium === "any" && subMedium && (

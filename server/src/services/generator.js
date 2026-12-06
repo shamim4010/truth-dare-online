@@ -8,6 +8,13 @@
  * scale with difficulty, and dares may carry a "twist" that is worth bonus
  * points.
  *
+ * SHORT & SIMPLE RULE (user order, 2026-12-06): every generated card is one
+ * brief, plain action or question — at EVERY difficulty. Hard means a
+ * bolder task, never a longer sentence: no multi-clause templates, no
+ * "explain/defend why" tails. A hard length guard below (MAX_LEN) rejects
+ * and regenerates anything over the cap, so a future template edit cannot
+ * quietly bring long cards back.
+ *
  * Content is safe and age-appropriate on purpose: nothing sexual, nothing
  * that risks injury, nothing that needs a third party's consent.
  */
@@ -25,75 +32,82 @@ const T = (en, bn) => ({ en, bn });
 const en = (x) => x[0];
 const bn = (x) => x[1];
 
+// Hard length caps for GENERATED text (characters, twist suffix included).
+// Bangla script measures longer per word, so its cap is higher.
+const MAX_LEN = {
+  truth: { en: 92, bn: 118 },
+  dare: { en: 104, bn: 128 },
+};
+
 // ───────────────────────────── slot banks ─────────────────────────────
 
 const WYR = [
-  ["always be 10 minutes late", "সবসময় ১০ মিনিট দেরি করতে"],
-  ["always be 30 minutes early", "সবসময় ৩০ মিনিট আগে পৌঁছাতে"],
-  ["never use social media again", "আর কখনো সোশ্যাল মিডিয়া ব্যবহার না করতে"],
-  ["never watch a movie again", "আর কখনো সিনেমা না দেখতে"],
-  ["lose your phone for a month", "এক মাস ফোন ছাড়া থাকতে"],
-  ["lose your voice for a week", "এক সপ্তাহ কথা বলতে না পারতে"],
-  ["be able to fly but only 1 metre high", "উড়তে পারতে কিন্তু মাত্র এক মিটার উঁচুতে"],
-  ["read minds but never switch it off", "মন পড়তে পারতে কিন্তু কখনো বন্ধ করতে পারতে না"],
-  ["speak every language in the world", "পৃথিবীর সব ভাষায় কথা বলতে পারতে"],
-  ["talk to animals", "পশুপাখির সঙ্গে কথা বলতে পারতে"],
-  ["eat your favourite food every day", "প্রতিদিন তোমার প্রিয় খাবার খেতে"],
-  ["never eat your favourite food again", "আর কখনো তোমার প্রিয় খাবার না খেতে"],
-  ["have unlimited internet but no electricity at home", "আনলিমিটেড ইন্টারনেট থাকত কিন্তু বাসায় বিদ্যুৎ নেই"],
-  ["live without music", "গান ছাড়া বাঁচতে"],
-  ["live without sweets", "মিষ্টি ছাড়া বাঁচতে"],
-  ["be famous for something embarrassing", "লজ্জাজনক কোনো কারণে বিখ্যাত হতে"],
-  ["be unknown but deeply happy", "অজানা কিন্তু গভীরভাবে সুখী থাকতে"],
-  ["travel back to your childhood for a day", "একদিনের জন্য ছোটবেলায় ফিরে যেতে"],
-  ["see one day into your future", "নিজের ভবিষ্যতের একটা দিন দেখে নিতে"],
-  ["have a pause button for time", "সময় থামিয়ে দেওয়ার একটা বোতাম পেতে"],
-  ["have a rewind button for your words", "বলা কথা ফিরিয়ে নেওয়ার একটা বোতাম পেতে"],
-  ["do your dream job with low pay", "কম বেতনে স্বপ্নের চাকরি করতে"],
-  ["do a boring job with great pay", "ভালো বেতনে একঘেয়ে চাকরি করতে"],
-  ["always say what you think", "সবসময় মনে যা আসে তা-ই বলে ফেলতে"],
-  ["never be able to say what you think", "মনের কথা কখনোই বলতে না পারতে"],
-  ["win a lottery but lose your best memory", "লটারি জিততে কিন্তু সবচেয়ে প্রিয় স্মৃতিটা হারাতে"],
-  ["have a pet dragon the size of a cat", "বিড়ালের সাইজের একটা পোষা ড্রাগন রাখতে"],
-  ["have a robot best friend", "একটা রোবট বেস্ট ফ্রেন্ড রাখতে"],
-  ["live in a treehouse forever", "সারাজীবন গাছবাড়িতে থাকতে"],
-  ["live on a boat forever", "সারাজীবন নৌকায় থাকতে"],
-  ["always have to sing instead of speak", "কথা বলার বদলে সবসময় গান গেয়ে কথা বলতে"],
-  ["have a laugh that everyone can hear in the next street", "এমন হাসি হাসতে যা পাশের রাস্তা থেকেও শোনা যায়"],
-  ["be the funniest person in the room", "ঘরের সবচেয়ে মজার মানুষ হতে"],
-  ["be the smartest person in the room", "ঘরের সবচেয়ে বুদ্ধিমান মানুষ হতে"],
-  ["be the bravest person in the room", "ঘরের সবচেয়ে সাহসী মানুষ হতে"],
-  ["never sleep but never feel tired", "কখনো না ঘুমাতে কিন্তু ক্লান্ত না হতে"],
-  ["sleep 12 hours every day", "প্রতিদিন ১২ ঘণ্টা ঘুমাতে"],
-  ["forget every password you know", "জানা সব পাসওয়ার্ড ভুলে যেতে"],
-  ["only text in rhymes", "শুধু ছড়া করে মেসেজ লিখতে"],
+  ["be late always", "সবসময় দেরি করা"],
+  ["be early always", "সবসময় আগে পৌঁছানো"],
+  ["quit social media", "সোশ্যাল মিডিয়া ছাড়া"],
+  ["quit movies forever", "সিনেমা একদম ছাড়া"],
+  ["lose your phone for a month", "এক মাস ফোন ছাড়া থাকা"],
+  ["lose your voice for a week", "এক সপ্তাহ কথা বন্ধ থাকা"],
+  ["fly only 1 metre high", "মাত্র ১ মিটার উঁচুতে ওড়া"],
+  ["read minds, always on", "সবসময় মন পড়তে পারা"],
+  ["speak every language", "সব ভাষায় কথা বলা"],
+  ["talk to animals", "পশুপাখির সঙ্গে কথা বলা"],
+  ["eat your favourite food daily", "প্রতিদিন প্রিয় খাবার খাওয়া"],
+  ["never eat your favourite food", "প্রিয় খাবার আর না খাওয়া"],
+  ["have no electricity at home", "বাসায় বিদ্যুৎ না থাকা"],
+  ["live without music", "গান ছাড়া বাঁচা"],
+  ["live without sweets", "মিষ্টি ছাড়া বাঁচা"],
+  ["be famous for something silly", "হাস্যকর কারণে বিখ্যাত হওয়া"],
+  ["be unknown but happy", "অজানা কিন্তু সুখী থাকা"],
+  ["visit your childhood for a day", "একদিন ছোটবেলায় ফেরা"],
+  ["see one day of your future", "ভবিষ্যতের একদিন দেখা"],
+  ["have a pause button for time", "সময়ের পজ বোতাম পাওয়া"],
+  ["unsay anything you said", "বলা কথা ফিরিয়ে নেওয়া"],
+  ["dream job, low pay", "কম বেতনে স্বপ্নের চাকরি"],
+  ["boring job, high pay", "বেশি বেতনে একঘেয়ে চাকরি"],
+  ["always say what you think", "মনের কথা সবসময় বলা"],
+  ["never say what you think", "মনের কথা কখনো না বলা"],
+  ["win a lottery, lose a memory", "লটারি জিতে প্রিয় স্মৃতি হারানো"],
+  ["own a tiny pet dragon", "ছোট্ট পোষা ড্রাগন রাখা"],
+  ["have a robot best friend", "রোবট বেস্ট ফ্রেন্ড পাওয়া"],
+  ["live in a treehouse", "গাছবাড়িতে থাকা"],
+  ["live on a boat", "নৌকায় থাকা"],
+  ["sing instead of speak", "কথার বদলে গান গাওয়া"],
+  ["have a super-loud laugh", "খুব জোরে হাসির আওয়াজ"],
+  ["be the funniest here", "এখানে সবচেয়ে মজার হওয়া"],
+  ["be the smartest here", "এখানে সবচেয়ে বুদ্ধিমান হওয়া"],
+  ["be the bravest here", "এখানে সবচেয়ে সাহসী হওয়া"],
+  ["never sleep, never tire", "না ঘুমিয়েও ক্লান্ত না হওয়া"],
+  ["sleep 12 hours daily", "প্রতিদিন ১২ ঘণ্টা ঘুমানো"],
+  ["forget all your passwords", "সব পাসওয়ার্ড ভুলে যাওয়া"],
+  ["text only in rhymes", "শুধু ছড়ায় মেসেজ লেখা"],
 ];
 
-// Ranking themes: [criterion, items]
+// Ranking themes: [criterion, items] — template ranks best -> worst.
 const RANK_THEMES = [
   {
-    crit: ["most delicious", "সবচেয়ে সুস্বাদু"],
-    items: [["biryani", "বিরিয়ানি"], ["fuchka", "ফুচকা"], ["pizza", "পিৎজা"], ["khichuri on a rainy day", "বৃষ্টির দিনের খিচুড়ি"], ["fried chicken", "ফ্রাইড চিকেন"], ["mango", "আম"], ["ice cream", "আইসক্রিম"], ["singara", "সিঙ্গারা"]],
+    crit: ["tastiest", "সবচেয়ে সুস্বাদু"],
+    items: [["biryani", "বিরিয়ানি"], ["fuchka", "ফুচকা"], ["pizza", "পিৎজা"], ["rainy-day khichuri", "বৃষ্টির খিচুড়ি"], ["fried chicken", "ফ্রাইড চিকেন"], ["mango", "আম"], ["ice cream", "আইসক্রিম"], ["singara", "সিঙ্গারা"]],
   },
   {
-    crit: ["hardest to give up", "ছেড়ে দেওয়া সবচেয়ে কঠিন"],
-    items: [["your phone", "তোমার ফোন"], ["music", "গান"], ["sleep-ins", "দেরি করে ঘুমানো"], ["tea or coffee", "চা বা কফি"], ["the internet", "ইন্টারনেট"], ["junk food", "ফাস্ট ফুড"], ["gaming", "গেমিং"], ["your friends' company", "বন্ধুদের সঙ্গ"]],
+    crit: ["hardest to quit", "ছাড়া সবচেয়ে কঠিন"],
+    items: [["your phone", "তোমার ফোন"], ["music", "গান"], ["sleep-ins", "দেরি করে ঘুম"], ["tea or coffee", "চা বা কফি"], ["the internet", "ইন্টারনেট"], ["junk food", "ফাস্ট ফুড"], ["gaming", "গেমিং"], ["friends' company", "বন্ধুদের সঙ্গ"]],
   },
   {
     crit: ["scariest", "সবচেয়ে ভয়ের"],
-    items: [["public speaking", "সবার সামনে বক্তৃতা"], ["cockroaches", "তেলাপোকা"], ["exam results day", "পরীক্ষার ফলাফলের দিন"], ["being lost in a new city", "নতুন শহরে হারিয়ে যাওয়া"], ["a dark room alone", "একা অন্ধকার ঘর"], ["heights", "উঁচু জায়গা"], ["a sudden phone call from an unknown number", "অচেনা নম্বর থেকে হঠাৎ ফোন"]],
+    items: [["public speaking", "সবার সামনে বক্তৃতা"], ["cockroaches", "তেলাপোকা"], ["results day", "ফলাফলের দিন"], ["being lost in a new city", "নতুন শহরে হারানো"], ["a dark room alone", "একা অন্ধকার ঘর"], ["heights", "উঁচু জায়গা"], ["an unknown call", "অচেনা কল"]],
   },
   {
-    crit: ["most overrated", "সবচেয়ে বেশি বাড়িয়ে বলা"],
-    items: [["fancy cafés", "দামি ক্যাফে"], ["birthday surprises", "জন্মদিনের সারপ্রাইজ"], ["early mornings", "ভোরবেলা ওঠা"], ["group selfies", "গ্রুপ সেলফি"], ["new year resolutions", "নতুন বছরের সংকল্প"], ["horror movies", "ভুতের সিনেমা"], ["luxury brands", "ব্র্যান্ডের জিনিস"]],
+    crit: ["most overrated", "সবচেয়ে বাড়িয়ে বলা"],
+    items: [["fancy cafés", "দামি ক্যাফে"], ["birthday surprises", "জন্মদিনের সারপ্রাইজ"], ["early mornings", "ভোরে ওঠা"], ["group selfies", "গ্রুপ সেলফি"], ["new year resolutions", "নতুন বছরের সংকল্প"], ["horror movies", "ভয়ের সিনেমা"], ["luxury brands", "ব্র্যান্ডের জিনিস"]],
   },
   {
-    crit: ["most embarrassing to be caught doing", "ধরা পড়লে সবচেয়ে লজ্জার"],
-    items: [["singing alone", "একা একা গান গাওয়া"], ["talking to yourself", "নিজের সঙ্গে কথা বলা"], ["dancing in front of a mirror", "আয়নার সামনে নাচা"], ["rehearsing a conversation", "কথোপকথনের মহড়া দেওয়া"], ["re-reading old chats", "পুরনো চ্যাট আবার পড়া"], ["practising an acceptance speech", "পুরস্কার পাওয়ার বক্তৃতা প্র্যাকটিস করা"]],
+    crit: ["most embarrassing", "ধরা পড়লে সবচেয়ে লজ্জার"],
+    items: [["singing alone", "একা গান গাওয়া"], ["talking to yourself", "নিজের সঙ্গে কথা বলা"], ["dancing at a mirror", "আয়নার সামনে নাচ"], ["rehearsing a chat", "কথার মহড়া"], ["re-reading old chats", "পুরনো চ্যাট পড়া"], ["practising a speech", "বক্তৃতা প্র্যাকটিস"]],
   },
   {
-    crit: ["best way to spend a free evening", "ফাঁকা সন্ধ্যা কাটানোর সেরা উপায়"],
-    items: [["a long walk", "লম্বা হাঁটা"], ["a movie marathon", "সিনেমা ম্যারাথন"], ["cooking something new", "নতুন কিছু রান্না করা"], ["hanging out with friends", "বন্ধুদের সঙ্গে আড্ডা"], ["a gaming session", "গেমিং সেশন"], ["sleeping early", "তাড়াতাড়ি ঘুমানো"], ["a rooftop adda with tea", "ছাদে চায়ের আড্ডা"]],
+    crit: ["best evening plan", "সেরা সন্ধ্যার প্ল্যান"],
+    items: [["a long walk", "লম্বা হাঁটা"], ["a movie marathon", "সিনেমা ম্যারাথন"], ["cooking something new", "নতুন রান্না"], ["friends' adda", "বন্ধুদের আড্ডা"], ["a gaming session", "গেমিং সেশন"], ["sleeping early", "তাড়াতাড়ি ঘুম"], ["a rooftop adda", "ছাদে আড্ডা"]],
   },
 ];
 
@@ -101,69 +115,69 @@ const RATE_TRAITS = [
   ["sense of humour", "রসবোধ"], ["dancing", "নাচ"], ["cooking", "রান্না"], ["acting", "অভিনয়"],
   ["being on time", "সময়ানুবর্তিতা"], ["giving advice", "পরামর্শ দেওয়া"], ["singing", "গান গাওয়া"],
   ["storytelling", "গল্প বলা"], ["keeping secrets", "গোপন কথা রাখা"], ["patience", "ধৈর্য"],
-  ["bravery", "সাহস"], ["style", "স্টাইল"], ["luck", "ভাগ্য"], ["being a good listener", "মন দিয়ে শোনা"],
+  ["bravery", "সাহস"], ["style", "স্টাইল"], ["luck", "ভাগ্য"], ["listening", "মন দিয়ে শোনা"],
 ];
 
 const SCENARIOS = [
-  ["stuck in a lift with a stranger for an hour", "অচেনা কারো সঙ্গে এক ঘণ্টা লিফটে আটকে আছ"],
-  ["given a free plane ticket that leaves in 2 hours", "২ ঘণ্টা পরের একটা ফ্রি বিমান টিকিট পেয়েছ"],
-  ["the only person who knows the WiFi password", "পুরো বাড়ির একমাত্র যে ওয়াইফাইয়ের পাসওয়ার্ড জানে"],
+  ["stuck in a lift with a stranger", "অচেনার সঙ্গে লিফটে আটকে আছ"],
+  ["get a free flight in 2 hours", "২ ঘণ্টা পর ফ্রি ফ্লাইট পেয়েছ"],
+  ["only you know the WiFi password", "শুধু তুমি ওয়াইফাই পাসওয়ার্ড জানো"],
   ["invisible for one day", "একদিনের জন্য অদৃশ্য হয়ে গেছ"],
-  ["suddenly in charge of your whole school or office for a day", "একদিনের জন্য পুরো স্কুল বা অফিসের দায়িত্বে"],
-  ["handed one million taka that you must spend in a day", "এক দিনেই খরচ করতে হবে এমন দশ লাখ টাকা পেয়েছ"],
-  ["stranded on an island with only three items", "মাত্র তিনটি জিনিস নিয়ে একটা দ্বীপে আটকা পড়েছ"],
-  ["woken up as the opposite-personality version of yourself", "ঘুম থেকে উঠে দেখো তুমি একদম উল্টো স্বভাবের মানুষ হয়ে গেছ"],
-  ["able to ask one person in history any question", "ইতিহাসের যেকোনো একজনকে একটি প্রশ্ন করতে পারবে"],
-  ["offered a chance to relive one day of your life", "জীবনের একটা দিন আবার বাঁচার সুযোগ পেয়েছ"],
-  ["locked in a library overnight", "সারারাত একটা লাইব্রেরিতে আটকে আছ"],
-  ["given the microphone at a big wedding with no notice", "বিয়ের অনুষ্ঠানে হঠাৎ মাইক হাতে পেয়ে গেছ"],
-  ["the new neighbour of a famous person", "কোনো বিখ্যাত মানুষের নতুন প্রতিবেশী হয়েছ"],
-  ["told you have 24 hours of free time with no phone", "বলা হলো ২৪ ঘণ্টা ফোন ছাড়া পুরো ফ্রি আছ"],
+  ["in charge of school for a day", "একদিন স্কুলের দায়িত্বে আছ"],
+  ["get 10 lakh taka, spend it today", "দশ লাখ টাকা পেয়েছ, আজই খরচ করতে হবে"],
+  ["stranded on an island, 3 items only", "দ্বীপে আটকা, সঙ্গে মাত্র ৩টি জিনিস"],
+  ["wake up as your opposite self", "ঘুম ভেঙে দেখো তুমি উল্টো স্বভাবের"],
+  ["ask anyone in history one question", "ইতিহাসের কাউকে একটা প্রশ্ন করতে পারবে"],
+  ["relive one day of your life", "জীবনের একটা দিন আবার বাঁচতে পারবে"],
+  ["locked in a library all night", "সারারাত লাইব্রেরিতে আটকে আছ"],
+  ["get the mic at a big wedding", "বড় বিয়েতে হঠাৎ মাইক পেয়েছ"],
+  ["a famous person moves next door", "বিখ্যাত কেউ পাশের বাসায় এসেছে"],
+  ["24 hours free, no phone", "২৪ ঘণ্টা ফ্রি, ফোন ছাড়া"],
 ];
 
 const SUPERLATIVE_TRUTHS = [
-  ["What is the most awkward message you have ever sent?", "তোমার পাঠানো সবচেয়ে অস্বস্তিকর মেসেজ কোনটি?"],
-  ["What is the worst gift you ever gave or received?", "তোমার দেওয়া বা পাওয়া সবচেয়ে খারাপ উপহার কোনটি?"],
-  ["What is the luckiest thing that ever happened to you?", "তোমার জীবনের সবচেয়ে ভাগ্যবান ঘটনা কোনটি?"],
-  ["What is the strangest thing you believed as a kid?", "ছোটবেলায় তুমি সবচেয়ে অদ্ভুত কোন জিনিস বিশ্বাস করতে?"],
-  ["What is something you pretend to like but actually do not?", "কোন জিনিস পছন্দ করার ভান করো অথচ আসলে করো না?"],
-  ["What is the most useless talent you have?", "তোমার সবচেয়ে অকেজো প্রতিভা কোনটি?"],
-  ["What is the longest you have ever gone without sleep, and why?", "সবচেয়ে বেশি কতক্ষণ না ঘুমিয়ে ছিলে এবং কেন?"],
-  ["What is one lie you told that grew bigger than you planned?", "এমন একটা মিথ্যা কী, যা ভেবেছিলে তার চেয়ে অনেক বড় হয়ে গিয়েছিল?"],
-  ["What is the bravest thing you have done that nobody knows about?", "এমন সবচেয়ে সাহসী কাজ কোনটি যা কেউ জানে না?"],
-  ["What is a small thing that instantly ruins your mood?", "কোন ছোট জিনিস মুহূর্তে তোমার মন খারাপ করে দেয়?"],
+  ["Your most awkward sent message?", "তোমার পাঠানো সবচেয়ে অস্বস্তিকর মেসেজ?"],
+  ["Worst gift you gave or got?", "দেওয়া বা পাওয়া সবচেয়ে খারাপ উপহার?"],
+  ["Luckiest thing that happened to you?", "তোমার জীবনের সবচেয়ে ভাগ্যবান ঘটনা?"],
+  ["Strangest thing you believed as a kid?", "ছোটবেলায় বিশ্বাস করা সবচেয়ে অদ্ভুত জিনিস?"],
+  ["Something you pretend to like?", "কোন জিনিস পছন্দের ভান করো?"],
+  ["Your most useless talent?", "তোমার সবচেয়ে অকেজো প্রতিভা?"],
+  ["Longest you stayed awake? Why?", "সবচেয়ে বেশি কতক্ষণ জেগে ছিলে? কেন?"],
+  ["A lie that grew too big?", "কোন মিথ্যা অনেক বড় হয়ে গিয়েছিল?"],
+  ["Bravest thing nobody knows?", "কেউ না জানা সবচেয়ে সাহসী কাজ?"],
+  ["Small thing that ruins your mood?", "কোন ছোট জিনিস মন খারাপ করে দেয়?"],
 ];
 
 const MOST_LIKELY = [
-  ["become famous", "বিখ্যাত হয়ে যাবে"], ["forget their own birthday", "নিজের জন্মদিন ভুলে যাবে"],
+  ["become famous", "বিখ্যাত হবে"], ["forget their own birthday", "নিজের জন্মদিন ভুলবে"],
   ["start a business", "ব্যবসা শুরু করবে"], ["adopt ten cats", "দশটা বিড়াল পুষবে"],
-  ["laugh in a serious meeting", "গুরুত্বপূর্ণ মিটিংয়ে হেসে ফেলবে"], ["win a cooking contest", "রান্নার প্রতিযোগিতায় জিতবে"],
-  ["oversleep on an important day", "গুরুত্বপূর্ণ দিনে ঘুম থেকে উঠতে দেরি করবে"], ["get lost with a map in hand", "ম্যাপ হাতে নিয়েও হারিয়ে যাবে"],
-  ["cry at a happy movie", "খুশির সিনেমা দেখেও কেঁদে ফেলবে"], ["talk to strangers on a bus", "বাসে অচেনাদের সঙ্গে গল্প জুড়ে দেবে"],
-  ["move abroad", "বিদেশে চলে যাবে"], ["write a book", "একটা বই লিখবে"],
+  ["laugh in a serious meeting", "গুরুত্বপূর্ণ মিটিংয়ে হাসবে"], ["win a cooking contest", "রান্নায় জিতবে"],
+  ["oversleep on a big day", "বড় দিনে ঘুমিয়ে দেরি করবে"], ["get lost holding a map", "ম্যাপ হাতেও হারিয়ে যাবে"],
+  ["cry at a happy movie", "খুশির সিনেমায় কাঁদবে"], ["chat with strangers on a bus", "বাসে অচেনাদের সঙ্গে গল্প করবে"],
+  ["move abroad", "বিদেশে চলে যাবে"], ["write a book", "বই লিখবে"],
 ];
 
 const HOT_TAKES = [
   ["Rice is better than bread, always.", "ভাতই রুটির চেয়ে সবসময় ভালো।"],
-  ["Street food tastes better than restaurant food.", "রেস্তোরাঁর খাবারের চেয়ে স্ট্রিট ফুড বেশি মজার।"],
+  ["Street food tastes better than restaurant food.", "রেস্তোরাঁর চেয়ে স্ট্রিট ফুড মজার।"],
   ["Monsoon is the best season.", "বর্ষাই সেরা ঋতু।"],
   ["Voice messages are better than texting.", "টেক্সটের চেয়ে ভয়েস মেসেজ ভালো।"],
   ["The book is always better than the movie.", "সিনেমার চেয়ে বই সবসময় ভালো।"],
-  ["Group chats are more tiring than useful.", "গ্রুপ চ্যাট কাজের চেয়ে বেশি ক্লান্তিকর।"],
+  ["Group chats are more tiring than useful.", "গ্রুপ চ্যাট কাজের চেয়ে ক্লান্তিকর।"],
   ["Cats are better than dogs.", "কুকুরের চেয়ে বিড়াল ভালো।"],
-  ["Late-night study works better than morning study.", "সকালের চেয়ে রাত জেগে পড়াশোনা বেশি কাজের।"],
-  ["Surprises are better than planned events.", "পরিকল্পনা করা অনুষ্ঠানের চেয়ে সারপ্রাইজ ভালো।"],
+  ["Late-night study works better than morning study.", "সকালের চেয়ে রাতের পড়া কাজের।"],
+  ["Surprises are better than planned events.", "প্ল্যানের চেয়ে সারপ্রাইজ ভালো।"],
   ["Cricket beats every other sport.", "ক্রিকেট বাকি সব খেলার চেয়ে সেরা।"],
-  ["Everyone should learn to cook before turning 18.", "১৮ বছর হওয়ার আগে সবার রান্না শেখা উচিত।"],
+  ["Everyone should learn to cook before turning 18.", "১৮-র আগেই সবার রান্না শেখা উচিত।"],
   ["Tea is better than coffee.", "কফির চেয়ে চা ভালো।"],
 ];
 
 const DATE_IDEAS = [
   ["a rooftop dinner", "ছাদে ডিনার"], ["a walk in the rain", "বৃষ্টিতে হাঁটা"],
-  ["a boat ride at sunset", "সূর্যাস্তে নৌকাভ্রমণ"], ["a street-food crawl", "স্ট্রিট ফুড ট্যুর"],
-  ["a bookshop afternoon", "বইয়ের দোকানে একটা বিকেল"], ["a movie at home with snacks", "ঘরে স্ন্যাকস নিয়ে সিনেমা"],
-  ["a sunrise trip", "ভোরের সূর্যোদয় দেখতে যাওয়া"], ["cooking together", "একসঙ্গে রান্না করা"],
-  ["a long drive with a playlist", "প্লেলিস্ট নিয়ে লম্বা ড্রাইভ"], ["stargazing", "তারা দেখা"],
+  ["a sunset boat ride", "সূর্যাস্তে নৌকা ভ্রমণ"], ["a street-food tour", "স্ট্রিট ফুড ট্যুর"],
+  ["a bookshop afternoon", "বইয়ের দোকানে বিকেল"], ["a movie at home", "ঘরে সিনেমা"],
+  ["a sunrise trip", "সূর্যোদয় দেখতে যাওয়া"], ["cooking together", "একসঙ্গে রান্না"],
+  ["a long drive", "লম্বা ড্রাইভ"], ["stargazing", "তারা দেখা"],
 ];
 
 const RELATIONSHIP_VALUES = [
@@ -179,20 +193,20 @@ const STORY_SETTINGS = [
 const STORY_ADJ = [["embarrassing", "লজ্জার"], ["awkward", "অস্বস্তিকর"], ["cringe-worthy", "গায়ে কাঁটা দেওয়া"]];
 
 const SCENES = [
-  ["a chef whose kitchen is on fire (pretend!)", "রান্নাঘরে আগুন লাগা (অভিনয়!) এক শেফ"],
-  ["a cricket commentator at a final over", "ফাইনালের শেষ ওভারের ক্রিকেট কমেন্টেটর"],
-  ["a superhero who forgot their power", "নিজের ক্ষমতা ভুলে যাওয়া সুপারহিরো"],
-  ["someone walking on a hot road barefoot", "গরম রাস্তায় খালি পায়ে হাঁটা কেউ"],
-  ["a very slow robot", "খুব ধীর একটা রোবট"],
-  ["a street magician whose trick failed", "ম্যাজিক ফেল করা এক রাস্তার জাদুকর"],
-  ["a baby trying to eat a lemon", "লেবু খেতে চেষ্টা করা একটা বাচ্চা"],
-  ["a mountain climber reaching the top", "চূড়ায় পৌঁছানো এক পর্বতারোহী"],
-  ["a cat that does not want a bath", "গোসল করতে না চাওয়া একটা বিড়াল"],
-  ["a news anchor reading shocking news", "চাঞ্চল্যকর খবর পড়া সংবাদ উপস্থাপক"],
-  ["someone searching for the TV remote", "টিভির রিমোট খুঁজে বেড়ানো কেউ"],
-  ["a rickshaw puller racing in the rain", "বৃষ্টিতে রেস দেওয়া রিকশাচালক"],
-  ["a sleepy student in the last row", "শেষ বেঞ্চের ঘুমকাতুরে ছাত্র"],
-  ["a penguin on a slippery floor", "পিচ্ছিল মেঝেতে একটা পেঙ্গুইন"],
+  ["a chef in a burning kitchen (pretend)", "আগুন লাগা রান্নাঘরের শেফ (অভিনয়)"],
+  ["a cricket commentator, final over", "শেষ ওভারের ক্রিকেট ধারাভাষ্যকার"],
+  ["a superhero who forgot their power", "ক্ষমতা ভুলে যাওয়া সুপারহিরো"],
+  ["someone barefoot on a hot road", "গরম রাস্তায় খালি পায়ে হাঁটা লোক"],
+  ["a very slow robot", "খুব ধীর রোবট"],
+  ["a magician whose trick failed", "ম্যাজিক ফেল করা জাদুকর"],
+  ["a baby tasting a lemon", "লেবু খাওয়া বাচ্চা"],
+  ["a climber reaching the top", "চূড়ায় ওঠা পর্বতারোহী"],
+  ["a cat refusing a bath", "গোসল না চাওয়া বিড়াল"],
+  ["a news anchor, shocking news", "চাঞ্চল্যকর খবরের উপস্থাপক"],
+  ["someone hunting for the TV remote", "টিভির রিমোট খোঁজা লোক"],
+  ["a rickshaw puller racing in rain", "বৃষ্টিতে রেস করা রিকশাচালক"],
+  ["a sleepy student, back bench", "শেষ বেঞ্চের ঘুমকাতুরে ছাত্র"],
+  ["a penguin on a slippery floor", "পিচ্ছিল মেঝেতে পেঙ্গুইন"],
 ];
 
 const SENTENCES = [
@@ -204,18 +218,18 @@ const SENTENCES = [
   ["Tonight, we celebrate nothing at all.", "আজ রাতে আমরা কিছু না নিয়েই উৎসব করব।"],
 ];
 const CHARACTERS = [
-  ["a dramatic movie villain", "নাটকীয় সিনেমার ভিলেন"], ["an excited sports commentator", "উত্তেজিত খেলার ধারাভাষ্যকার"],
-  ["a very polite ghost", "খুব ভদ্র একটা ভূত"], ["a grandma giving life advice", "জীবনের উপদেশ দেওয়া এক দাদী"],
-  ["a sleepy robot", "ঘুমকাতুরে রোবট"], ["a pirate captain", "জলদস্যুদের ক্যাপ্টেন"],
-  ["a tour guide who is lost", "পথ হারানো ট্যুর গাইড"], ["a cartoon squirrel", "কার্টুনের কাঠবিড়ালি"],
+  ["a dramatic movie villain", "নাটকীয় সিনেমার ভিলেন"], ["an excited commentator", "উত্তেজিত ধারাভাষ্যকার"],
+  ["a polite ghost", "ভদ্র একটা ভূত"], ["a grandma giving advice", "উপদেশ দেওয়া দাদী"],
+  ["a sleepy robot", "ঘুমকাতুরে রোবট"], ["a pirate captain", "জলদস্যু ক্যাপ্টেন"],
+  ["a lost tour guide", "পথ হারানো ট্যুর গাইড"], ["a cartoon squirrel", "কার্টুনের কাঠবিড়ালি"],
 ];
 
 const PRODUCTS = [
   ["invisible socks", "অদৃশ্য মোজা"], ["an umbrella for fish", "মাছের জন্য ছাতা"],
-  ["a pillow that tells bedtime jokes", "ঘুমের আগে জোক শোনানো বালিশ"], ["a spoon that never gets lost", "কখনো না হারানো চামচ"],
-  ["shoes that walk by themselves", "নিজে নিজে হাঁটা জুতা"], ["a toothbrush that sings", "গান গাওয়া টুথব্রাশ"],
-  ["a bag that carries your worries", "দুশ্চিন্তা বয়ে নেওয়া ব্যাগ"], ["a clock that runs only on weekends", "শুধু ছুটির দিনে চলা ঘড়ি"],
-  ["chai that makes you instantly wise", "মুহূর্তে জ্ঞানী বানিয়ে দেওয়া চা"], ["a fan that blows only compliments", "শুধু প্রশংসার বাতাস দেওয়া ফ্যান"],
+  ["a joke-telling pillow", "জোক শোনানো বালিশ"], ["an unlosable spoon", "না হারানো চামচ"],
+  ["shoes that walk alone", "নিজে হাঁটা জুতা"], ["a singing toothbrush", "গান গাওয়া টুথব্রাশ"],
+  ["a worry-carrying bag", "দুশ্চিন্তা বহনকারী ব্যাগ"], ["a weekend-only clock", "শুধু ছুটির দিনের ঘড়ি"],
+  ["wisdom chai", "জ্ঞানী বানানো চা"], ["a compliment fan", "প্রশংসার বাতাস দেওয়া ফ্যান"],
 ];
 
 const LIST_THINGS = [
@@ -228,12 +242,12 @@ const LIST_THINGS = [
 ];
 
 const DRAW_THINGS = [
-  ["a monster who loves flowers", "ফুল ভালোবাসে এমন একটা দানব"], ["a bus with square wheels", "চৌকো চাকার একটা বাস"],
-  ["a snowman at the beach", "সমুদ্রের ধারে একটা তুষারমানব"], ["your own made-up superhero", "তোমার নিজের বানানো সুপারহিরো"],
-  ["a house with a garden", "বাগানওয়ালা একটা বাড়ি"], ["a cat riding a bicycle", "সাইকেল চালানো বিড়াল"],
-  ["your best friend's face", "তোমার প্রিয় বন্ধুর মুখ"], ["a robot eating biryani", "বিরিয়ানি খাওয়া রোবট"],
-  ["the sun wearing sunglasses", "সানগ্লাস পরা সূর্য"], ["a boat in a storm", "ঝড়ের মধ্যে একটা নৌকা"],
-  ["a very tall giraffe", "খুব লম্বা একটা জিরাফ"], ["your dream house", "তোমার স্বপ্নের বাড়ি"],
+  ["a flower-loving monster", "ফুল ভালোবাসে এমন দানব"], ["a bus with square wheels", "চৌকো চাকার বাস"],
+  ["a snowman at the beach", "সমুদ্রের ধারে তুষারমানব"], ["your own superhero", "তোমার নিজের সুপারহিরো"],
+  ["a house with a garden", "বাগানওয়ালা বাড়ি"], ["a cat on a bicycle", "সাইকেল চালানো বিড়াল"],
+  ["your best friend's face", "প্রিয় বন্ধুর মুখ"], ["a robot eating biryani", "বিরিয়ানি খাওয়া রোবট"],
+  ["the sun in sunglasses", "সানগ্লাস পরা সূর্য"], ["a boat in a storm", "ঝড়ের মধ্যে নৌকা"],
+  ["a very tall giraffe", "খুব লম্বা জিরাফ"], ["your dream house", "তোমার স্বপ্নের বাড়ি"],
 ];
 
 const TWISTERS = [
@@ -248,10 +262,10 @@ const TWISTERS = [
 ];
 
 const MIMICS = [
-  ["a monkey", "বানর"], ["a rooster at dawn", "ভোরের মোরগ"], ["an elephant drinking water", "পানি খাওয়া হাতি"],
-  ["a barber", "নাপিত"], ["a teacher angry at the class", "ক্লাসের উপর রাগী শিক্ষক"], ["a snake charmer", "সাপুড়ে"],
-  ["a fan spinning at full speed", "সর্বোচ্চ গতিতে ঘুরতে থাকা ফ্যান"], ["a bus conductor calling passengers", "যাত্রী ডাকা বাসের কন্ডাক্টর"],
-  ["a baby learning to walk", "হাঁটতে শেখা বাচ্চা"], ["a phone on vibrate", "ভাইব্রেট মোডে থাকা ফোন"],
+  ["a monkey", "বানর"], ["a rooster at dawn", "ভোরের মোরগ"], ["an elephant drinking", "পানি খাওয়া হাতি"],
+  ["a barber", "নাপিত"], ["an angry teacher", "রাগী শিক্ষক"], ["a snake charmer", "সাপুড়ে"],
+  ["a fan at full speed", "ফুল স্পিডে ঘোরা ফ্যান"], ["a bus conductor", "বাসের কন্ডাক্টর"],
+  ["a baby learning to walk", "হাঁটতে শেখা বাচ্চা"], ["a phone on vibrate", "ভাইব্রেট মোডের ফোন"],
 ];
 
 const STORY_WORDS = [
@@ -272,37 +286,37 @@ const BELOVED = [
 ];
 
 const PHOTO_PROMPTS = [
-  ["something that is red", "লাল রঙের কিছু"], ["a face hidden in an everyday object", "রোজকার কোনো জিনিসে লুকানো একটা মুখ"],
-  ["the messiest corner near you (be honest)", "কাছের সবচেয়ে এলোমেলো কোণ (সৎভাবে)"], ["something you have had for years", "অনেক বছর ধরে যা তোমার কাছে আছে"],
-  ["something blue", "নীল রঙের কিছু"], ["the weirdest thing within arm's reach", "হাতের কাছের সবচেয়ে অদ্ভুত জিনিস"],
-  ["something older than you", "তোমার চেয়ে পুরনো কিছু"], ["something that makes you smile", "যা দেখলে তুমি হাসো"],
-  ["the most useless object nearby", "কাছাকাছি সবচেয়ে অকেজো জিনিস"], ["your favourite mug or cup", "তোমার প্রিয় কাপ বা মগ"],
-  ["a shadow that looks like an animal", "পশুর মতো দেখতে একটা ছায়া"], ["something round", "গোল কিছু"],
+  ["something red", "লাল কিছু"], ["a face in an object", "কোনো জিনিসে লুকানো মুখ"],
+  ["your messiest corner", "তোমার সবচেয়ে এলোমেলো কোণ"], ["something you kept for years", "বছর ধরে রাখা কিছু"],
+  ["something blue", "নীল কিছু"], ["the weirdest thing near you", "কাছের সবচেয়ে অদ্ভুত জিনিস"],
+  ["something older than you", "তোমার চেয়ে পুরনো কিছু"], ["something that makes you smile", "যা দেখলে হাসো"],
+  ["the most useless thing near you", "কাছের সবচেয়ে অকেজো জিনিস"], ["your favourite mug", "তোমার প্রিয় মগ"],
+  ["a shadow like an animal", "পশুর মতো ছায়া"], ["something round", "গোল কিছু"],
 ];
 
 const TWISTS = [
   ["in slow motion", "স্লো মোশনে"], ["in a whisper", "ফিসফিস করে"],
-  ["like a movie-trailer narrator", "সিনেমার ট্রেইলারের ধারাভাষ্যকারের মতো"], ["without smiling at all", "একটুও না হেসে"],
-  ["in a sing-song voice", "গানের সুরে"], ["as fast as you possibly can", "যতটা দ্রুত সম্ভব"],
-  ["using only one hand", "শুধু এক হাত ব্যবহার করে"], ["in the most dramatic way possible", "যতটা সম্ভব নাটকীয়ভাবে"],
+  ["like a movie-trailer narrator", "ট্রেইলারের ধারাভাষ্যকারের মতো"], ["without smiling", "একটুও না হেসে"],
+  ["in a sing-song voice", "গানের সুরে"], ["as fast as you can", "যত দ্রুত পারো"],
+  ["using only one hand", "শুধু এক হাতে"], ["very dramatically", "খুব নাটকীয়ভাবে"],
 ];
 
 const DEEP_TRUTHS = [
-  ["What is a compliment you still think about?", "এমন কোন প্রশংসা যা এখনো তোমার মনে পড়ে?"],
-  ["What is one thing you would do differently if nobody could judge you?", "কেউ বিচার করবে না জানলে কোন একটা কাজ তুমি অন্যভাবে করতে?"],
-  ["Who changed your life the most, and what did they do?", "কে তোমার জীবন সবচেয়ে বেশি বদলে দিয়েছে এবং কীভাবে?"],
-  ["What is something small that you are secretly proud of?", "এমন ছোট কী আছে যা নিয়ে তুমি গোপনে গর্ব করো?"],
-  ["What is a risk you are glad you took?", "কোন ঝুঁকি নিয়েছিলে বলে আজ খুশি?"],
-  ["What would you tell yourself on the worst day of your year?", "বছরের সবচেয়ে খারাপ দিনে নিজেকে কী বলতে?"],
-  ["Which habit of yours would you pass on to your children?", "তোমার কোন অভ্যাসটা তুমি সন্তানকে শেখাতে চাও?"],
-  ["What is the best advice you ignored?", "সবচেয়ে ভালো কোন পরামর্শ তুমি শোননি?"],
-  ["What do you hope people say about you when you are not in the room?", "তুমি না থাকলে মানুষ তোমার সম্পর্কে কী বলুক, এটা চাও?"],
+  ["A compliment you still remember?", "কোন প্রশংসা এখনো মনে পড়ে?"],
+  ["One thing you'd do if nobody judged?", "কেউ বিচার না করলে কী করতে?"],
+  ["Who changed your life most? How?", "কে তোমার জীবন সবচেয়ে বদলেছে? কীভাবে?"],
+  ["Small thing you're secretly proud of?", "ছোট কোন জিনিসে গোপনে গর্ব করো?"],
+  ["A risk you're glad you took?", "কোন ঝুঁকি নিয়ে আজ খুশি?"],
+  ["Advice to yourself on your worst day?", "সবচেয়ে খারাপ দিনে নিজেকে কী বলবে?"],
+  ["Which habit would you teach your kids?", "কোন অভ্যাস সন্তানকে শেখাতে চাও?"],
+  ["Best advice you ever ignored?", "সেরা কোন পরামর্শ শোনোনি?"],
+  ["What do you hope people say about you?", "মানুষ তোমার সম্পর্কে কী বলুক চাও?"],
 ];
 
 const MEAL_STYLES = [
-  ["a nature-documentary narrator", "প্রকৃতি-বিষয়ক ডকুমেন্টারির ধারাভাষ্যকার"], ["a horror-movie trailer voice", "ভুতের সিনেমার ট্রেইলারের কণ্ঠ"],
-  ["a bedtime-story reader", "ঘুমপাড়ানি গল্প বলা কেউ"], ["a live sports commentator", "লাইভ খেলার ধারাভাষ্যকার"],
-  ["a news anchor with breaking news", "ব্রেকিং নিউজ পড়া সংবাদ উপস্থাপক"],
+  ["a nature narrator", "প্রকৃতির ধারাভাষ্যকার"], ["a horror trailer voice", "ভয়ের ট্রেইলারের কণ্ঠ"],
+  ["a bedtime storyteller", "ঘুমপাড়ানি গল্পকার"], ["a sports commentator", "খেলার ধারাভাষ্যকার"],
+  ["a breaking-news anchor", "ব্রেকিং নিউজ উপস্থাপক"],
 ];
 
 // ───────────────────────────── helpers ─────────────────────────────
@@ -318,6 +332,7 @@ function two(list) {
 
 // ───────────────────────────── families ─────────────────────────────
 // make(level, ctx) -> { en, bn }. ctx = { player, other, hasOther }.
+// Every template is ONE short, plain sentence — see the rule at the top.
 
 const FAMILIES = [
   // ---------------- TRUTH ----------------
@@ -326,8 +341,8 @@ const FAMILIES = [
     make: () => {
       const [a, b] = two(WYR);
       return T(
-        `Would you rather ${en(a)}, or ${en(b)}? Defend your choice.`,
-        `তুমি কোনটা বেছে নিতে — ${bn(a)}, নাকি ${bn(b)}? যুক্তি দাও।`
+        `Would you rather ${en(a)} or ${en(b)}?`,
+        `কোনটা চাও — ${bn(a)}, নাকি ${bn(b)}?`
       );
     },
   },
@@ -337,8 +352,8 @@ const FAMILIES = [
       const theme = pick(RANK_THEMES);
       const items = pickN(theme.items, 3);
       return T(
-        `Rank these from ${en(theme.crit)} to least: ${items.map(en).join(", ")}. Explain your order.`,
-        `${bn(theme.crit)} থেকে কম ক্রমে সাজাও: ${items.map(bn).join(", ")}। কেন এভাবে সাজালে বলো।`
+        `Rank, ${en(theme.crit)} first: ${items.map(en).join(", ")}.`,
+        `${bn(theme.crit)} থেকে সাজাও: ${items.map(bn).join(", ")}।`
       );
     },
   },
@@ -347,8 +362,8 @@ const FAMILIES = [
     make: (lv, ctx) => {
       const trait = pick(RATE_TRAITS);
       return T(
-        `Give ${ctx.other} a score out of 10 for ${en(trait)}, then explain the score.`,
-        `${ctx.other}-কে ${bn(trait)}-এর জন্য ১০-এ কত দেবে? কেন, বুঝিয়ে বলো।`
+        `Rate ${ctx.other}'s ${en(trait)} out of 10. Why?`,
+        `${ctx.other}-এর ${bn(trait)}-এ ১০-এ কত? কেন?`
       );
     },
   },
@@ -357,8 +372,8 @@ const FAMILIES = [
     make: () => {
       const s = pick(SCENARIOS);
       return T(
-        `Imagine you are ${en(s)}. What is the first thing you do?`,
-        `ভাবো তুমি ${bn(s)}। প্রথমে কী করবে?`
+        `Imagine: ${en(s)}. What do you do first?`,
+        `ভাবো: ${bn(s)}। প্রথমে কী করবে?`
       );
     },
   },
@@ -374,8 +389,8 @@ const FAMILIES = [
     make: (lv) => {
       const years = lv === "hard" ? pick([10, 15]) : pick([3, 5]);
       return T(
-        `What would the you of ${years} years ago be most surprised to learn about you today?`,
-        `${bnDigits(years)} বছর আগের তুমি আজকের তোমার সম্পর্কে কোন কথাটা জানলে সবচেয়ে অবাক হতো?`
+        `What would surprise your ${years}-years-ago self most?`,
+        `${bnDigits(years)} বছর আগের তুমি সবচেয়ে অবাক হবে কোন কথায়?`
       );
     },
   },
@@ -384,8 +399,8 @@ const FAMILIES = [
     make: () => {
       const m = pick(MOST_LIKELY);
       return T(
-        `Who in this room is most likely to ${en(m)}? Explain why you picked them.`,
-        `এই রুমে কে সবচেয়ে বেশি সম্ভাবনা রাখে যে সে ${bn(m)}? কেন তাকে বেছে নিলে?`
+        `Who here is most likely to ${en(m)}?`,
+        `এখানে কে সবচেয়ে বেশি ${bn(m)}?`
       );
     },
   },
@@ -394,8 +409,8 @@ const FAMILIES = [
     make: () => {
       const h = pick(HOT_TAKES);
       return T(
-        `Hot take: "${en(h)}" Agree or disagree, and why?`,
-        `গরম মত: "${bn(h)}" একমত না দ্বিমত, কেন?`
+        `Hot take: "${en(h)}" Agree or disagree?`,
+        `গরম মত: "${bn(h)}" একমত না দ্বিমত?`
       );
     },
   },
@@ -411,8 +426,8 @@ const FAMILIES = [
     make: () => {
       const items = pickN(DATE_IDEAS, 3);
       return T(
-        `Pick the best for a perfect day out and say why: ${items.map(en).join(", ")} or something else?`,
-        `নিখুঁত একটা দিনের জন্য কোনটা বেছে নেবে এবং কেন: ${items.map(bn).join(", ")}, নাকি অন্য কিছু?`
+        `Best date pick: ${items.map(en).join(", ")}?`,
+        `সেরা ডেট কোনটা: ${items.map(bn).join(", ")}?`
       );
     },
   },
@@ -421,8 +436,8 @@ const FAMILIES = [
     make: () => {
       const items = pickN(RELATIONSHIP_VALUES, 3);
       return T(
-        `Which matters most in a long-lasting relationship: ${items.map(en).join(", ")}? Why?`,
-        `দীর্ঘ সম্পর্কের জন্য কোনটা সবচেয়ে জরুরি: ${items.map(bn).join(", ")}? কেন?`
+        `Most important in love: ${items.map(en).join(", ")}?`,
+        `ভালোবাসায় সবচেয়ে জরুরি: ${items.map(bn).join(", ")}?`
       );
     },
   },
@@ -445,8 +460,8 @@ const FAMILIES = [
       const s = pick(SCENES);
       const sec = LEVEL_SECONDS[lv];
       return T(
-        `Act out ${en(s)} for ${sec} seconds, with no talking.`,
-        `কথা না বলে ${bnDigits(sec)} সেকেন্ড ধরে ${bn(s)}-এর অভিনয় করো।`
+        `Act out ${en(s)} for ${sec}s. No talking.`,
+        `${bnDigits(sec)} সেকেন্ড ${bn(s)}-এর অভিনয় করো। কথা নয়।`
       );
     },
   },
@@ -456,8 +471,8 @@ const FAMILIES = [
       const s = pick(SENTENCES);
       const c = pick(CHARACTERS);
       return T(
-        `Say "${en(s)}" in the voice of ${en(c)}.`,
-        `"${bn(s)}" — এই কথাটা ${bn(c)}-এর গলায় বলো।`
+        `Say "${en(s)}" like ${en(c)}.`,
+        `"${bn(s)}" — বলো ${bn(c)}-এর মতো করে।`
       );
     },
   },
@@ -467,8 +482,8 @@ const FAMILIES = [
       const p = pick(PRODUCTS);
       const sec = lv === "hard" ? 20 : 15;
       return T(
-        `Make a ${sec}-second TV ad for ${en(p)}. Be as dramatic as you can.`,
-        `${bn(p)}-এর জন্য ${bnDigits(sec)} সেকেন্ডের একটা টিভি বিজ্ঞাপন বানাও। যত নাটকীয় পারো।`
+        `Make a ${sec}s TV ad for ${en(p)}.`,
+        `${bn(p)}-এর ${bnDigits(sec)} সেকেন্ডের টিভি বিজ্ঞাপন বানাও।`
       );
     },
   },
@@ -481,7 +496,7 @@ const FAMILIES = [
       const sec = lv === "hard" ? 20 : lv === "medium" ? 25 : 20;
       const cls = thing[3] || "টি";
       return T(
-        `Name ${n} ${en(thing)} in ${sec} seconds.`,
+        `Name ${n} ${en(thing)} in ${sec}s.`,
         `${bnDigits(sec)} সেকেন্ডে ${bnDigits(n)}${cls} ${bn(thing)} বলো।`
       );
     },
@@ -491,8 +506,8 @@ const FAMILIES = [
     make: () => {
       const d = pick(DRAW_THINGS);
       return T(
-        `Draw ${en(d)} with your non-dominant hand, then show it to everyone.`,
-        `যে হাতে লেখো না সেই হাতে ${bn(d)} আঁকো, তারপর সবাইকে দেখাও।`
+        `Draw ${en(d)} with your other hand. Show it.`,
+        `অন্য হাতে ${bn(d)} আঁকো। দেখাও।`
       );
     },
   },
@@ -502,8 +517,8 @@ const FAMILIES = [
       const times = lv === "hard" ? 5 : 3;
       const twister = pick(TWISTERS);
       return T(
-        `Say this tongue twister ${times} times fast: "${twister}"`,
-        `এই টাং টুইস্টারটা দ্রুত ${bnDigits(times)} বার বলো: "${twister}"`
+        `Say it ${times} times fast: "${twister}"`,
+        `দ্রুত ${bnDigits(times)} বার বলো: "${twister}"`
       );
     },
   },
@@ -511,14 +526,14 @@ const FAMILIES = [
     id: "with-other", kind: "dare", cats: ["friendship", "funny"], levels: ["easy", "medium"], proof: "video", needsOther: true, twist: true,
     make: (lv, ctx) => {
       const opts = [
-        T(`Give ${ctx.other} the most dramatic compliment you can think of, for 15 seconds.`,
-          `${ctx.other}-কে ১৫ সেকেন্ড ধরে সবচেয়ে নাটকীয় ভঙ্গিতে প্রশংসা করো।`),
-        T(`Interview ${ctx.other} as if they are a world-famous chef. Ask three questions.`,
-          `${ctx.other}-কে বিশ্ববিখ্যাত শেফ ধরে নিয়ে তিনটা প্রশ্ন করে ইন্টারভিউ নাও।`),
-        T(`Try to make ${ctx.other} laugh within 20 seconds without touching them.`,
-          `${ctx.other}-কে না ছুঁয়ে ২০ সেকেন্ডের মধ্যে হাসানোর চেষ্টা করো।`),
-        T(`Announce ${ctx.other}'s biggest talent as if you are a stadium announcer.`,
-          `স্টেডিয়ামের ঘোষকের মতো করে ${ctx.other}-এর সবচেয়ে বড় প্রতিভাটা ঘোষণা করো।`),
+        T(`Compliment ${ctx.other} dramatically for 15s.`,
+          `${ctx.other}-কে নাটকীয়ভাবে প্রশংসা করো, ১৫ সেকেন্ড।`),
+        T(`Interview ${ctx.other} as a famous chef. 3 questions.`,
+          `${ctx.other}-কে বিখ্যাত শেফ ধরে ৩টা প্রশ্ন করো।`),
+        T(`Make ${ctx.other} laugh in 20s. No touching.`,
+          `${ctx.other}-কে ২০ সেকেন্ডে হাসাও। ছোঁয়া নয়।`),
+        T(`Announce ${ctx.other}'s talent like a stadium host.`,
+          `স্টেডিয়াম হোস্টের মতো ${ctx.other}-এর প্রতিভা ঘোষণা করো।`),
       ];
       return pick(opts);
     },
@@ -528,8 +543,8 @@ const FAMILIES = [
     make: () => {
       const m = pick(MIMICS);
       return T(
-        `Imitate ${en(m)} until someone guesses what you are.`,
-        `কেউ ধরতে না পারা পর্যন্ত ${bn(m)}-এর অনুকরণ করো।`
+        `Imitate ${en(m)} till someone guesses.`,
+        `কেউ না ধরা পর্যন্ত ${bn(m)}-এর অনুকরণ করো।`
       );
     },
   },
@@ -540,8 +555,8 @@ const FAMILIES = [
       const words = pickN(STORY_WORDS, n);
       const sec = lv === "hard" ? 40 : 30;
       return T(
-        `Tell a ${sec}-second story that includes: ${words.map(en).join(", ")}.`,
-        `${bnDigits(sec)} সেকেন্ডের একটা গল্প বলো যেখানে থাকবে: ${words.map(bn).join(", ")}।`
+        `Tell a ${sec}s story using: ${words.map(en).join(", ")}.`,
+        `${bnDigits(sec)} সেকেন্ডে গল্প বলো, এই শব্দগুলো দিয়ে: ${words.map(bn).join(", ")}।`
       );
     },
   },
@@ -550,8 +565,8 @@ const FAMILIES = [
     make: () => {
       const w = pick(NONSENSE_WORDS);
       return T(
-        `Sing the chorus of any song you like, but replace every word with "${en(w)}".`,
-        `তোমার পছন্দের যেকোনো গানের কোরাস গাও, কিন্তু প্রতিটি শব্দের জায়গায় বলো "${bn(w)}"।`
+        `Sing any chorus. Replace every word with "${en(w)}".`,
+        `যেকোনো কোরাস গাও। সব শব্দের বদলে বলো "${bn(w)}"।`
       );
     },
   },
@@ -560,8 +575,8 @@ const FAMILIES = [
     make: () => {
       const p = pick(PHOTO_PROMPTS);
       return T(
-        `Take a photo of ${en(p)} within 30 seconds and share it.`,
-        `৩০ সেকেন্ডের মধ্যে ${bn(p)}-এর একটা ছবি তুলে দেখাও।`
+        `Take a photo of ${en(p)}. You have 30s.`,
+        `${bn(p)}-এর ছবি তোলো। সময় ৩০ সেকেন্ড।`
       );
     },
   },
@@ -570,8 +585,8 @@ const FAMILIES = [
     make: () => {
       const b = pick(BELOVED);
       return T(
-        `Write and perform a two-line love poem addressed to ${en(b)}.`,
-        `${bn(b)}-কে উদ্দেশ্য করে দুই লাইনের একটা প্রেমের কবিতা লিখে আবৃত্তি করো।`
+        `Perform a 2-line love poem for ${en(b)}.`,
+        `${bn(b)}-এর জন্য ২ লাইনের প্রেমের কবিতা শোনাও।`
       );
     },
   },
@@ -580,8 +595,8 @@ const FAMILIES = [
     make: () => {
       const st = pick(MEAL_STYLES);
       return T(
-        `Describe the last thing you ate as if you were ${en(st)}.`,
-        `সর্বশেষ যা খেয়েছ সেটা বর্ণনা করো, যেন তুমি ${bn(st)}।`
+        `Describe your last meal like ${en(st)}.`,
+        `শেষ খাবারটা বর্ণনা করো ${bn(st)}-এর মতো।`
       );
     },
   },
@@ -590,8 +605,8 @@ const FAMILIES = [
     make: (lv) => {
       const n = lv === "hard" ? 7 : lv === "medium" ? 10 : 15;
       return T(
-        `Tell everyone about your day in exactly ${n} words.`,
-        `ঠিক ${bnDigits(n)}টি শব্দে সবাইকে তোমার দিনের কথা বলো।`
+        `Describe your day in exactly ${n} words.`,
+        `ঠিক ${bnDigits(n)}টি শব্দে তোমার দিনের কথা বলো।`
       );
     },
   },
@@ -599,8 +614,8 @@ const FAMILIES = [
     id: "compliments", kind: "dare", cats: ["relationship", "friendship"], levels: ["easy", "medium"], proof: "voice", needsOther: true,
     make: (lv, ctx) =>
       T(
-        `Say three sincere compliments to ${ctx.other}, one sentence each.`,
-        `${ctx.other}-কে তিনটা আন্তরিক প্রশংসা করো, প্রতিটি এক বাক্যে।`
+        `Give ${ctx.other} 3 real compliments.`,
+        `${ctx.other}-কে ৩টা সত্যিকারের প্রশংসা করো।`
       ),
   },
 ];
@@ -618,7 +633,8 @@ function hashId(text) {
  * opts: { kind, categories, difficulty ("easy"|"medium"|"hard"), player, other,
  *         excludeIds (Set), twistChance }
  * Returns { id, kind, category, difficulty, proofType, textEn, textBn, twist,
- *           twistBonus, family } or null if nothing matches.
+ *           twistBonus, family } or null if nothing matches / nothing fits
+ *           the length cap.
  */
 function generateCard(opts) {
   const {
@@ -633,7 +649,11 @@ function generateCard(opts) {
   if (atLevel.length) fams = atLevel;
   if (!fams.length) return null;
 
-  for (let attempt = 0; attempt < 8; attempt++) {
+  const cap = MAX_LEN[kind] || MAX_LEN.dare;
+  const fits = (e, b) => e.length <= cap.en && b.length <= cap.bn;
+  let dupFallback = null; // within cap but already-seen id (last resort)
+
+  for (let attempt = 0; attempt < 16; attempt++) {
     const fam = pick(fams);
     const level = fam.levels.includes(difficulty) ? difficulty : pick(fam.levels);
     const body = fam.make(level, { player, other, hasOther });
@@ -642,22 +662,26 @@ function generateCard(opts) {
     let twist = false;
     if (kind === "dare" && fam.twist && Math.random() < twistChance) {
       const tw = pick(TWISTS);
-      textEn += ` ⚡ Twist: do it ${en(tw)}.`;
-      textBn += ` ⚡ টুইস্ট: এটা করো ${bn(tw)}।`;
-      twist = true;
+      const e2 = `${textEn} ⚡ Twist: ${en(tw)}.`;
+      const b2 = `${textBn} ⚡ টুইস্ট: ${bn(tw)}।`;
+      // The twist is added only when the whole card still fits the cap.
+      if (fits(e2, b2)) { textEn = e2; textBn = b2; twist = true; }
     }
+    // Hard length guard: over-cap generations are rejected, never emitted.
+    if (!fits(textEn, textBn)) continue;
     const id = hashId(textEn);
-    if (excludeIds.has(id) && attempt < 7) continue;
     const cats = fam.cats.filter((c) => categories.includes(c));
-    return {
+    const card = {
       id, kind, family: fam.id,
       category: pick(cats.length ? cats : fam.cats),
       difficulty: level,
       proofType: fam.proof || "text",
       textEn, textBn, twist, twistBonus: twist ? TWIST_BONUS : 0,
     };
+    if (excludeIds.has(id)) { dupFallback = dupFallback || card; continue; }
+    return card;
   }
-  return null;
+  return dupFallback;
 }
 
 /** Rough count of distinct cards the generator can produce (for docs/admin). */
@@ -676,4 +700,4 @@ function estimateVariety() {
   );
 }
 
-module.exports = { generateCard, estimateVariety, FAMILIES, TWIST_BONUS };
+module.exports = { generateCard, estimateVariety, FAMILIES, TWIST_BONUS, MAX_LEN };

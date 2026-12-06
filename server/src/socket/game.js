@@ -16,11 +16,24 @@ const PROOF_PREFIX = { photo: "data:image/", video: "data:video/", voice: "data:
 // answerer pick the format themselves.
 const ANSWER_MEDIA = ["text", "photo", "video", "voice", "any"];
 
-/** Resolve the answer medium for a card being sent (client value wins when valid). */
+/**
+ * Resolve the answer medium for a card being sent (client value wins when
+ * valid). TRUTH IS TEXT ONLY (user rule, 2026-12-06): a truth card's answer
+ * medium is ALWAYS "text" — photo/video/voice formats exist for Dare only.
+ */
 function resolveMedium(medium, type, fallback) {
-  if (ANSWER_MEDIA.includes(medium)) return medium;
   if (type === "truth") return "text";
+  if (ANSWER_MEDIA.includes(medium)) return medium;
   return fallback || "any";
+}
+
+/**
+ * True when a dealer explicitly asked for a non-text format on a Truth
+ * card. That is a bypass attempt (the client only offers Text for Truth),
+ * so the send is rejected outright instead of silently downgraded.
+ */
+function truthMediumViolation(medium, type) {
+  return type === "truth" && ANSWER_MEDIA.includes(medium) && medium !== "text";
 }
 
 /** The effective answer medium of a live card (legacy cards fall back by type). */
@@ -465,6 +478,9 @@ function sendCard(io, room, user, socket, medium) {
   if (!checkDealer(room, user, socket)) return;
   const preview = g.previews.get(user.id);
   if (!preview) return fail(socket, "Generate a random card first, then send it.");
+  if (truthMediumViolation(medium, preview.type)) {
+    return fail(socket, "Truth answers are text only.");
+  }
   const fallback = preview.type === "dare" ? preview.proofType : "text";
   const answerMedium = resolveMedium(medium, preview.type, fallback);
   if (preview.questionId) g.usedIds[preview.type].add(preview.questionId);
@@ -486,6 +502,9 @@ function dealCustom(io, room, user, socket, text, medium) {
   if (!checkDealer(room, user, socket)) return;
   const clean = filterProfanity(String(text || "").trim()).slice(0, 300);
   if (clean.length < 3) return fail(socket, "Card text is too short.");
+  if (truthMediumViolation(medium, g.chosenType)) {
+    return fail(socket, "Truth answers are text only.");
+  }
   const answerMedium = resolveMedium(medium, g.chosenType, g.chosenType === "dare" ? "any" : "text");
   clearPreviews(io, room, user.id);
   g.card = {
@@ -656,6 +675,10 @@ async function submitProof(io, room, user, socket, payload) {
   if (g.phase !== "answering" || !g.card) return fail(socket, "No active card.");
   if (rejectIfWaiting(room, user, socket)) return;
   if (g.currentPlayerId !== user.id) return fail(socket, "It is not your turn.");
+  // Truth is text only — media proof for a truth turn is always rejected.
+  if (g.card.type === "truth") {
+    return fail(socket, "Truth answers are text only.");
+  }
   const medium = cardMedium(g.card);
   if (medium === "text") {
     return fail(socket, "This card must be answered with written text, not a media submission.");
