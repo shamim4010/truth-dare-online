@@ -4,13 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { FiAward, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiStar, FiTrendingUp, FiUsers, FiZap } from "react-icons/fi";
+import { FiAward, FiLayers, FiLock, FiPlay, FiPlus, FiRefreshCw, FiRotateCw, FiStar, FiUsers, FiZap } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import Avatar, { displayNameOf } from "@/components/Avatar";
 import CreateRoomModal from "@/components/CreateRoomModal";
-import ModeGrid from "@/components/ModeGrid";
 import { CrownMark } from "@/components/Logo";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
@@ -100,12 +99,8 @@ function Dashboard() {
   const [friends, setFriends] = useState([]);
   const [joinCode, setJoinCode] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
-  const [createPreset, setCreatePreset] = useState(null);
 
-  const openCreate = (preset = null) => {
-    setCreatePreset(preset);
-    setCreateOpen(true);
-  };
+  const openCreate = () => setCreateOpen(true);
 
   const loadRooms = useCallback(async () => {
     try {
@@ -139,34 +134,36 @@ function Dashboard() {
   };
 
   return (
-    <div className="space-y-6">
-      <section className="dashboard-hero dashboard-hero--art flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:gap-5 sm:px-7 sm:py-7">
-        <div className="relative z-10">
-          <p className="eyebrow mb-2">Your game space</p>
-          <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: displayNameOf(user) })}</h1>
-          <p className="mt-2 text-sm text-zinc-300">{user.stats?.coins || 0} {t("dash.coins")}</p>
-          <div className="mt-4 flex flex-wrap gap-3 sm:mt-5">
-            <button onClick={quickMatch} className="btn-primary px-6 py-3"><FiPlay /> {t("land.playNow")}</button>
-            <button onClick={() => openCreate()} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
+    <div className="space-y-5">
+      {/* Compact profile strip over the hero artwork (concept Home):
+          avatar + name/crown + level on the left, XP chip on the right,
+          one tagline line — short, so the actions below stay in view. */}
+      <section className="dashboard-hero dashboard-hero--art dashboard-hero--mini">
+        <div className="relative z-10 flex items-center gap-3">
+          <span className="profile-avatar-ring"><Avatar user={user} size={46} /></span>
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[1.05rem] font-extrabold text-white">
+              <span className="truncate">{displayNameOf(user)}</span>
+              <CrownMark size={17} className="shrink-0" />
+            </p>
+            <p className="mt-0.5 text-xs font-medium text-zinc-300">
+              {t("dash.level")} {user.stats?.level || 1} · {user.stats?.coins || 0} {t("dash.coins")}
+            </p>
           </div>
+          <span className="stat-chip ml-auto shrink-0"><FiZap size={14} aria-hidden /> <strong>{user.stats?.xp || 0}</strong> XP</span>
         </div>
-        <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]" aria-label={t("dash.yourStats")}>
-          <div className="home-stat" data-accent="gold"><span className="hs-ic" aria-hidden><FiAward size={17} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.gamesWon || 0} /></span><span className="hs-label">{t("dash.wins")}</span></div>
-          <div className="home-stat" data-accent="violet"><span className="hs-ic" aria-hidden><FiStar size={17} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.level || 1} /></span><span className="hs-label">{t("dash.level")}</span></div>
-          <div className="home-stat" data-accent="cyan"><span className="hs-ic" aria-hidden><FiZap size={17} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.xp || 0} /></span><span className="hs-label">XP</span></div>
-        </div>
+        <p className="relative z-10 mt-3 text-sm font-bold tracking-wide text-zinc-100">{t("land.heroModes")}</p>
       </section>
-      {/* Primary actions sit at the top, right under the hero, in the
-          concept's shape: two big gradient buttons (Quick Play, Create
-          Room), then join-by-code, then the Game Modes preset tiles —
-          a tile opens the create popup with that preset applied. */}
+      {/* Primary actions, concept shape: Quick Play (violet gradient),
+          Create Room (blue→violet gradient), then a compact join-by-code
+          row. Mode/difficulty picking lives only in the create modal. */}
       <section aria-label={t("dash.quickAccess")} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <button onClick={quickMatch} className="big-action btn-quick">
             <span className="ba-ic" aria-hidden><FiZap size={22} /></span>
             <span><span className="ba-title">{t("dash.quickPlay")}</span><span className="ba-sub">{t("dash.quickPlaySub")}</span></span>
           </button>
-          <button onClick={() => openCreate()} className="big-action btn-create-big">
+          <button onClick={openCreate} className="big-action btn-create-big">
             <span className="ba-ic" aria-hidden><FiPlus size={22} /></span>
             <span><span className="ba-title">{t("dash.createRoom")}</span><span className="ba-sub">{t("dash.createRoomSub")}</span></span>
           </button>
@@ -182,28 +179,15 @@ function Dashboard() {
             <FiPlay /> {t("dash.join")}
           </button>
         </div>
-        <div className="card p-4 sm:p-5">
-          <ModeGrid
-            mode={createPreset?.mode || ""}
-            difficulty={createPreset?.difficulty || ""}
-            onPick={(p) => openCreate(p)}
-          />
-        </div>
       </section>
-      <section className="grid gap-4 sm:grid-cols-3">
-        {[
-          { icon: FiTrendingUp, title: t("feat.levelUp"), body: t("feat.levelUpSub"), href: "/leaderboard", accent: "gold" },
-          { icon: FiAward, title: t("feat.tournaments"), body: t("feat.tournamentsSub"), href: "/tournaments", accent: "gold" },
-          { icon: FiUsers, title: t("feat.friends"), body: t("feat.friendsSub"), href: "/friends", accent: "violet" },
-        ].map((f) => (
-          <Link key={f.title} href={f.href} className="card card-hover feature-card block p-5 sm:p-6" data-accent={f.accent}>
-            <div className="feature-card-ic" aria-hidden>
-              <f.icon size={22} />
-            </div>
-            <h2 className="font-bold text-white">{f.title}</h2>
-            <p className="mt-1.5 text-sm leading-6 text-muted">{f.body}</p>
-          </Link>
-        ))}
+      {/* Your Stats: three small tiles with the player's real numbers. */}
+      <section aria-label={t("dash.yourStats")}>
+        <h2 className="home-section-title">{t("dash.yourStats")}</h2>
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="home-stat home-stat--sm" data-accent="gold"><span className="hs-ic" aria-hidden><FiAward size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.gamesWon || 0} /></span><span className="hs-label">{t("dash.wins")}</span></div>
+          <div className="home-stat home-stat--sm" data-accent="gold"><span className="hs-ic" aria-hidden><FiStar size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.level || 1} /></span><span className="hs-label">{t("dash.level")}</span></div>
+          <div className="home-stat home-stat--sm" data-accent="cyan"><span className="hs-ic" aria-hidden><FiZap size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.xp || 0} /></span><span className="hs-label">XP</span></div>
+        </div>
       </section>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -281,7 +265,7 @@ function Dashboard() {
           </div>
         </div>
       </div>
-      <CreateRoomModal open={createOpen} onClose={() => setCreateOpen(false)} preset={createPreset} />
+      <CreateRoomModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

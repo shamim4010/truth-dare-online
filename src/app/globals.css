@@ -1604,3 +1604,32 @@ body {
 @media (min-width: 1024px) {
   .tabbar { display: none; }
 }
+
+/* ─────────────── DASHBOARD · CONCEPT HOME ───────────────
+   The dashboard hero shrinks to a slim profile strip over the artwork
+   (concept Home screen), so Quick Play / Create Room / Your Stats all
+   land in the first viewport instead of a long stack of tall cards. */
+.dashboard-hero--mini {
+  padding: 14px 16px;
+  border-radius: 22px;
+  background-position: 74% 30%;
+}
+@media (min-width: 640px) {
+  .dashboard-hero--mini { padding: 16px 20px; }
+}
+.profile-avatar-ring {
+  display: grid; place-items: center; flex-shrink: 0;
+  padding: 2px; border-radius: 999px;
+  background: linear-gradient(140deg, var(--gold-2), var(--neon-pink) 72%);
+  box-shadow: 0 0 16px rgba(255, 46, 136, .35), inset 0 0 0 2px rgba(10, 3, 26, .55);
+}
+.home-section-title {
+  margin-bottom: 10px;
+  font-size: .98rem; font-weight: 800; letter-spacing: .01em; color: #fff;
+}
+/* Compact variant of the home stat tiles for the Your Stats row. */
+.home-stat--sm { padding: 9px 6px 8px; border-radius: 16px; }
+.home-stat--sm .hs-ic { width: 29px; height: 29px; border-radius: 10px; margin-bottom: 2px; }
+.home-stat--sm .hs-value { font-size: .98rem; }
+/* Slightly tighter big actions so buttons + join row fit the fold. */
+.big-action { min-height: 62px; padding: 12px 16px; border-radius: 18px; }
