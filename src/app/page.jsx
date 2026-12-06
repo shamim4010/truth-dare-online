@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  FiArrowRight, FiAward, FiDisc, FiLayers, FiLock, FiPlay, FiPlus,
-  FiRefreshCw, FiRotateCw, FiSmile, FiStar, FiUsers, FiZap,
+  FiArrowRight, FiAward, FiLayers, FiLock, FiPlay, FiPlus,
+  FiRefreshCw, FiRotateCw, FiSmile, FiUsers, FiZap,
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -153,28 +153,21 @@ function Dashboard() {
 
   return (
     <div className="space-y-5">
-      <section className="dashboard-hero dashboard-hero--art dashboard-hero--mini">
-        <div className="relative z-10 flex items-center gap-3">
-          <Link href="/profile" className="profile-avatar-ring shrink-0" aria-label={displayNameOf(user)}>
-            <Avatar user={user} size={46} />
-          </Link>
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[1.05rem] font-extrabold text-white">
-              <span className="truncate">{displayNameOf(user)}</span>
-              <CrownMark size={17} className="shrink-0" />
-            </p>
-            <p className="mt-0.5 text-xs font-medium text-zinc-300">
-              {t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP
-            </p>
-          </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <span className="coin-pill tnum" title={t("dash.coins")}>
-              <FiDisc size={14} className="text-[#ffd93b]" aria-hidden />
-              <strong>{(user.stats?.coins || 0).toLocaleString()}</strong>
-            </span>
+      <section className="dashboard-hero dashboard-hero--art flex flex-wrap items-center justify-between gap-5 px-5 py-6 sm:px-7 sm:py-7">
+        <div className="relative z-10">
+          <p className="eyebrow mb-2">{t("dash.gameSpace")}</p>
+          <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: displayNameOf(user) })}</h1>
+          <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · {(user.stats?.coins || 0).toLocaleString()} {t("dash.coins")}</p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button onClick={quickMatch} className="btn-primary px-6 py-3"><FiPlay /> {t("land.playNow")}</button>
+            <button onClick={() => openCreate(null)} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
           </div>
         </div>
-        <p className="relative z-10 mt-3 text-sm font-bold tracking-wide text-zinc-100">{t("land.heroModes")}</p>
+        <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.onlinePlayers === "number" ? <AnimatedNumber value={stats.onlinePlayers} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.online")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.activeRooms === "number" ? <AnimatedNumber value={stats.activeRooms} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.rooms")}</p></div>
+          <div className="stat-tile text-center"><p className="text-xl font-extrabold text-paper">{typeof stats?.gamesInProgress === "number" ? <AnimatedNumber value={stats.gamesInProgress} /> : "—"}</p><p className="mt-1 text-[11px] text-muted">{t("dash.inGame")}</p></div>
+        </div>
       </section>
 
       <section aria-label={t("dash.quickAccess")} className="space-y-3">
@@ -229,15 +222,6 @@ function Dashboard() {
               </button>
             );
           })}
-        </div>
-      </section>
-
-      <section aria-label={t("dash.yourStats")}>
-        <h2 className="home-section-title">{t("dash.yourStats")}</h2>
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="home-stat home-stat--sm" data-accent="gold"><span className="hs-ic" aria-hidden><FiAward size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.gamesWon || 0} /></span><span className="hs-label">{t("dash.wins")}</span></div>
-          <div className="home-stat home-stat--sm" data-accent="violet"><span className="hs-ic" aria-hidden><FiStar size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.level || 1} /></span><span className="hs-label">{t("dash.level")}</span></div>
-          <div className="home-stat home-stat--sm" data-accent="cyan"><span className="hs-ic" aria-hidden><FiZap size={15} /></span><span className="hs-value"><AnimatedNumber value={user.stats?.xp || 0} /></span><span className="hs-label">XP</span></div>
         </div>
       </section>
 

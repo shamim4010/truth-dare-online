@@ -73,6 +73,7 @@ export const STRINGS = {
     "strip.smoothSub": "Fast & Responsive",
     // dashboard
     "dash.hey": "Hey, {name} 👋",
+    "dash.gameSpace": "Your game space",
     "dash.level": "Level",
     "dash.wins": "wins",
     "dash.online": "online",
@@ -536,6 +537,7 @@ export const STRINGS = {
     "strip.smoothSub": "দ্রুত ও সাবলীল",
     // dashboard
     "dash.hey": "হেই, {name} 👋",
+    "dash.gameSpace": "তোমার গেম স্পেস",
     "dash.level": "লেভেল",
     "dash.wins": "জয়",
     "dash.online": "অনলাইন",
