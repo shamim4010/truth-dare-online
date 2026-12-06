@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { FiGlobe, FiLock, FiX } from "react-icons/fi";
 import ModeGrid from "@/components/ModeGrid";
 import CustomSelect from "@/components/CustomSelect";
+import { CrownMark } from "@/components/Logo";
 import NumberField from "@/components/NumberField";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
@@ -31,7 +32,7 @@ const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic
  * socket flow; on success it navigates straight into the new room, exactly
  * like the old inline dashboard form did. Rendered only while `open`.
  */
-export default function CreateRoomModal({ open, onClose }) {
+export default function CreateRoomModal({ open, onClose, preset = null }) {
   const toast = useStore((s) => s.toast);
   const t = useT();
   const router = useRouter();
@@ -42,6 +43,14 @@ export default function CreateRoomModal({ open, onClose }) {
     language: "mixed", difficulty: "mixed", turnTimerSec: 0, skipLimit: 3,
     winScore: 50, categories: [],
   });
+
+  // A Game Modes tile on the dashboard can open the popup with its
+  // intensity preset already applied (mode + difficulty pair).
+  useEffect(() => {
+    if (open && preset) {
+      setForm((f) => ({ ...f, mode: preset.mode, difficulty: preset.difficulty }));
+    }
+  }, [open, preset]);
 
   // Close on Escape and lock body scroll while the popup is up.
   useEffect(() => {
@@ -135,6 +144,9 @@ export default function CreateRoomModal({ open, onClose }) {
         aria-modal="true"
         aria-label={t("dash.createTitle")}
       >
+        <div className="crown-head" aria-hidden>
+          <CrownMark size={62} />
+        </div>
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-bold">{t("dash.createTitle")}</h2>
           <button type="button" onClick={onClose} className="btn-ghost hit-44 shrink-0" aria-label={t("common.close")}>
@@ -176,10 +188,21 @@ export default function CreateRoomModal({ open, onClose }) {
               ))}
             </div>
           </div>
-          <div>
+          <div className="sm:col-span-2 lg:col-span-3">
             <label className="label">{t("dash.mode")}</label>
-            <CustomSelect value={form.mode} onChange={(v) => setForm((f) => ({ ...f, mode: v }))}
-              options={MODES.map((m) => ({ value: m.value, label: t(m.labelKey) }))} />
+            <div className="pill-group" role="group" aria-label={t("dash.mode")}>
+              {MODES.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  aria-pressed={form.mode === m.value}
+                  onClick={() => setForm((f) => ({ ...f, mode: m.value }))}
+                  className={`pill-opt ${form.mode === m.value ? "is-active" : ""}`}
+                >
+                  {t(m.labelKey)}
+                </button>
+              ))}
+            </div>
           </div>
           <div>
             <label className="label">{t("dash.maxPlayers")}</label>
@@ -196,13 +219,24 @@ export default function CreateRoomModal({ open, onClose }) {
           </div>
           <div>
             <label className="label">{t("dash.difficulty")}</label>
-            <CustomSelect value={form.difficulty} onChange={(v) => setForm((f) => ({ ...f, difficulty: v }))}
-              options={[
+            <div className="pill-group pill-group--seg" role="group" aria-label={t("dash.difficulty")}>
+              {[
                 { value: "mixed", label: t("diff.mixed") },
                 { value: "easy", label: t("diff.easy") },
                 { value: "medium", label: t("diff.medium") },
                 { value: "hard", label: t("diff.hard") },
-              ]} />
+              ].map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={form.difficulty === o.value}
+                  onClick={() => setForm((f) => ({ ...f, difficulty: o.value }))}
+                  className={`pill-opt ${form.difficulty === o.value ? "is-active" : ""}`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div>
             <label className="label">{t("dash.turnTimer")}</label>
@@ -250,7 +284,7 @@ export default function CreateRoomModal({ open, onClose }) {
           </div>
         )}
         <div className="mt-5 flex gap-2">
-          <button onClick={createRoom} disabled={creating} className="btn-primary">
+          <button onClick={createRoom} disabled={creating} className="btn-primary btn-gold">
             {creating ? t("dash.creating") : t("dash.createEnter")}
           </button>
           <button onClick={onClose} className="btn-ghost">{t("dash.cancel")}</button>

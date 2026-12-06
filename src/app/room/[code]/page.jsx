@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   FiAward, FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiGlobe, FiLock, FiLogOut,
-  FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSettings, FiSkipForward,
+  FiHome, FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSettings, FiSkipForward, FiStar,
   FiTarget, FiTrendingUp, FiUpload, FiUsers, FiVideo, FiX, FiXCircle, FiZap,
 } from "react-icons/fi";
 import { FaCrown } from "react-icons/fa";
@@ -18,6 +18,7 @@ import Bottle from "@/components/Bottle";
 import PlayingCard from "@/components/PlayingCard";
 import Confetti from "@/components/Confetti";
 import AwardPanel from "@/components/AwardPanel";
+import { TrophyIcon } from "@/app/leaderboard/page";
 import CardMeta from "@/components/CardMeta";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { playFx } from "@/lib/fx";
@@ -688,6 +689,11 @@ export default function RoomPage() {
   const iAmSpectator = Boolean(mePlayer?.spectator);
   const iAmWaiting = Boolean(mePlayer?.waiting);
   const isHost = room.hostId === me.id;
+  // Game-end winner (from the server summary when present, else the
+  // top scorer) — drives the gold winner panel on the finished screen.
+  const finalRows = summary?.summary || [...active].sort((a, b) => b.score - a.score);
+  const winnerRow = finalRows.find((s) => s.userId === summary?.winnerId) || finalRows[0] || null;
+  const iWon = Boolean(winnerRow) && winnerRow.userId === me.id;
   const joinRequests = room.joinRequests || [];
   const myRequestPending = iAmSpectator && joinRequests.some((r) => r.userId === me.id);
   const seatFree = active.length < room.settings.maxPlayers;
@@ -1256,6 +1262,8 @@ export default function RoomPage() {
                       <span className="spin-ring spin-ring--2" />
                       <span className="spin-ring spin-ring--3" />
                     </div>
+                    <span className="spin-orbit spin-orbit--1" aria-hidden><i /></span>
+                    <span className="spin-orbit spin-orbit--2" aria-hidden><i /></span>
                     <div className="bottle-pedestal spin-board-stage">
                       <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
                     </div>
@@ -1272,7 +1280,7 @@ export default function RoomPage() {
                   <div className="mt-4 text-center">
                     {isHost ? (
                       <button onClick={() => socket.emit("game:spin")} className="btn-spin px-10 py-3.5 text-lg">
-                        <FiRotateCw /> {t("room.spinBottle")}
+                        <FiRotateCw /> {t("room.spinNow")}
                       </button>
                     ) : (
                       <p className="text-muted">{t("room.waitingSpin")}</p>
@@ -1284,10 +1292,10 @@ export default function RoomPage() {
                   <div className="mt-4 text-center">
                     {isMyTurn ? (
                       <>
-                        <p className="mb-3 font-semibold">{t("room.pickedYou")}</p>
-                        <div className="flex justify-center gap-3">
-                          <button onClick={() => socket.emit("game:choose-type", { type: "truth" })} className="btn-secondary px-8 py-3 text-lg"><FiMessageCircle /> {t("room.truth")}</button>
-                          <button onClick={() => socket.emit("game:choose-type", { type: "dare" })} className="btn-accent px-8 py-3 text-lg"><FiZap /> {t("room.dare")}</button>
+                        <p className="mb-4 font-semibold">{t("room.pickedYou")}</p>
+                        <div className="choice-orbs">
+                          <button onClick={() => socket.emit("game:choose-type", { type: "truth" })} className="choice-orb choice-orb--truth" aria-label={t("room.truth")}><FiMessageCircle size={30} /> {t("room.truth")}</button>
+                          <button onClick={() => socket.emit("game:choose-type", { type: "dare" })} className="choice-orb choice-orb--dare" aria-label={t("room.dare")}><FiZap size={30} /> {t("room.dare")}</button>
                         </div>
                       </>
                     ) : (
@@ -1653,12 +1661,25 @@ export default function RoomPage() {
             {room.status === "finished" && (
               <div className="text-center">
                 <Confetti />
-                <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex justify-center text-primary"><FiAward size={60} /></motion.div>
-                <h2 className="mt-3 text-2xl font-extrabold">
-                  {summary?.winnerId
-                    ? t("room.wins", { name: nameOf(players.find((p) => p.userId === summary.winnerId)) || "Someone" })
-                    : t("room.gameOver")}
-                </h2>
+                <div className="winner-panel">
+                  <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="winner-trophy">
+                    <TrophyIcon size={52} />
+                  </motion.div>
+                  <h2 className="winner-title">
+                    {summary?.winnerId
+                      ? (iWon
+                        ? t("room.youWin")
+                        : t("room.wins", { name: nameOf(players.find((p) => p.userId === summary.winnerId)) || "Someone" }))
+                      : t("room.gameOver")}
+                  </h2>
+                  {winnerRow && (
+                    <div className="winner-bonuses">
+                      <span className="winner-bonus"><FiStar size={14} aria-hidden /> {winnerRow.score} {t("room.pts")}</span>
+                      <span className="winner-bonus"><FiMessageCircle size={14} aria-hidden /> {winnerRow.truths} {t("room.truth")}</span>
+                      <span className="winner-bonus"><FiZap size={14} aria-hidden /> {winnerRow.dares} {t("room.dare")}</span>
+                    </div>
+                  )}
+                </div>
                 <div className="mx-auto mt-5 max-w-md space-y-2 text-left">
                   {(summary?.summary || [...active].sort((a, b) => b.score - a.score)).map((s, i) => (
                     <div key={s.userId} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-2">
@@ -1705,11 +1726,16 @@ export default function RoomPage() {
                     </div>
                   </details>
                 )}
-                {isHost && (
-                  <button onClick={() => { setSummary(null); socket.emit("game:back-to-lobby"); }} className="btn-primary mt-6">
-                    {t("room.backToLobby")}
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  {isHost && (
+                    <button onClick={() => { setSummary(null); socket.emit("game:back-to-lobby"); }} className="btn-primary btn-gold">
+                      <FiRotateCw /> {t("room.playAgain")}
+                    </button>
+                  )}
+                  <button onClick={() => router.push("/")} className="btn-ghost">
+                    <FiHome /> {t("room.backHome")}
                   </button>
-                )}
+                </div>
               </div>
             )}
           </div>

@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 
 function SettingsView() {
+  const t = useT();
   const user = useStore((s) => s.user);
   const logout = useStore((s) => s.logout);
   const toast = useStore((s) => s.toast);
@@ -64,30 +65,24 @@ function SettingsView() {
       <ExperienceCard />
       <div className="card p-6">
         <h2 className="font-bold">Preferences</h2>
-        <div className="mt-4 space-y-3">
-          <label className="flex items-center justify-between text-sm">
-            Notifications
-            <input type="checkbox" className="h-4 w-4 accent-primary"
-              checked={settings.notifications}
-              onChange={(e) => setSettings((s) => ({ ...s, notifications: e.target.checked }))} />
-          </label>
-          <label className="flex items-center justify-between text-sm">
-            Sound effects
-            <input type="checkbox" className="h-4 w-4 accent-primary"
-              checked={settings.sound}
-              onChange={(e) => setSettings((s) => ({ ...s, sound: e.target.checked }))} />
-          </label>
-          <div className="flex items-center justify-between text-sm">
-            <span>Interface language</span>
-            <div className="w-40">
-              <CustomSelect value={settings.language}
-                onChange={(v) => setSettings((s) => ({ ...s, language: v }))}
-                options={[
-                  { value: "en", label: "English" },
-                  { value: "bn", label: "বাংলা" },
-                  { value: "mixed", label: "Mixed" },
-                ]} />
-            </div>
+        <div className="mt-3 space-y-2">
+          <Toggle checked={settings.notifications}
+            onChange={(v) => setSettings((s) => ({ ...s, notifications: v }))}
+            label={t("set.notifications")} />
+          <Toggle checked={settings.sound}
+            onChange={(v) => setSettings((s) => ({ ...s, sound: v }))}
+            label={t("set.sound")} />
+        </div>
+        <div className="pref-row mt-1">
+          <span>Interface language</span>
+          <div className="w-40">
+            <CustomSelect value={settings.language}
+              onChange={(v) => setSettings((s) => ({ ...s, language: v }))}
+              options={[
+                { value: "en", label: "English" },
+                { value: "bn", label: "বাংলা" },
+                { value: "mixed", label: "Mixed" },
+              ]} />
           </div>
         </div>
         <button onClick={saveSettings} disabled={saving} className="btn-primary mt-4">Save Preferences</button>

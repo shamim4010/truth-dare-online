@@ -1365,3 +1365,242 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent; color: transparent;
 }
+
+/* ─────────────── CONCEPT 2 · MOBILE GOLD ───────────────
+   Second-generation mobile concept: a deeper violet night with nebula
+   glows, gold→orange gradient for the hero actions (Spin Now, the
+   create-room submit), a fixed bottom tab bar on mobile, pill segments
+   in the create modal, big round Truth/Dare choice orbs, orbiting
+   sparks around the bottle pedestal, a gold-trophy winner moment and
+   a true 3-up leaderboard podium. Appended last so it wins; deleting
+   this block returns the previous neon build untouched. */
+:root {
+  --gold-1: #ffe27a;
+  --gold-2: #ffb52e;
+  --gold-3: #ff7a18;
+  --gold-ink: #3a1c00;
+}
+body {
+  background-color: #0d0322;
+  background-image:
+    radial-gradient(ellipse 820px 520px at 50% -12%, rgba(147,51,234,.5), transparent 68%),
+    radial-gradient(ellipse 560px 460px at 108% 30%, rgba(255,46,136,.20), transparent 70%),
+    radial-gradient(ellipse 640px 520px at -8% 78%, rgba(45,212,238,.13), transparent 72%),
+    radial-gradient(ellipse 480px 380px at 82% 96%, rgba(255,122,24,.10), transparent 70%),
+    linear-gradient(180deg, #1a0640 0%, #0d0322 48%, #08011a 100%);
+}
+.card {
+  box-shadow: 0 20px 52px rgba(3,0,14,.55), 0 0 28px rgba(147,51,234,.14), inset 0 1px rgba(255,255,255,.07);
+}
+
+/* Gold hero action (Spin Now, create-room submit, winner accents). */
+.btn-gold {
+  color: var(--gold-ink);
+  background: linear-gradient(112deg, var(--gold-1), var(--gold-2) 52%, var(--gold-3) 125%);
+  border: 1px solid rgba(255,236,160,.65);
+  box-shadow: 0 12px 32px rgba(255,150,20,.38), 0 0 22px rgba(255,170,40,.28), inset 0 1px rgba(255,255,255,.65);
+  text-shadow: 0 1px rgba(255,255,255,.35);
+}
+.btn-gold:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 16px 38px rgba(255,150,20,.45), 0 0 28px rgba(255,170,40,.35), inset 0 1px rgba(255,255,255,.7); }
+.btn-gold:active:not(:disabled) { transform: translateY(0) scale(.97); }
+
+/* The Spin button becomes the concept's gold "Spin Now" pill. */
+.btn-spin {
+  color: var(--gold-ink);
+  background: linear-gradient(112deg, var(--gold-1), var(--gold-2) 52%, var(--gold-3) 125%);
+  border: 1px solid rgba(255,236,160,.65);
+  box-shadow: 0 14px 36px rgba(255,150,20,.42), 0 0 26px rgba(255,170,40,.3), inset 0 1px rgba(255,255,255,.65);
+  text-shadow: 0 1px rgba(255,255,255,.35);
+}
+.btn-spin:hover:not(:disabled) { box-shadow: 0 18px 42px rgba(255,150,20,.5), 0 0 34px rgba(255,170,40,.4), inset 0 1px rgba(255,255,255,.7); }
+
+/* Home big actions: Quick Play (violet) + Create Room (blue→violet). */
+.big-action {
+  display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+  min-height: 68px; padding: 14px 18px; border-radius: 20px; cursor: pointer; color: #fff;
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), filter var(--dur-fast) ease;
+}
+.big-action:active { transform: scale(.98); }
+.big-action .ba-ic {
+  display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px;
+  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3);
+  box-shadow: inset 0 1px rgba(255,255,255,.35);
+}
+.big-action .ba-title { display: block; font-weight: 850; font-size: 1.05rem; line-height: 1.15; }
+.big-action .ba-sub { display: block; margin-top: 1px; font-size: .8rem; color: rgba(255,255,255,.78); }
+.btn-quick {
+  background: linear-gradient(112deg, #a855f7, #7c3aed 55%, #ff2e88 135%);
+  border: 1px solid rgba(216,180,254,.55);
+  box-shadow: 0 14px 34px rgba(147,51,234,.45), 0 0 22px rgba(168,85,247,.3), inset 0 1px rgba(255,255,255,.4);
+}
+.btn-quick:hover { transform: translateY(-2px); filter: brightness(1.07); }
+.btn-create-big {
+  background: linear-gradient(112deg, #38bdf8, #6366f1 55%, #a855f7 125%);
+  border: 1px solid rgba(165,243,252,.5);
+  box-shadow: 0 14px 34px rgba(99,102,241,.42), 0 0 22px rgba(56,189,248,.25), inset 0 1px rgba(255,255,255,.4);
+}
+.btn-create-big:hover { transform: translateY(-2px); filter: brightness(1.07); }
+
+/* Home stat tiles (real wins / level / XP) with concept icon chips. */
+.home-stat {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+  padding: 13px 8px 11px; border-radius: 18px;
+  border: 1px solid rgba(196,141,255,.22);
+  background: linear-gradient(150deg, rgba(76,29,149,.4), rgba(16,4,36,.55));
+  box-shadow: inset 0 1px rgba(255,255,255,.06);
+}
+.home-stat .hs-ic { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 4px; border-radius: 12px; border: 1.5px solid; background: rgba(10,3,26,.35); }
+.home-stat[data-accent="gold"] .hs-ic { color: var(--gold-2); border-color: rgba(255,181,46,.55); box-shadow: 0 0 14px rgba(255,181,46,.25); }
+.home-stat[data-accent="violet"] .hs-ic { color: #c084fc; border-color: rgba(192,132,252,.55); box-shadow: 0 0 14px rgba(168,85,247,.28); }
+.home-stat[data-accent="cyan"] .hs-ic { color: var(--neon-cyan); border-color: rgba(45,212,238,.55); box-shadow: 0 0 14px rgba(45,212,238,.25); }
+.home-stat .hs-value { font-weight: 850; font-size: 1.05rem; color: #fff; line-height: 1.1; }
+.home-stat .hs-label { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* Splash crown lockup glow (landing). */
+.splash-crown { filter: drop-shadow(0 10px 30px rgba(255,181,46,.45)) drop-shadow(0 0 18px rgba(255,46,136,.25)); }
+.splash-links { display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: .95rem; }
+.splash-links a { color: #efe7ff; transition: color var(--dur-fast) ease; }
+.splash-links a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.splash-links .splash-sep { width: 1px; height: 18px; background: rgba(196,141,255,.4); }
+
+/* Pill segments (create modal mode / difficulty). */
+.pill-group { display: flex; flex-wrap: wrap; gap: 7px; }
+.pill-group--seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(10,3,26,.55); border: 1px solid rgba(196,141,255,.24); }
+.pill-opt {
+  min-height: 40px; padding: .5rem .85rem; border-radius: 999px; cursor: pointer;
+  font-size: .86rem; font-weight: 700; color: #d9c8f7; white-space: nowrap;
+  background: rgba(168,85,247,.09); border: 1px solid rgba(196,141,255,.26);
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.pill-group--seg .pill-opt { background: transparent; border-color: transparent; text-align: center; }
+.pill-opt:hover { color: #fff; border-color: rgba(255,46,136,.45); }
+.pill-group--seg .pill-opt:hover { border-color: transparent; }
+.pill-opt:active { transform: scale(.96); }
+.pill-opt.is-active {
+  color: #fff; border-color: rgba(255,170,214,.5);
+  background: linear-gradient(110deg, #ff2e88, #a855f7 130%);
+  box-shadow: 0 6px 18px rgba(255,46,136,.32), inset 0 1px rgba(255,255,255,.3);
+}
+
+/* Create modal crown header. */
+.crown-head {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
+  margin: -6px 0 14px; padding: 10px 0 2px;
+  filter: drop-shadow(0 8px 24px rgba(255,181,46,.35));
+}
+
+/* Big round Truth / Dare choice orbs. */
+.choice-orbs { display: flex; justify-content: center; gap: 26px; }
+.choice-orb {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  width: 108px; height: 108px; border-radius: 50%; cursor: pointer; color: #fff;
+  font-weight: 850; font-size: 1rem;
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), filter var(--dur-fast) ease;
+}
+.choice-orb:active { transform: scale(.94); }
+.choice-orb--truth {
+  background: radial-gradient(circle at 32% 26%, #a5f3fc, #22d3ee 52%, #0284c7 125%);
+  border: 2px solid rgba(190,245,255,.65);
+  box-shadow: 0 16px 38px rgba(34,211,238,.4), 0 0 30px rgba(34,211,238,.35), inset 0 2px rgba(255,255,255,.55), inset 0 -10px 22px rgba(2,132,199,.45);
+  text-shadow: 0 1px 8px rgba(3,80,110,.5);
+}
+.choice-orb--truth:hover { transform: translateY(-3px); filter: brightness(1.07); box-shadow: 0 20px 44px rgba(34,211,238,.48), 0 0 40px rgba(34,211,238,.45), inset 0 2px rgba(255,255,255,.6), inset 0 -10px 22px rgba(2,132,199,.45); }
+.choice-orb--dare {
+  background: radial-gradient(circle at 32% 26%, #fbcfe8, #ff2e88 52%, #a21caf 130%);
+  border: 2px solid rgba(255,170,214,.65);
+  box-shadow: 0 16px 38px rgba(255,46,136,.42), 0 0 30px rgba(255,46,136,.35), inset 0 2px rgba(255,255,255,.55), inset 0 -10px 22px rgba(162,28,175,.45);
+  text-shadow: 0 1px 8px rgba(110,0,60,.5);
+}
+.choice-orb--dare:hover { transform: translateY(-3px); filter: brightness(1.07); box-shadow: 0 20px 44px rgba(255,46,136,.5), 0 0 40px rgba(255,46,136,.45), inset 0 2px rgba(255,255,255,.6), inset 0 -10px 22px rgba(162,28,175,.45); }
+
+/* Orbiting sparks around the bottle pedestal (concept's orbiting rings). */
+.spin-orbit {
+  position: absolute; z-index: 0; left: 50%; top: 50%; pointer-events: none;
+  border-radius: 50%; border: 1.5px solid transparent;
+  transform: translate(-50%, -50%);
+}
+.spin-orbit--1 { width: min(96%, 520px); aspect-ratio: 1; border-top-color: rgba(255,181,46,.4); border-bottom-color: rgba(255,46,136,.3); }
+.spin-orbit--2 { width: min(78%, 420px); aspect-ratio: 1; border-top-color: rgba(45,212,238,.35); border-bottom-color: rgba(168,85,247,.4); }
+.spin-orbit i {
+  position: absolute; top: -5px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%;
+  background: var(--gold-2); box-shadow: 0 0 12px 3px rgba(255,181,46,.55);
+}
+.spin-orbit--2 i { background: var(--neon-cyan); box-shadow: 0 0 12px 3px rgba(45,212,238,.5); width: 7px; height: 7px; margin-left: -3.5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .spin-orbit--1 { animation: orbit-spin 14s linear infinite; }
+  .spin-orbit--2 { animation: orbit-spin-rev 10s linear infinite; }
+  .spin-board.is-spinning .spin-orbit--1 { animation-duration: 3.2s; }
+  .spin-board.is-spinning .spin-orbit--2 { animation-duration: 2.4s; }
+  @keyframes orbit-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+  @keyframes orbit-spin-rev { to { transform: translate(-50%, -50%) rotate(-360deg); } }
+}
+
+/* Winner moment: gold trophy medallion + gradient headline + bonus chips. */
+.winner-panel { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.winner-trophy {
+  display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%;
+  color: #3a2403;
+  background: radial-gradient(circle at 32% 26%, #fff3b0, #ffd93b 52%, #f59e0b 105%);
+  border: 2px solid rgba(255,236,160,.7);
+  box-shadow: 0 18px 44px rgba(255,170,20,.4), 0 0 44px rgba(255,190,40,.4), inset 0 2px rgba(255,255,255,.65), inset 0 -10px 22px rgba(217,119,6,.4);
+}
+.winner-title {
+  margin-top: 14px; font-size: clamp(1.9rem, 6vw, 2.6rem); font-weight: 900; line-height: 1.05; letter-spacing: -.01em;
+  background: linear-gradient(95deg, #fff3b0, #ffd93b 45%, #ff9d2e);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(255,170,20,.35));
+}
+.winner-bonuses { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.winner-bonus {
+  display: inline-flex; align-items: center; gap: 6px; padding: .45rem .85rem; border-radius: 999px;
+  font-size: .85rem; font-weight: 800; color: #ffe9a8;
+  background: rgba(255,190,40,.1); border: 1px solid rgba(255,217,59,.35);
+  box-shadow: inset 0 1px rgba(255,255,255,.08);
+}
+
+/* Leaderboard podium: #2 · #1 (taller, crowned) · #3 in one row. */
+.lb-podium-row { display: grid; grid-template-columns: 1fr 1.22fr 1fr; gap: 10px; align-items: end; margin-bottom: 16px; padding-top: 18px; }
+.lb-podium-row .lb-podium { height: 100%; }
+.lb-podium-row .lb-podium--first { padding-top: 30px; padding-bottom: 22px; }
+.lb-podium-crown {
+  position: absolute; top: -14px; left: 50%; transform: translateX(-50%) rotate(-4deg);
+  filter: drop-shadow(0 4px 10px rgba(255,181,46,.55));
+}
+@media (max-width: 480px) {
+  .lb-podium-row { gap: 7px; }
+  .lb-podium-row .lb-podium { padding-left: 8px; padding-right: 8px; }
+}
+
+/* Settings: concept grouped rows. */
+.pref-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 13px 2px; font-size: .95rem;
+}
+.pref-row + .pref-row { border-top: 1px solid rgba(196,141,255,.12); }
+
+/* Bottom tab bar (mobile only; hidden in rooms and on desktop). */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(16,4,38,.9); border-top: 1px solid rgba(196,141,255,.24);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 -12px 34px rgba(3,0,14,.5);
+}
+.tabbar-inner { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; max-width: 560px; margin: 0 auto; }
+.tabbar-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 7px 2px 5px; border-radius: 16px; min-height: 52px;
+  color: #b7a3e3; font-size: .64rem; font-weight: 700; letter-spacing: .02em;
+  transition: color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+.tabbar-tab:active { transform: scale(.95); }
+.tabbar-tab .tabbar-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.tabbar-tab.is-active { color: #fff; background: linear-gradient(150deg, rgba(255,46,136,.28), rgba(168,85,247,.22)); box-shadow: inset 0 0 0 1px rgba(255,170,214,.3), 0 0 16px rgba(255,46,136,.18); }
+.tabbar-tab.is-active .tabbar-dot { background: var(--gold-2); box-shadow: 0 0 8px rgba(255,181,46,.8); }
+.tabbar-spacer { height: 0; }
+@media (max-width: 1023.98px) {
+  .tabbar-spacer { height: 76px; }
+}
+@media (min-width: 1024px) {
+  .tabbar { display: none; }
+}

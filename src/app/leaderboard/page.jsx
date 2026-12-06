@@ -90,6 +90,11 @@ function Board() {
 
   const podiumCard = (row, tone) => (
     <div key={row.user.id} className={`lb-podium lb-podium--${tone} ${row.user.id === me.id ? "is-me" : ""}`}>
+      {tone === "first" && (
+        <span className="lb-podium-crown" style={{ color: "#ffb52e" }} aria-hidden>
+          <CrownIcon size={32} />
+        </span>
+      )}
       <span className="lb-medal">{row.rank}</span>
       <Avatar user={row.user} size={tone === "first" ? 56 : 44} />
       <p className="mt-2 truncate font-bold text-white">
@@ -106,17 +111,28 @@ function Board() {
 
   return (
     <div>
-      {first && (
-        <div className="lb-champion-wrap">
+      {top.length >= 3 ? (
+        /* Concept podium: #2 and #3 flank a taller, crowned #1. */
+        <div className="lb-podium-row">
+          {podiumCard(second, "second")}
           {podiumCard(first, "first")}
-          <p className="lb-champion-label">{t("lb.champion")}</p>
+          {podiumCard(third, "third")}
         </div>
-      )}
-      {(second || third) && (
-        <div className="mb-4 grid grid-cols-2 gap-3">
-          {second ? podiumCard(second, "second") : <span />}
-          {third ? podiumCard(third, "third") : <span />}
-        </div>
+      ) : (
+        <>
+          {first && (
+            <div className="lb-champion-wrap">
+              {podiumCard(first, "first")}
+              <p className="lb-champion-label">{t("lb.champion")}</p>
+            </div>
+          )}
+          {(second || third) && (
+            <div className="mb-4 grid grid-cols-2 gap-3">
+              {second ? podiumCard(second, "second") : <span />}
+              {third ? podiumCard(third, "third") : <span />}
+            </div>
+          )}
+        </>
       )}
       {myRow && (
         <div className="your-rank">
