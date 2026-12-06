@@ -137,7 +137,7 @@ function Dashboard() {
   const [joinCode, setJoinCode] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState(null); // { kind: "own" | "taken", code?, name? }
+  const [createError, setCreateError] = useState(null); // { kind: "own" | "taken" | "password", code?, name? }
   const [form, setForm] = useState({
     name: "", password: "", visibility: "public", maxPlayers: 8, mode: "classic",
     language: "mixed", difficulty: "mixed", turnTimerSec: 0, skipLimit: 3,
@@ -171,6 +171,12 @@ function Dashboard() {
       toast("Please check the room name and player limit.", "error");
       return;
     }
+    // Private rooms MUST have a password (the server rejects them
+    // without one too) — catch it here with a clear inline message.
+    if (form.visibility === "private" && !form.password.trim()) {
+      setCreateError({ kind: "password" });
+      return;
+    }
     setCreating(true);
     setCreateError(null);
     const sock = getSocket();
@@ -195,6 +201,8 @@ function Dashboard() {
         setCreateError({ kind: "own", code: res.roomCode, name: res.roomName });
       } else if (res?.errorCode === "room-name-taken") {
         setCreateError({ kind: "taken", name: res.roomName });
+      } else if (res?.errorCode === "password-required") {
+        setCreateError({ kind: "password" });
       } else toast(res?.error || "Could not create the room.", "error");
     };
     const send = () => {
@@ -273,8 +281,8 @@ function Dashboard() {
               <input className="input" maxLength={60} placeholder={t("dash.roomNamePh")} value={form.name} onChange={(e) => { set("name")(e); setCreateError(null); }} />
             </div>
             <div>
-              <label className="label">{t("dash.passwordOpt")}</label>
-              <input className="input" type="password" maxLength={40} placeholder={t("dash.passwordPh")} value={form.password} onChange={set("password")} />
+              <label className="label">{form.visibility === "private" ? t("dash.passwordReq") : t("dash.passwordOpt")}</label>
+              <input className="input" type="password" maxLength={40} placeholder={t("dash.passwordPh")} value={form.password} onChange={(e) => { set("password")(e); setCreateError(null); }} />
             </div>
             <div>
               <label className="label">{t("dash.roomType")}</label>
@@ -363,6 +371,11 @@ function Dashboard() {
           {createError?.kind === "taken" && (
             <div className="mt-4 rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm text-rose-200">
               {t("dash.errNameTaken", { name: createError.name })}
+            </div>
+          )}
+          {createError?.kind === "password" && (
+            <div className="mt-4 rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm text-rose-200">
+              {t("dash.errPasswordRequired")}
             </div>
           )}
           <div className="mt-5 flex gap-2">

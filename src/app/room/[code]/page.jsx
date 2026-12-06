@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  FiAward, FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiLock, FiLogOut,
-  FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSkipForward,
+  FiAward, FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiGlobe, FiLock, FiLogOut,
+  FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSettings, FiSkipForward,
   FiTarget, FiTrendingUp, FiUpload, FiVideo, FiX, FiXCircle, FiZap,
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
@@ -57,6 +57,47 @@ function compressImage(file) {
 }
 
 const MEDIA_MAX = { photo: 8 * 1024 * 1024, video: 20 * 1024 * 1024, voice: 8 * 1024 * 1024 };
+
+/**
+ * Numeric field that only clamps on commit (blur / Enter), never per
+ * keystroke — the same pattern as the dashboard's NumberField, duplicated
+ * here for the lobby settings editor so typing is never fought.
+ */
+function NumberField({ value, min, max, step, onCommit }) {
+  const [text, setText] = useState(String(value));
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) setText(String(value));
+  }, [value, editing]);
+  const commit = (raw) => {
+    const n = parseInt(raw, 10);
+    if (Number.isNaN(n)) {
+      setText(String(value));
+      return;
+    }
+    const clamped = Math.max(min, Math.min(max, n));
+    setText(String(clamped));
+    if (clamped !== value) onCommit(clamped);
+  };
+  return (
+    <input
+      className="input"
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={step}
+      value={text}
+      onFocus={() => setEditing(true)}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={(e) => { setEditing(false); commit(e.target.value); }}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+    />
+  );
+}
+
+const SETTING_MODES = ["classic", "friends", "party", "funny", "couples", "challenge", "random", "custom", "solo"];
+const SETTING_CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
 
 function readAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -181,6 +222,16 @@ export default function RoomPage() {
   const [reqError, setReqError] = useState("");
   const [reqNotice, setReqNotice] = useState(""); // e.g. "host declined" note in the banner
   const joinedRef = useRef(false);
+  // Mid-game join by code/invite: the join becomes a request to the
+  // host, so this client waits OUTSIDE the room until the host decides.
+  const [joinPending, setJoinPending] = useState(false);
+  const [joinDeclined, setJoinDeclined] = useState(null); // { canWatch } after a decline
+  const syncRef = useRef(null); // latest room:sync closure, used by the resync triggers
+  // Lobby settings editor (host only).
+  const [showSettings, setShowSettings] = useState(false);
+  const [settingsForm, setSettingsForm] = useState(null);
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsBusy, setSettingsBusy] = useState(false);
   // Set from the URL (?watch=1, e.g. from the Watch page) before joining:
   // watch mode joins as a spectator instead of taking a player seat.
   const watchModeRef = useRef(false);
@@ -198,6 +249,15 @@ export default function RoomPage() {
       }
       setNeedPassword(false);
       setJoinError("");
+      if (res.pending) {
+        // Mid-game join: the server turned this into a join REQUEST to
+        // the host instead of seating us. Wait outside the room; the
+        // decision arrives as room:join-decision.
+        setJoinPending(true);
+        setJoinDeclined(null);
+        toast(t("room.requestSent"), "success");
+        return;
+      }
       joinedRef.current = true;
       if (res.spectator) toast(t("room.spectatorJoin"), "info");
     });
@@ -231,9 +291,40 @@ export default function RoomPage() {
     watchModeRef.current = new URLSearchParams(window.location.search).get("watch") === "1";
     const sock = getSocket();
     setSocket(sock);
-    const onConnect = () => doEnter(sock, password);
+    // Resync: ask the server for the authoritative room state and apply
+    // it wholesale. Used on reconnects, when the tab becomes visible
+    // again, and by the periodic safety poll below — any room:update
+    // missed during a network blip self-heals here instead of leaving a
+    // stale screen that only a manual reload could fix.
+    const doSync = () => {
+      sock.emit("room:sync", { code }, (res) => {
+        if (res?.ok && res.room) {
+          setRoom(res.room);
+          return;
+        }
+        if (res?.ok && res.pending) {
+          // Our mid-game join request is still waiting on the host.
+          setJoinPending(true);
+          return;
+        }
+        // Not a member (anymore) — fall back to a fresh join/watch.
+        joinedRef.current = false;
+        doEnter(sock, password);
+      });
+    };
+    syncRef.current = doSync;
+    const onConnect = () => {
+      // The first connect joins; every REconnect resyncs instead (a
+      // full re-join would spam "joined the room" chat lines and
+      // duplicate member records for every network blip).
+      if (joinedRef.current) doSync();
+      else doEnter(sock, password);
+    };
     sock.on("connect", onConnect);
-    if (sock.connected) doEnter(sock, password);
+    if (sock.connected) {
+      if (joinedRef.current) doSync();
+      else doEnter(sock, password);
+    }
     const onUpdate = (r) => setRoom(r);
     const onSpin = (e) => {
       if (e && typeof e.spinId === "number") {
@@ -273,17 +364,30 @@ export default function RoomPage() {
       setPreview(null);
       toast(t("room.previewExpired"), "info");
     };
-    const onJoinRequest = ({ username } = {}) => {
+    const onJoinRequest = ({ username, source } = {}) => {
       // Only the host's sockets in this room ever receive this event —
       // the Accept/Decline prompt itself renders from room.joinRequests.
-      toast(t("room.joinRequestFrom", { name: username || "" }), "info");
+      toast(t(source === "code" ? "room.joinRequestFromCode" : "room.joinRequestFrom", { name: username || "" }), "info");
     };
-    const onJoinDecision = ({ accepted } = {}) => {
+    const onJoinDecision = ({ accepted, source, canWatch } = {}) => {
       // Only the requester's sockets receive this. On accept the
       // room:update right behind it flips this client into player mode.
       if (accepted) {
         setReqNotice("");
+        if (source === "code") {
+          // We were waiting OUTSIDE the room on a mid-game code join;
+          // the server has seated us and attached this socket. The sync
+          // fills in the full state + chat history.
+          setJoinPending(false);
+          setJoinDeclined(null);
+          joinedRef.current = true;
+          doSync();
+        }
         toast(t("room.requestAccepted"), "success");
+      } else if (source === "code") {
+        setJoinPending(false);
+        setJoinDeclined({ canWatch: Boolean(canWatch) });
+        toast(t("room.requestDeclinedCode"), "error");
       } else {
         setReqNotice(t("room.requestDeclined"));
         toast(t("room.requestDeclined"), "error");
@@ -305,6 +409,7 @@ export default function RoomPage() {
       // The server preserves membership if another tab is still in this room.
       if (joinedRef.current) sock.emit("room:leave");
       joinedRef.current = false;
+      if (syncRef.current === doSync) syncRef.current = null;
       sock.off("connect", onConnect);
       sock.off("room:update", onUpdate);
       sock.off("game:spin", onSpin);
@@ -320,6 +425,31 @@ export default function RoomPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, code]);
+
+  // Auto-sync safety net: when the tab becomes visible again (mobile
+  // browsers throttle or kill background sockets), resync immediately —
+  // and while in a room, poll the authoritative state every 20s so any
+  // update missed between events self-heals without a manual reload.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const sock = getSocket();
+      if (!sock.connected) {
+        // Nudge an immediate reconnect; the connect handler resyncs.
+        try { sock.connect(); } catch { /* already connecting */ }
+      } else if (joinedRef.current) {
+        syncRef.current?.();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible" && joinedRef.current) syncRef.current?.();
+    }, 20000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(id);
+    };
+  }, []);
 
   // The 500ms tick exists only to animate the turn countdown (`now` feeds
   // nothing else), so run it only while a deadline is actually on screen.
@@ -426,6 +556,44 @@ export default function RoomPage() {
     );
   }
 
+  if (joinPending && !room) {
+    // Mid-game code/invite join: our seat is a request the host must
+    // approve. Wait here — the decision arrives as room:join-decision.
+    return (
+      <div className="mx-auto max-w-sm py-16">
+        <div className="card p-6 text-center">
+          <FiClock size={34} className="mx-auto text-primary" />
+          <h2 className="mt-3 text-lg font-bold">{t("room.requestPending")}</h2>
+          <p className="mt-2 text-sm text-muted">{t("room.joinPendingNote")}</p>
+          <button className="btn-ghost mt-5 w-full" onClick={() => router.push("/")}>{t("room.back")}</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (joinDeclined && !room) {
+    return (
+      <div className="mx-auto max-w-sm py-16">
+        <div className="card p-6 text-center">
+          <p className="text-red-400">{t("room.requestDeclinedCode")}</p>
+          {joinDeclined.canWatch && (
+            <button
+              className="btn-primary mt-4 w-full"
+              onClick={() => {
+                watchModeRef.current = true;
+                setJoinDeclined(null);
+                if (socket) doWatch(socket, password);
+              }}
+            >
+              <FiEye /> {t("room.watchInstead")}
+            </button>
+          )}
+          <button className="btn-ghost mt-2 w-full" onClick={() => router.push("/")}>{t("room.back")}</button>
+        </div>
+      </div>
+    );
+  }
+
   if (!room) {
     return <LoadingScreen />;
   }
@@ -510,6 +678,78 @@ export default function RoomPage() {
     // shows the message and navigates back to the dashboard.
     socket?.emit("room:close", {}, () => {});
   };
+
+  // Lobby settings editor (host only). Opens with the room's current
+  // values; the password field starts blank — blank means "keep the
+  // current password", and removing it is an explicit toggle (public
+  // rooms only; a private room must always keep one).
+  const openSettings = () => {
+    const s = room.settings;
+    setSettingsForm({
+      name: room.name,
+      visibility: room.isPublic ? "public" : "private",
+      password: "",
+      removePassword: false,
+      mode: s.mode, language: s.language, difficulty: s.difficulty,
+      maxPlayers: s.maxPlayers, turnTimerSec: s.turnTimerSec,
+      skipLimit: s.skipLimit, winScore: s.winScore,
+      categories: [...(s.categories || [])],
+    });
+    setSettingsError("");
+    setShowSettings(true);
+  };
+
+  const saveSettings = () => {
+    if (!socket || !settingsForm || settingsBusy) return;
+    const f = settingsForm;
+    // Client-side mirror of the server rules, for instant feedback.
+    if (f.visibility === "private" && !f.password.trim() && (!room.hasPassword || f.removePassword)) {
+      setSettingsError(t("dash.errPasswordRequired"));
+      return;
+    }
+    if (f.maxPlayers < active.length) {
+      setSettingsError(t("room.errMaxBelowCount", { n: active.length }));
+      return;
+    }
+    setSettingsBusy(true);
+    setSettingsError("");
+    const payload = {
+      name: f.name.trim(),
+      settings: {
+        mode: f.mode, language: f.language, difficulty: f.difficulty,
+        categories: f.categories, maxPlayers: f.maxPlayers,
+        turnTimerSec: f.turnTimerSec, skipLimit: f.skipLimit,
+        winScore: f.winScore, isPublic: f.visibility === "public",
+      },
+    };
+    if (f.password.trim()) payload.password = f.password;
+    else if (f.removePassword) payload.password = "";
+    socket.emit("room:update-settings", payload, (res) => {
+      setSettingsBusy(false);
+      if (res?.ok) {
+        setShowSettings(false);
+        toast(t("room.settingsSaved"), "success");
+      } else if (res?.errorCode === "room-name-taken") {
+        setSettingsError(t("dash.errNameTaken", { name: res.roomName }));
+      } else if (res?.errorCode === "password-required") {
+        setSettingsError(t("dash.errPasswordRequired"));
+      } else if (res?.errorCode === "max-below-count") {
+        setSettingsError(t("room.errMaxBelowCount", { n: res.playerCount }));
+      } else {
+        setSettingsError(res?.error || "Could not update the settings.");
+      }
+    });
+  };
+
+  const setSetting = (k) => (e) => {
+    const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    setSettingsForm((f) => ({ ...f, [k]: v }));
+  };
+  const toggleSettingCat = (c) =>
+    setSettingsForm((f) => ({
+      ...f,
+      categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c],
+    }));
 
   const toggleRecording = async () => {
     if (recording) {
@@ -657,7 +897,7 @@ export default function RoomPage() {
               <div key={r.userId} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <Avatar user={r} size={28} />
-                  <p className="min-w-0 text-sm">{t("room.joinRequestFrom", { name: r.username })}</p>
+                  <p className="min-w-0 text-sm">{t(r.source === "code" ? "room.joinRequestFromCode" : "room.joinRequestFrom", { name: r.username })}</p>
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => decideJoin(r.userId, true)} className="btn-primary shrink-0 px-3 py-1.5 text-sm">
@@ -734,7 +974,125 @@ export default function RoomPage() {
                       <FiPlay /> {t("room.startGame", { ready: active.filter((p) => p.ready).length, total: active.length })}
                     </button>
                   )}
+                  {isHost && (
+                    <button onClick={openSettings} className="btn-ghost">
+                      <FiSettings /> {t("room.settingsBtn")}
+                    </button>
+                  )}
                 </div>
+
+                {isHost && showSettings && settingsForm && (
+                  <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <h3 className="font-bold">{t("room.settingsTitle")}</h3>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="label">{t("dash.roomName")}</label>
+                        <input className="input" maxLength={60} value={settingsForm.name} onChange={setSetting("name")} />
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.roomType")}</label>
+                        <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/30 p-1" role="group" aria-label={t("dash.roomType")}>
+                          {[
+                            { value: "public", icon: FiGlobe, label: t("dash.typePublic") },
+                            { value: "private", icon: FiLock, label: t("dash.typePrivate") },
+                          ].map(({ value, icon: Icon, label }) => (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-pressed={settingsForm.visibility === value}
+                              onClick={() => setSettingsForm((f) => ({ ...f, visibility: value }))}
+                              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors ${
+                                settingsForm.visibility === value ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"
+                              }`}
+                            >
+                              <Icon size={15} /> {label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <label className="label">{settingsForm.visibility === "private" ? t("dash.passwordReq") : t("dash.passwordOpt")}</label>
+                        <input
+                          className="input" type="password" maxLength={40}
+                          placeholder={room.hasPassword ? t("room.passwordKeepPh") : t("room.passwordNewPh")}
+                          value={settingsForm.password}
+                          onChange={(e) => setSettingsForm((f) => ({ ...f, password: e.target.value }))}
+                        />
+                        {room.hasPassword && <p className="mt-1 text-xs text-muted">{t("room.passwordIsSet")}</p>}
+                        {room.hasPassword && settingsForm.visibility === "public" && (
+                          <label className="mt-2 flex items-center gap-2 text-sm text-muted">
+                            <input
+                              type="checkbox"
+                              checked={settingsForm.removePassword}
+                              onChange={(e) => setSettingsForm((f) => ({ ...f, removePassword: e.target.checked }))}
+                            />
+                            {t("room.removePassword")}
+                          </label>
+                        )}
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.mode")}</label>
+                        <select className="input" value={settingsForm.mode} onChange={setSetting("mode")}>
+                          {SETTING_MODES.map((m) => <option key={m} value={m}>{t(`mode.${m}`)}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.maxPlayers")}</label>
+                        <NumberField min={Math.max(2, active.length)} max={20} value={settingsForm.maxPlayers} onCommit={(n) => setSettingsForm((f) => ({ ...f, maxPlayers: n }))} />
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.language")}</label>
+                        <select className="input" value={settingsForm.language} onChange={setSetting("language")}>
+                          <option value="mixed">{t("langOpt.mixed")}</option>
+                          <option value="en">{t("langOpt.en")}</option>
+                          <option value="bn">{t("langOpt.bn")}</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.difficulty")}</label>
+                        <select className="input" value={settingsForm.difficulty} onChange={setSetting("difficulty")}>
+                          <option value="mixed">{t("diff.mixed")}</option>
+                          <option value="easy">{t("diff.easy")}</option>
+                          <option value="medium">{t("diff.medium")}</option>
+                          <option value="hard">{t("diff.hard")}</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.turnTimer")}</label>
+                        <NumberField min={0} max={300} step={15} value={settingsForm.turnTimerSec} onCommit={(n) => setSettingsForm((f) => ({ ...f, turnTimerSec: n }))} />
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.skipLimit")}</label>
+                        <NumberField min={0} max={10} value={settingsForm.skipLimit} onCommit={(n) => setSettingsForm((f) => ({ ...f, skipLimit: n }))} />
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.pointsToWin")}</label>
+                        <select className="input" value={settingsForm.winScore} onChange={(e) => setSettingsForm((f) => ({ ...f, winScore: Number(e.target.value) }))}>
+                          {[25, 50, 75, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    {settingsForm.mode === "custom" && (
+                      <div className="mt-4">
+                        <label className="label">{t("dash.categories")}</label>
+                        <div className="flex flex-wrap gap-2">
+                          {SETTING_CATEGORIES.map((c) => (
+                            <button key={c} type="button" onClick={() => toggleSettingCat(c)}
+                              aria-pressed={settingsForm.categories.includes(c)}
+                              className={`rounded-full px-3.5 py-2 text-sm capitalize transition-all duration-200 ease-out active:scale-95 ${settingsForm.categories.includes(c) ? "bg-primary font-bold text-[#2A1500]" : "bg-white/5 text-muted hover:bg-white/10 hover:text-white"}`}>
+                              {c}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {settingsError && <p className="mt-3 text-sm text-rose-300">{settingsError}</p>}
+                    <div className="mt-4 flex gap-2">
+                      <button onClick={saveSettings} disabled={settingsBusy} className="btn-primary">{t("room.settingsSave")}</button>
+                      <button onClick={() => setShowSettings(false)} className="btn-ghost">{t("room.cancel")}</button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

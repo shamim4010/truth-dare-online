@@ -131,7 +131,8 @@ function roomView(room) {
     players,
     playerCount: players.filter((p) => !p.spectator).length,
     spectatorCount: players.filter((p) => p.spectator).length,
-    // Pending spectator join requests (public rooms only). The host's
+    // Pending join requests: spectators asking for a seat (public rooms)
+    // and mid-game code/invite joiners waiting on the host. The host's
     // client renders Accept/Decline prompts from this list; the decision
     // itself travels over room:join-decision and is validated server-side.
     joinRequests: [...(room.joinRequests ? room.joinRequests.values() : [])].map((r) => ({
@@ -140,6 +141,10 @@ function roomView(room) {
       avatarColor: r.avatarColor,
       avatarUrl: r.avatarUrl || "",
       requestedAt: r.requestedAt || 0,
+      // "watch" = spectator already in the room; "code" = mid-game join
+      // by room code/invite, not yet a member. The host prompt labels
+      // them differently; the decision flow is the same event.
+      source: r.source || "watch",
     })),
     game: g
       ? {

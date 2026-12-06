@@ -7,7 +7,16 @@ let socket = null;
 
 export function getSocket() {
   const token = getToken();
-  if (socket && socket.connected && socket.auth.token === token) return socket;
+  // Return the shared socket whenever the token matches — CONNECTED OR
+  // NOT. The previous version destroyed and recreated the socket when it
+  // was momentarily disconnected (network blip, server restart): the
+  // removeAllListeners() wiped every handler mounted pages had registered
+  // (the room page's room:update listener above all), and since those
+  // pages never re-ran their effects, their screens silently froze until
+  // a manual reload. A disconnected socket is socket.io's job to heal —
+  // it reconnects with its listeners intact. Only a token CHANGE (login /
+  // logout / account switch) justifies a fresh socket.
+  if (socket && socket.auth.token === token) return socket;
   if (socket) {
     socket.removeAllListeners();
     socket.disconnect();

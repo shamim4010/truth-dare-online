@@ -201,6 +201,16 @@ function registerSocketHandlers(io) {
       let code = roomCode();
       while (runtime.getRoom(code)) code = roomCode();
       const cleanSettings = sanitizeSettings(settings);
+      // PRIVATE rooms MUST carry a password (user rule, 2026-12-06): a
+      // private room is reached only by code/invite, so the password is
+      // its only access control. Public rooms keep the password optional.
+      if (!cleanSettings.isPublic && !password) {
+        return reply({
+          ok: false,
+          errorCode: "password-required",
+          error: "Private rooms require a password. Please set a room password.",
+        });
+      }
       const requestedName = filterProfanity(String(name || "").trim()).slice(0, 60);
       let roomName = requestedName || `${user.username}'s Room`;
       // Room names are unique among active rooms (trimmed, case-insensitive).
@@ -251,7 +261,10 @@ function registerSocketHandlers(io) {
       const room = runtime.getRoom(code);
       if (!room) return reply({ ok: false, error: "Room not found." });
       const existing = room.players.get(user.id);
+      let spectator = false;
       if (!existing) {
+        // The password check comes FIRST, in every phase: a wrong
+        // password is rejected outright and never reaches the host.
         if (room.passwordHash) {
           const ok = password ? await bcrypt.compare(String(password), room.passwordHash) : false;
           if (!ok) return reply({ ok: false, error: "Incorrect room password." });
@@ -264,26 +277,57 @@ function registerSocketHandlers(io) {
         if (gameActiveCount(room) >= room.settings.maxPlayers && room.status === "lobby") {
           return reply({ ok: false, error: "Room is full." });
         }
-      }
-      // Mid-game joins take a real seat directly when one is free (any
-      // room whose password, if one is set, was verified above) — but the
-      // new player WAITS out the live turn (watch-only; the engine's
-      // waiting flag enforces it) and enters the spin rotation from the
-      // next spin. Only a FULL public game falls back to spectating; a
-      // full private room simply refuses (no spectators exist in private
-      // mode).
-      let spectator = false;
-      if (!existing && room.status === "playing") {
-        if (gameActiveCount(room) >= room.settings.maxPlayers) {
-          if (!room.isPublic) return reply({ ok: false, error: "Room is full." });
-          spectator = true;
+        if (room.status === "playing") {
+          // MID-GAME join by code/invite (user rule, 2026-12-06): nobody
+          // walks straight into a running game. The join becomes a join
+          // REQUEST to the host — the same machinery as the Watch
+          // spectator flow (room:join-decision) — and only an accepted
+          // requester is seated, in the WAITING state until the next
+          // spin. The one exception is a FULL public game, which keeps
+          // the old fallback: the joiner lands as a spectator instead.
+          if (!room.joinRequests) room.joinRequests = new Map();
+          if (room.joinRequests.has(user.id)) {
+            return reply({ ok: true, code: room.code, pending: true });
+          }
+          if (gameActiveCount(room) >= room.settings.maxPlayers) {
+            if (!room.isPublic) return reply({ ok: false, error: "Room is full." });
+            spectator = true;
+          } else {
+            // One active room: a user already PLAYING somewhere else
+            // must leave that room first (same rule as room:request-join).
+            for (const other of runtime.allRooms()) {
+              if (other.code === room.code || !runtime.isActiveRoom(other)) continue;
+              const p = other.players.get(user.id);
+              if (p && !p.spectator) {
+                return reply({
+                  ok: false,
+                  errorCode: "playing-elsewhere",
+                  error: "You are playing in another room. Leave it before joining this one.",
+                });
+              }
+            }
+            room.joinRequests.set(user.id, {
+              userId: user.id,
+              username: user.username,
+              avatarColor: user.avatarColor,
+              avatarUrl: user.avatarUrl || "",
+              requestedAt: Date.now(),
+              source: "code",
+            });
+            // Ping the host's sockets in this room so the prompt surfaces
+            // immediately (the request list also rides along in room state).
+            for (const sid of runtime.socketsOf(room.hostId)) {
+              const hs = nsp.sockets.get(sid);
+              if (hs && hs.data.roomCode === room.code) {
+                hs.emit("room:join-request", { userId: user.id, username: user.username, source: "code" });
+              }
+            }
+            game.emitRoom(io, room);
+            return reply({ ok: true, code: room.code, pending: true });
+          }
         }
       }
       addPlayer(room, user, { spectator });
-      if (!existing && !spectator && room.status === "playing") {
-        const seated = room.players.get(user.id);
-        if (seated) seated.waiting = true;
-      }
       socket.join(room.code);
       socket.data.roomCode = room.code;
       await db.collections.roomMembers.create({
@@ -448,13 +492,14 @@ function registerSocketHandlers(io) {
           avatarColor: user.avatarColor,
           avatarUrl: user.avatarUrl || "",
           requestedAt: Date.now(),
+          source: "watch",
         });
         // Ping the host's sockets in this room so the prompt surfaces
         // immediately (the request list also rides along in room state).
         for (const sid of runtime.socketsOf(room.hostId)) {
           const hs = nsp.sockets.get(sid);
           if (hs && hs.data.roomCode === room.code) {
-            hs.emit("room:join-request", { userId: user.id, username: user.username });
+            hs.emit("room:join-request", { userId: user.id, username: user.username, source: "watch" });
           }
         }
       }
@@ -474,23 +519,28 @@ function registerSocketHandlers(io) {
       if (!room.joinRequests || !room.joinRequests.has(reqId)) {
         return reply({ ok: false, error: "That join request is no longer pending." });
       }
+      const request = room.joinRequests.get(reqId);
+      // "watch" = a spectator already in the room asking for a seat;
+      // "code" = a mid-game join by room code/invite who is NOT in the
+      // room yet and must be seated from outside on accept.
+      const source = request.source || "watch";
       const notifyRequester = (payload) => {
         for (const sid of runtime.socketsOf(reqId)) {
           const ts = nsp.sockets.get(sid);
-          if (ts && ts.data.roomCode === room.code) ts.emit("room:join-decision", payload);
+          if (!ts) continue;
+          // Skip sockets attached to a DIFFERENT room; the requester's
+          // own room-page socket (watching here, or not yet attached for
+          // a code request) always receives the decision.
+          if (ts.data.roomCode && ts.data.roomCode !== room.code) continue;
+          ts.emit("room:join-decision", payload);
         }
       };
       if (!accept) {
         room.joinRequests.delete(reqId);
-        notifyRequester({ accepted: false });
+        notifyRequester({ accepted: false, source, canWatch: room.isPublic });
         reply({ ok: true });
         game.emitRoom(io, room);
         return;
-      }
-      const target = room.players.get(reqId);
-      if (!target || !target.spectator) {
-        room.joinRequests.delete(reqId);
-        return reply({ ok: false, error: "That player is no longer watching this room." });
       }
       // Seat availability is judged at ACCEPT time: if the game filled up
       // while the request was pending, the accept fails with a clear
@@ -506,9 +556,58 @@ function registerSocketHandlers(io) {
           return reply({
             ok: false,
             errorCode: "playing-elsewhere",
-            error: `${target.username} is playing in another room.`,
+            error: `${request.username} is playing in another room.`,
           });
         }
+      }
+      if (source === "code") {
+        // Mid-game code/invite requester: not a room member yet. Seat
+        // them from the stored request snapshot and pull their sockets
+        // into the room channel so the game state reaches them.
+        const already = room.players.get(reqId);
+        if (already && !already.spectator) {
+          room.joinRequests.delete(reqId);
+          notifyRequester({ accepted: true, source });
+          return reply({ ok: true });
+        }
+        if (!runtime.isOnline(reqId)) {
+          room.joinRequests.delete(reqId);
+          return reply({ ok: false, error: "That player is no longer online." });
+        }
+        room.joinRequests.delete(reqId);
+        const seated = addPlayer(room, {
+          id: reqId,
+          username: request.username,
+          avatarColor: request.avatarColor,
+          avatarUrl: request.avatarUrl || "",
+        }, { spectator: false });
+        // Accepted while a game is running: WAITING until the next spin.
+        // Accepted in the lobby: a normal player right away.
+        seated.waiting = room.status === "playing";
+        if (room.status === "lobby") seated.ready = false;
+        for (const sid of runtime.socketsOf(reqId)) {
+          const ts = nsp.sockets.get(sid);
+          if (ts && !ts.data.roomCode) {
+            ts.join(room.code);
+            ts.data.roomCode = room.code;
+          }
+        }
+        await db.collections.roomMembers.create({
+          _id: newId(), roomCode: room.code, userId: reqId,
+          role: "player", joinedAt: Date.now(), leftAt: 0,
+        }).catch(() => {});
+        notifyRequester({ accepted: true, source });
+        reply({ ok: true });
+        const msg = await saveRoomMessage(room, null, `${seated.username} joined the game.`);
+        io.to(room.code).emit("chat:message", msg);
+        game.emitRoom(io, room);
+        void persistRoomRecord(room);
+        return;
+      }
+      const target = room.players.get(reqId);
+      if (!target || !target.spectator) {
+        room.joinRequests.delete(reqId);
+        return reply({ ok: false, error: "That player is no longer watching this room." });
       }
       room.joinRequests.delete(reqId);
       target.spectator = false;
@@ -522,7 +621,7 @@ function registerSocketHandlers(io) {
         const member = await db.collections.roomMembers.findOne({ roomCode: room.code, userId: reqId, leftAt: 0 });
         if (member) await db.collections.roomMembers.update(member.id, { role: "player" });
       } catch { /* best-effort */ }
-      notifyRequester({ accepted: true });
+      notifyRequester({ accepted: true, source });
       reply({ ok: true });
       const msg = await saveRoomMessage(room, null, `${target.username} joined the game.`);
       io.to(room.code).emit("chat:message", msg);
@@ -572,13 +671,120 @@ function registerSocketHandlers(io) {
       io.to(room.code).emit("chat:message", msg);
     });
 
-    socket.on("room:update-settings", ({ settings } = {}) => {
+    // ---------- host edits room settings from the LOBBY ----------
+    // Same fields as the create form: name, max players, turn timer,
+    // target points (winScore), skip limit, mode/language/difficulty/
+    // categories, room type (Public/Private) and the room password.
+    // Host only, lobby phase only — once the game has started the
+    // settings are locked. Validations mirror creation: name unique
+    // among active rooms, maxPlayers 2–20 and never below the current
+    // player count, and a Private room must always carry a password.
+    // Password semantics: field omitted = keep current; a non-empty
+    // string = set a new one; "" = clear it (Public rooms only — the
+    // private check below rejects a password-less private room).
+    socket.on("room:update-settings", async (payload = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
       const room = runtime.getRoom(socket.data.roomCode);
-      if (!room || room.hostId !== user.id || room.status !== "lobby") return;
-      room.settings = sanitizeSettings({ ...room.settings, ...settings });
-      room.isPublic = room.settings.isPublic;
+      if (!room) return reply({ ok: false, error: "Room not found." });
+      if (room.hostId !== user.id) {
+        return reply({ ok: false, error: "Only the host can edit room settings." });
+      }
+      if (room.status !== "lobby") {
+        return reply({
+          ok: false,
+          errorCode: "game-started",
+          error: "Room settings can only be changed in the lobby, before the game starts.",
+        });
+      }
+      const { name, password, settings } = payload || {};
+      let newName = room.name;
+      if (typeof name === "string") {
+        const requested = filterProfanity(name.trim()).slice(0, 60);
+        if (requested) {
+          const clash = runtime.activeRoomWithName(requested);
+          if (clash && clash.code !== room.code) {
+            return reply({
+              ok: false,
+              errorCode: "room-name-taken",
+              roomName: requested,
+              error: `The room name "${requested}" is already taken. Please choose another name.`,
+            });
+          }
+          newName = requested;
+        }
+      }
+      const merged = sanitizeSettings({ ...room.settings, ...(settings || {}) });
+      const seatedCount = gameActiveCount(room);
+      if (merged.maxPlayers < seatedCount) {
+        return reply({
+          ok: false,
+          errorCode: "max-below-count",
+          playerCount: seatedCount,
+          error: `Max players cannot be lower than the ${seatedCount} players already in the room.`,
+        });
+      }
+      let newHash = room.passwordHash;
+      if (password !== undefined) {
+        if (password === "" || password === null) {
+          newHash = "";
+        } else {
+          if (Buffer.byteLength(String(password), "utf8") > 72) {
+            return reply({ ok: false, error: "Room password must be 72 bytes or fewer." });
+          }
+          newHash = await bcrypt.hash(String(password), 10);
+        }
+      }
+      if (!merged.isPublic && !newHash) {
+        return reply({
+          ok: false,
+          errorCode: "password-required",
+          error: "Private rooms require a password. Please set a room password.",
+        });
+      }
+      room.name = newName;
+      room.settings = merged;
+      room.isPublic = merged.isPublic;
+      room.passwordHash = newHash;
+      reply({ ok: true });
       game.emitRoom(io, room);
       void persistRoomRecord(room);
+    });
+
+    // ---------- resync: full current room state for one socket ----------
+    // The self-healing half of the auto-sync design: after a reconnect,
+    // a tab returning to the foreground, or the client's periodic safety
+    // poll, the client asks for the authoritative room state and applies
+    // it immediately — a missed room:update during a network blip never
+    // leaves a stale screen behind. Members get the full view (and are
+    // re-attached to the room channel if a reconnect dropped them from
+    // it); a user with a pending mid-game join request gets their
+    // pending state back so their waiting UI survives a reload too.
+    socket.on("room:sync", async ({ code } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
+      const room = runtime.getRoom(code || socket.data.roomCode);
+      if (!room) return reply({ ok: false, error: "Room not found." });
+      const me = room.players.get(user.id);
+      if (!me) {
+        if (room.joinRequests && room.joinRequests.has(user.id)) {
+          return reply({ ok: true, code: room.code, pending: true });
+        }
+        return reply({ ok: false, error: "You are not in this room." });
+      }
+      const wasInChannel = socket.rooms.has(room.code);
+      const wasConnected = me.connected;
+      socket.join(room.code);
+      socket.data.roomCode = room.code;
+      me.connected = true;
+      if (!wasInChannel) {
+        // Fresh attach (e.g. just accepted from a code join request, or
+        // a reconnect that lost the channel): the chat history event
+        // lets the freshly mounted chat panel fill in.
+        socket.emit("chat:history", await roomHistory(room.code));
+      }
+      const view = runtime.roomView(room);
+      socket.emit("room:update", view);
+      reply({ ok: true, code: room.code, room: view });
+      if (!wasConnected) game.emitRoom(io, room);
     });
 
     // ---------- game actions (server-validated in game.js) ----------
