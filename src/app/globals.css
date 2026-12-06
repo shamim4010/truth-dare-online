@@ -270,3 +270,237 @@ p { text-wrap: pretty; }
 @media (hover: hover) and (pointer: fine) {
   a.room-row:hover, .room-row.is-link:hover { transform: translateY(-1px); }
 }
+
+
+/* ───────────────────── GAMING CONCEPT 02 · NEON ARENA ─────────────────────
+   Visual-only skin. Existing components, routes, data and game interactions
+   remain unchanged. One focused violet system replaces the former mixed palette.
+*/
+:root {
+  color-scheme: dark;
+  --ink: #0b0615;
+  --surface: #160d26;
+  --surface-2: #211039;
+  --paper: #f6f0ff;
+  --amber: #a855f7;
+  --ice: #c084fc;
+  --flare: #e879f9;
+  --muted: #b7a8cb;
+  --line: rgba(192,132,252,.16);
+  --panel: rgba(20,10,35,.82);
+  --ease-out: cubic-bezier(.22,1,.36,1);
+  --ease-in-out: cubic-bezier(.65,0,.35,1);
+  --dur-fast: .16s;
+  --dur: .32s;
+}
+html { background: var(--ink); }
+body {
+  color: var(--paper);
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(ellipse 780px 500px at 50% -12%, rgba(124,58,237,.23), transparent 68%),
+    radial-gradient(ellipse 560px 420px at 100% 42%, rgba(168,85,247,.08), transparent 70%),
+    radial-gradient(ellipse 520px 420px at 0% 80%, rgba(88,28,135,.10), transparent 70%);
+}
+::selection { background: rgba(168,85,247,.48); color: #fff; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline-color: #c084fc;
+}
+.skip-link { background: #c084fc; color: #10071d; }
+.glass {
+  background: rgba(17,8,30,.76);
+  border-color: rgba(192,132,252,.2);
+  box-shadow: 0 12px 36px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.045);
+}
+.card {
+  background: linear-gradient(145deg, rgba(35,17,58,.92), rgba(17,9,31,.94));
+  border: 1px solid rgba(192,132,252,.17);
+  border-radius: 20px;
+  box-shadow: 0 18px 48px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.045);
+}
+.card-hover:hover { border-color: rgba(192,132,252,.48); box-shadow: 0 20px 55px rgba(72,24,120,.22); }
+.btn-primary, .btn-secondary, .btn-ghost, .btn-accent {
+  min-height: 44px;
+  border-radius: 13px;
+  font-weight: 750;
+  letter-spacing: .01em;
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out),
+    background var(--dur-fast) ease, border-color var(--dur-fast) ease, filter var(--dur-fast) ease;
+}
+.btn-primary {
+  color: #fff;
+  background: linear-gradient(110deg,#7c3aed,#a855f7 58%,#c026d3);
+  border: 1px solid rgba(216,180,254,.35);
+  box-shadow: 0 8px 24px rgba(124,58,237,.32), inset 0 1px rgba(255,255,255,.22);
+}
+.btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(168,85,247,.42), inset 0 1px rgba(255,255,255,.25); filter: brightness(1.08); }
+.btn-primary:active:not(:disabled) { transform: translateY(0) scale(.985); }
+.btn-secondary {
+  color: #f5eaff;
+  background: rgba(168,85,247,.15);
+  border: 1px solid rgba(192,132,252,.38);
+  box-shadow: 0 6px 20px rgba(88,28,135,.15);
+}
+.btn-secondary:hover:not(:disabled) { background: rgba(168,85,247,.24); transform: translateY(-2px); }
+.btn-accent {
+  color: #fff;
+  background: linear-gradient(110deg,#9333ea,#c026d3);
+  border: 1px solid rgba(232,121,249,.38);
+  box-shadow: 0 8px 24px rgba(192,38,211,.22);
+}
+.btn-accent:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+.btn-ghost {
+  color: #e9ddf8;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(192,132,252,.22);
+}
+.btn-ghost:hover:not(:disabled) { color:#fff; background:rgba(168,85,247,.12); border-color:rgba(192,132,252,.48); }
+.input {
+  color: #f8f3ff;
+  background: rgba(8,4,16,.58);
+  border: 1px solid rgba(192,132,252,.2);
+  border-radius: 13px;
+}
+.input:hover { border-color: rgba(192,132,252,.38); }
+.input:focus { border-color:#a855f7; box-shadow:0 0 0 3px rgba(168,85,247,.17); }
+.input option { background:#1b0e2b; }
+.label { color:#dfd0f2; }
+.text-muted { color:var(--muted); }
+.eyebrow { color:#c084fc; letter-spacing:.12em; text-transform:uppercase; font-size:.72rem; font-weight:800; }
+.text-primary { color:#c084fc !important; }
+.bg-primary { background-color:#9333ea !important; }
+.border-primary, .border-primary\/30 { border-color:rgba(192,132,252,.35) !important; }
+.app-header {
+  background: rgba(10,5,19,.84);
+  border-bottom:1px solid rgba(192,132,252,.16);
+  box-shadow:0 10px 35px rgba(0,0,0,.18);
+}
+.brand-mark {
+  color:#fff;
+  background:linear-gradient(145deg,#9333ea,#c026d3);
+  border:1px solid rgba(216,180,254,.35);
+  border-radius:11px;
+  box-shadow:0 5px 18px rgba(147,51,234,.38),inset 0 1px rgba(255,255,255,.25);
+}
+.nav-link { color:#b8a7cf; border-radius:12px; }
+.nav-link:hover { color:#fff; background:rgba(168,85,247,.12); }
+.nav-link.active {
+  color:#fff;
+  background:linear-gradient(110deg,rgba(124,58,237,.34),rgba(192,38,211,.18));
+  border-color:rgba(192,132,252,.32);
+  box-shadow:inset 0 1px rgba(255,255,255,.07),0 5px 18px rgba(88,28,135,.12);
+}
+.hero-stage {
+  min-height:620px;
+  border:1px solid rgba(192,132,252,.32);
+  border-radius:28px;
+  background:
+    radial-gradient(ellipse at 72% 58%,rgba(147,51,234,.24),transparent 46%),
+    radial-gradient(ellipse at 20% 100%,rgba(88,28,135,.18),transparent 55%),
+    linear-gradient(130deg,#1b0d2d 0%,#0d0718 62%,#170923 100%);
+  box-shadow:0 30px 90px rgba(0,0,0,.46),0 0 50px rgba(124,58,237,.10),inset 0 1px rgba(255,255,255,.06);
+}
+.hero-stage::before {
+  content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.025),transparent 36%,rgba(168,85,247,.05));
+}
+.hero-copy { padding:42px 28px; }
+.hero-title {
+  color:#fff;
+  font-size:clamp(3rem,9vw,5.8rem);
+  letter-spacing:-.055em;
+  line-height:.9;
+  text-shadow:0 0 35px rgba(168,85,247,.26),0 8px 35px rgba(0,0,0,.6);
+}
+.hero-amp { color:#c084fc; text-shadow:0 0 24px rgba(192,132,252,.75); }
+.hero-fallback {
+  background:
+    radial-gradient(circle at 70% 55%,rgba(168,85,247,.28),transparent 43%),
+    radial-gradient(circle at 28% 76%,rgba(88,28,135,.2),transparent 42%);
+}
+.dashboard-hero {
+  border:1px solid rgba(192,132,252,.24);
+  background:linear-gradient(120deg,rgba(124,58,237,.16),rgba(24,12,40,.94) 58%);
+  box-shadow:0 18px 55px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.04);
+}
+.stat-tile {
+  border-color:rgba(192,132,252,.17);
+  background:linear-gradient(145deg,rgba(168,85,247,.10),rgba(255,255,255,.025));
+}
+.room-row {
+  border-color:rgba(192,132,252,.16);
+  background:rgba(255,255,255,.025);
+}
+.room-row:hover { background:rgba(168,85,247,.09); border-color:rgba(192,132,252,.42); }
+.game-stage {
+  border:1px solid rgba(192,132,252,.3);
+  border-radius:26px;
+  background:
+    radial-gradient(ellipse at 50% 12%,rgba(147,51,234,.23),transparent 55%),
+    linear-gradient(155deg,rgba(31,15,51,.98),rgba(10,5,19,.98));
+  box-shadow:0 24px 75px rgba(0,0,0,.42),0 0 42px rgba(124,58,237,.08),inset 0 1px rgba(255,255,255,.05);
+}
+.player-tile {
+  border-color:rgba(192,132,252,.16);
+  background:rgba(255,255,255,.035);
+}
+.challenge-card {
+  border:1px solid rgba(192,132,252,.34);
+  border-radius:22px;
+  color:#f8f3ff;
+  background:linear-gradient(145deg,rgba(124,58,237,.22),rgba(24,12,40,.96) 62%);
+  box-shadow:0 20px 55px rgba(0,0,0,.38),0 0 30px rgba(168,85,247,.10),inset 0 1px rgba(255,255,255,.07);
+}
+.playing-card {
+  color:#f8f3ff;
+  background:linear-gradient(155deg,#24123b,#130a21 75%);
+  border:1px solid rgba(192,132,252,.42);
+  box-shadow:0 22px 55px rgba(0,0,0,.52),0 0 28px rgba(147,51,234,.13),inset 0 1px rgba(255,255,255,.08);
+}
+.playing-card::before { border-color:rgba(216,180,254,.48); }
+.playing-card.is-truth { color:#d8b4fe; border-top:5px solid #a855f7; }
+.playing-card.is-dare { color:#f0abfc; border-top:5px solid #c026d3; }
+.playing-card > p { color:#f8f3ff; }
+.playing-card > p:first-of-type { color:#c8b7dd; }
+.auth-shell {
+  border:1px solid rgba(192,132,252,.28);
+  background:linear-gradient(145deg,rgba(35,17,58,.96),rgba(12,6,22,.98));
+  box-shadow:0 28px 90px rgba(0,0,0,.48),0 0 42px rgba(124,58,237,.09);
+}
+.auth-shell::before { background:linear-gradient(90deg,#7c3aed,#c026d3,#a855f7); }
+.award-panel {
+  border-color:rgba(192,132,252,.28);
+  background:linear-gradient(145deg,rgba(124,58,237,.17),rgba(24,12,40,.8) 60%);
+}
+.score-row.is-leader { background:rgba(168,85,247,.10); border-color:rgba(192,132,252,.28); }
+.score-row.is-turn { border-color:rgba(192,132,252,.55); box-shadow:0 0 0 3px rgba(168,85,247,.12); }
+.streak-badge { color:#f0abfc; background:rgba(192,38,211,.13); border-color:rgba(232,121,249,.28); }
+.title-chip { background:rgba(168,85,247,.07); border-color:rgba(192,132,252,.16); }
+.meta-pill { color:#e9ddf8; background:rgba(168,85,247,.12); border-color:rgba(192,132,252,.22); }
+.meta-pill-twist { color:#f0abfc; background:rgba(192,38,211,.14); border-color:rgba(232,121,249,.28); }
+.skeleton { background:rgba(192,132,252,.08); }
+.skeleton::after { background:linear-gradient(90deg,transparent,rgba(216,180,254,.12),transparent); }
+::-webkit-scrollbar-track { background:rgba(255,255,255,.025); }
+::-webkit-scrollbar-thumb { background:rgba(168,85,247,.38); }
+::-webkit-scrollbar-thumb:hover { background:rgba(192,132,252,.62); }
+.modal-backdrop { background:rgba(5,2,11,.78); }
+.toast-layer, [role="status"] { z-index:60; }
+@media (min-width:900px) {
+  .hero-copy { padding:64px 56px; max-width:48%; }
+  .hero-stage { min-height:620px; }
+}
+@media (max-width:640px) {
+  body { background-attachment:scroll; }
+  .hero-stage { min-height:570px; border-radius:22px; }
+  .hero-copy { padding:34px 22px; }
+  .hero-title { font-size:clamp(2.75rem,14vw,4.2rem); }
+  .card { border-radius:18px; }
+  .game-stage { border-radius:21px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-stage { animation: arena-arrive .75s var(--ease-out) both; }
+  .card, .stat-tile, .room-row, .player-tile, .game-stage, .auth-shell {
+    transition: border-color var(--dur) ease, box-shadow var(--dur) var(--ease-out), background var(--dur) ease, transform var(--dur) var(--ease-out);
+  }
+  @keyframes arena-arrive { from { opacity:.72; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
+}
