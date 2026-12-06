@@ -62,6 +62,7 @@ function addPlayer(room, user, { spectator = false } = {}) {
     ready: room.hostId === user.id,
     connected: true,
     spectator,
+    waiting: false,
     score: 0,
     skipsUsed: 0,
     truths: 0,
@@ -265,11 +266,12 @@ function registerSocketHandlers(io) {
         }
       }
       // Mid-game joins take a real seat directly when one is free (any
-      // room whose password, if one is set, was verified above) — the new
-      // player enters the spin rotation from the next turn and the live
-      // turn is untouched. Only a FULL public game falls back to
-      // spectating; a full private room simply refuses (no spectators
-      // exist in private mode).
+      // room whose password, if one is set, was verified above) — but the
+      // new player WAITS out the live turn (watch-only; the engine's
+      // waiting flag enforces it) and enters the spin rotation from the
+      // next spin. Only a FULL public game falls back to spectating; a
+      // full private room simply refuses (no spectators exist in private
+      // mode).
       let spectator = false;
       if (!existing && room.status === "playing") {
         if (gameActiveCount(room) >= room.settings.maxPlayers) {
@@ -278,6 +280,10 @@ function registerSocketHandlers(io) {
         }
       }
       addPlayer(room, user, { spectator });
+      if (!existing && !spectator && room.status === "playing") {
+        const seated = room.players.get(user.id);
+        if (seated) seated.waiting = true;
+      }
       socket.join(room.code);
       socket.data.roomCode = room.code;
       await db.collections.roomMembers.create({
@@ -392,13 +398,17 @@ function registerSocketHandlers(io) {
     // ---------- spectator asks to join the game (host decides) ----------
     // Joining from Watch is a REQUEST flow, never a direct promotion: a
     // spectator in a PUBLIC room sends a join request, the host Accepts or
-    // Declines it, and only an accepted requester becomes a player — from
-    // the next turn (the live turn is untouched; the engine picks each
-    // spin's target from the room's current non-spectator players). A
-    // declined requester simply stays a spectator. Private rooms have no
-    // spectators, so there is nothing to request there. The host's
-    // approval is the gate — no password is involved in this flow (a
-    // password still gates direct room:join entries, as before).
+    // Declines it, and only an accepted requester becomes a player. An
+    // accept during a running game seats them in the WAITING state: they
+    // see everything a player sees but cannot act for the rest of the live
+    // turn, and the engine activates them at the next spin (game.doSpin
+    // clears the flag before picking its target, and every gameplay gate
+    // rejects waiting players). An accept in the lobby makes them a
+    // normal player immediately. A declined requester simply stays a
+    // spectator. Private rooms have no spectators, so there is nothing to
+    // request there. The host's approval is the gate — no password is
+    // involved in this flow (a password still gates direct room:join
+    // entries, as before).
     socket.on("room:request-join", async (_payload, ack) => {
       const reply = typeof ack === "function" ? ack : () => {};
       if (roomJoinRateLimited(user.id)) {
@@ -503,6 +513,10 @@ function registerSocketHandlers(io) {
       room.joinRequests.delete(reqId);
       target.spectator = false;
       target.connected = true;
+      // Accepted while a game is running: WAITING for the rest of the live
+      // turn (see the note above room:request-join). Accepted in the
+      // lobby: no waiting — a normal player right away.
+      target.waiting = room.status === "playing";
       if (room.status === "lobby") target.ready = false;
       try {
         const member = await db.collections.roomMembers.findOne({ roomCode: room.code, userId: reqId, leftAt: 0 });

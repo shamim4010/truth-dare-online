@@ -428,8 +428,12 @@ export default function RoomPage() {
   const g = room.game;
   const players = room.players;
   const active = players.filter((p) => !p.spectator);
+  // Waiting players hold a seat but sit out the live turn (accepted
+  // mid-game) — they are not part of this turn's bottle rotation.
+  const bottlePlayers = active.filter((p) => !p.waiting);
   const mePlayer = players.find((p) => p.userId === me.id);
   const iAmSpectator = Boolean(mePlayer?.spectator);
+  const iAmWaiting = Boolean(mePlayer?.waiting);
   const isHost = room.hostId === me.id;
   const joinRequests = room.joinRequests || [];
   const myRequestPending = iAmSpectator && joinRequests.some((r) => r.userId === me.id);
@@ -633,6 +637,13 @@ export default function RoomPage() {
         </div>
       )}
 
+      {iAmWaiting && room.status === "playing" && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/[.07] px-4 py-3 text-sm text-white">
+          <FiClock size={15} className="shrink-0 text-primary" />
+          <p>{t("room.waitingNotice")}</p>
+        </div>
+      )}
+
       {isHost && joinRequests.length > 0 && (
         <div className="mb-4 rounded-xl border border-primary/30 bg-primary/[.07] px-4 py-3">
           <p className="text-sm font-bold">{t("room.joinRequestsTitle")}</p>
@@ -745,7 +756,7 @@ export default function RoomPage() {
                 </div>
 
                 {(phase === "awaitingSpin" || phase === "spinning" || phase === "chooseType" || phase === "dealing") && (
-                  <Bottle players={active} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
+                  <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
                 )}
 
                 {phase === "awaitingSpin" && (
@@ -782,6 +793,8 @@ export default function RoomPage() {
                       <LoadingCard type={g.chosenType} />
                     ) : iAmSpectator ? (
                       <p className="text-center text-muted">{t("room.spectatorDealing", { name: current?.username || "" })}</p>
+                    ) : iAmWaiting ? (
+                      <p className="text-center text-muted">{t("room.waitingDealing")}</p>
                     ) : (
                       <div className="mx-auto max-w-md text-center">
                         <p className="font-semibold">
@@ -1177,6 +1190,9 @@ export default function RoomPage() {
                     {p.username}
                     {!p.connected && <span className="text-xs text-red-400"> {t("room.offlineTag")}</span>}
                   </span>
+                  {p.waiting && (
+                    <span className="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">{t("room.waitingTag")}</span>
+                  )}
                   <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
                     <motion.div
                       className="h-full rounded-full bg-primary"

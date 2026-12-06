@@ -95,6 +95,9 @@ function playerView(p) {
     ready: p.ready,
     connected: p.connected,
     spectator: Boolean(p.spectator),
+    // Seated mid-game but sitting out the live turn; activates at the
+    // next spin (see game.js doSpin / rotationPlayers).
+    waiting: Boolean(p.waiting),
     score: p.score || 0,
     skipsUsed: p.skipsUsed || 0,
     truths: p.truths || 0,

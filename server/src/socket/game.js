@@ -115,6 +115,28 @@ function activePlayers(room) {
   return [...room.players.values()].filter((p) => !p.spectator);
 }
 
+/**
+ * Players who may take part in the LIVE turn: seated players who are not
+ * in the mid-game WAITING state. A player who gains a seat while a turn is
+ * already running (accepted join request, or a direct mid-game join) waits
+ * that turn out — they see everything a player sees, but cannot deal,
+ * answer, review or be chosen as the spin target — until doSpin clears
+ * the flag at the start of the next spin.
+ */
+function rotationPlayers(room) {
+  return [...room.players.values()].filter((p) => !p.spectator && !p.waiting);
+}
+
+/** Reject a gameplay action attempted by a waiting player. */
+function rejectIfWaiting(room, user, socket) {
+  const me = room.players.get(user.id);
+  if (me && me.waiting) {
+    fail(socket, "You're in — you'll play from the next spin.");
+    return true;
+  }
+  return false;
+}
+
 function fail(socket, message) {
   socket.emit("error:toast", { message });
 }
@@ -135,6 +157,7 @@ async function startGame(io, room, byUser, socket) {
   for (const p of players) {
     p.score = 0; p.skipsUsed = 0; p.truths = 0; p.dares = 0;
     p.streak = 0; p.bestStreak = 0; p.quickAnswers = 0;
+    p.waiting = false;
   }
   const session = await db.collections.sessions.create({
     _id: newId(),
@@ -181,7 +204,13 @@ async function startGame(io, room, byUser, socket) {
 function doSpin(io, room) {
   if (!room.game || room.status !== "playing") return;
   const g = room.game;
-  const players = activePlayers(room);
+  // A new spin ends the waiting state BEFORE the target is picked:
+  // players who gained a seat mid-game sat out only the turn that was
+  // already running, so this spin — the first one after their acceptance —
+  // already includes them as full players (spin target and dealer alike).
+  const activated = [...room.players.values()].filter((p) => p.waiting);
+  for (const p of activated) p.waiting = false;
+  const players = rotationPlayers(room);
   if (players.length === 0) return endGame(io, room, null, "abandoned");
   const connected = players.filter((p) => p.connected);
   const pool = connected.length ? connected : players;
@@ -201,6 +230,9 @@ function doSpin(io, room) {
   g.deadline = null;
   emitRoom(io, room);
   io.to(room.code).emit("game:spin", { targetId: target.userId, durationMs: 3000, spinId: g.spinId });
+  for (const p of activated) {
+    void feed(io, room, `🎉 ${p.username} is now in the game!`);
+  }
   schedule(room, () => {
     if (!room.game || room.game.phase !== "spinning") return;
     g.phase = "chooseType";
@@ -233,6 +265,7 @@ function chooseType(io, room, user, socket, type) {
   const g = room.game;
   if (!g || g.paused) return;
   if (g.phase !== "chooseType") return fail(socket, "Not the time to choose.");
+  if (rejectIfWaiting(room, user, socket)) return;
   if (g.currentPlayerId !== user.id) return fail(socket, "It is not your turn.");
   if (!["truth", "dare"].includes(type)) return fail(socket, "Invalid choice.");
   g.chosenType = type;
@@ -389,6 +422,9 @@ function checkDealer(room, user, socket) {
   // Spectators watch only — they must never deal (their previews would also
   // leak nothing, but dealing changes the game, so it is rejected here).
   if (me.spectator) { fail(socket, "Spectators cannot deal cards."); return false; }
+  // Waiting players (seated mid-game) watch this turn only — no dealing
+  // until the next spin activates them.
+  if (me.waiting) { fail(socket, "You're in — you'll play from the next spin."); return false; }
   return true;
 }
 
@@ -601,6 +637,7 @@ async function submitAnswer(io, room, user, socket, text) {
   const g = room.game;
   if (!g || g.paused) return;
   if (g.phase !== "answering" || !g.card) return fail(socket, "No active card.");
+  if (rejectIfWaiting(room, user, socket)) return;
   if (g.currentPlayerId !== user.id) return fail(socket, "It is not your turn.");
   // The dealer chose the answer medium when sending the card; a written
   // answer is only valid for "text" (or "any") cards.
@@ -617,6 +654,7 @@ async function submitProof(io, room, user, socket, payload) {
   const g = room.game;
   if (!g || g.paused) return;
   if (g.phase !== "answering" || !g.card) return fail(socket, "No active card.");
+  if (rejectIfWaiting(room, user, socket)) return;
   if (g.currentPlayerId !== user.id) return fail(socket, "It is not your turn.");
   const medium = cardMedium(g.card);
   if (medium === "text") {
@@ -660,11 +698,12 @@ async function reviewSubmission(io, room, user, socket, accept) {
   if (g.phase !== "review" || !g.submission || !g.card) {
     return fail(socket, "Nothing is waiting for review.");
   }
+  if (!room.players.has(user.id)) return fail(socket, "You are not in this room.");
+  if (room.players.get(user.id).spectator) return fail(socket, "Spectators cannot review submissions.");
+  if (room.players.get(user.id).waiting) return fail(socket, "You're in — you'll play from the next spin.");
   if (user.id !== reviewerId(room)) {
     return fail(socket, "Only the player who dealt this card can review it.");
   }
-  if (!room.players.has(user.id)) return fail(socket, "You are not in this room.");
-  if (room.players.get(user.id).spectator) return fail(socket, "Spectators cannot review submissions.");
   const answerer = room.players.get(g.currentPlayerId);
   const answererName = answerer ? answerer.username : "The player";
   const reviewer = room.players.get(user.id);
@@ -682,7 +721,7 @@ async function reviewSubmission(io, room, user, socket, accept) {
   const award = awardForAccept({
     card: g.card,
     player: answerer || { score: 0, streak: 0 },
-    players: activePlayers(room),
+    players: rotationPlayers(room),
     turnTimerSec: room.settings.turnTimerSec || 0,
     answerStartedAt: g.answerStartedAt,
     submittedAt: sub.at || Date.now(),
@@ -708,6 +747,7 @@ async function skipTurn(io, room, user, socket, { forced = false } = {}) {
   if (!forced && g.phase === "review") {
     return fail(socket, "This submission is under review — skipping is no longer possible.");
   }
+  if (!forced && rejectIfWaiting(room, user, socket)) return;
   if (!forced && g.currentPlayerId !== user.id) return fail(socket, "It is not your turn.");
   const player = room.players.get(g.currentPlayerId);
   if (!player) return;
@@ -726,6 +766,8 @@ async function endGame(io, room, winnerId, status = "finished") {
   const g = room.game;
   if (!g) return;
   clearTimeout(g.timerHandle);
+  // The match is over — nobody stays in the waiting state.
+  for (const p of room.players.values()) p.waiting = false;
   g.winnerId = winnerId;
   g.phase = "summary";
   room.status = "finished";
@@ -786,6 +828,7 @@ function backToLobby(io, room, user, socket) {
     p.score = 0; p.skipsUsed = 0; p.truths = 0; p.dares = 0;
     p.streak = 0; p.bestStreak = 0; p.quickAnswers = 0;
     if (p.spectator) p.spectator = false;
+    p.waiting = false;
   }
   emitRoom(io, room);
 }
@@ -807,7 +850,8 @@ async function onCurrentPlayerGone(io, room) {
 }
 
 module.exports = {
-  ALL_CATEGORIES, MODE_CATEGORIES, emitRoom, startGame, doSpin, requestSpin, chooseType,
+  ALL_CATEGORIES, MODE_CATEGORIES, emitRoom, activePlayers, rotationPlayers,
+  startGame, doSpin, requestSpin, chooseType,
   previewRandom, sendCard, dealCustom, submitAnswer, submitProof,
   reviewSubmission, reviewerId, skipTurn, endGame,
   backToLobby, setPaused, onCurrentPlayerGone, fail,
