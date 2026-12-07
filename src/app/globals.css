@@ -2573,3 +2573,31 @@ body:has(.room-shell)::before { content: none; }
 @media (prefers-reduced-motion: reduce) {
   .app-header { transition: none; }
 }
+
+/* ── Mobile nav-links row (restored) ──────────────────────────
+   A sideways-scrolling pill strip under the header's main row.
+   The strip scrolls itself: its scrollbar is completely hidden
+   and a soft fade at the right edge hints that more links wait
+   off-screen. The page never gains horizontal overflow from it. */
+.nav-links-row {
+  position: relative;
+  max-width: 80rem;
+  margin: 0 auto;
+}
+.nav-links-row::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 44px;
+  background: linear-gradient(90deg, transparent, rgba(21, 6, 46, .94));
+  pointer-events: none;
+}
+.nav-links-scroll {
+  display: flex; align-items: center; gap: 4px;
+  overflow-x: auto; overscroll-behavior-x: contain;
+  padding: 0 48px 10px 12px;
+  scrollbar-width: none; -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.nav-links-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.nav-links-scroll .nav-link { flex: 0 0 auto; }
+@media (min-width: 640px) {
+  .nav-links-scroll { padding-left: 16px; }
+}

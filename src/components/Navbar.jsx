@@ -205,11 +205,34 @@ export default function Navbar() {
           </button>
         </div>
       </div>
-      {/* No second pill-nav row on mobile: it overflowed with a visible
-          horizontal scrollbar at phone widths. On small screens the
-          bottom tab bar carries navigation and the header stays compact
-          (logo, language, bell, avatar, logout); the full link row
-          above only renders at lg+, where it fits. */}
+      {/* Mobile link row: the pill menu sits under the header's main
+          row and scrolls sideways inside its own strip — the strip's
+          scrollbar is fully hidden (see .nav-links-scroll in
+          globals.css) and a fade on the right edge hints that more
+          links wait off-screen, so the page itself never overflows.
+          The row is part of the header, so the auto hide/unhide
+          slides it away together with the rest of the bar. */}
+      <div className="nav-links-row lg:hidden">
+        <nav className="nav-links-scroll" aria-label="Sections">
+          {LINKS.map(({ href, labelKey, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={`nav-link ${pathname === href ? "active" : ""}`}
+            >
+              <Icon size={15} /> {t(labelKey)}
+            </Link>
+          ))}
+          {user.isAdmin && (
+            <Link
+              href="/admin"
+              className={`nav-link ${pathname === "/admin" ? "active" : ""}`}
+            >
+              <FiShield size={15} /> {t("nav.admin")}
+            </Link>
+          )}
+        </nav>
+      </div>
     </header>
   );
 }
