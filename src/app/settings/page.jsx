@@ -180,7 +180,7 @@ export default function SettingsPage() {
   const t = useT();
   return (
     <AuthGuard>
-      <div className="mx-auto max-w-3xl pg-settings">
+      <div className="mx-auto max-w-3xl">
         <div className="mb-5 flex items-center justify-between">
           <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>
             <FiArrowLeft size={18} />

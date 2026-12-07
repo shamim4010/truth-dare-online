@@ -41,7 +41,7 @@ function Landing() {
   const titleTail = ampIdx >= 0 ? rawTitle.slice(ampIdx + 1).trim() : "";
 
   return (
-    <div className="mx-auto max-w-6xl py-4 sm:py-8 pg-landing">
+    <div className="mx-auto max-w-6xl py-4 sm:py-8">
       <section className="hero-stage">
         <div className="hero-art" aria-hidden />
         <div className="hero-copy">
@@ -152,7 +152,7 @@ function Dashboard() {
   };
 
   return (
-    <div className="space-y-5 pg-dash">
+    <div className="space-y-5">
       <section className="dashboard-hero dashboard-hero--art flex flex-wrap items-center justify-between gap-5 px-5 py-6 sm:px-7 sm:py-7">
         <div className="relative z-10">
           <p className="eyebrow mb-2">{t("dash.gameSpace")}</p>

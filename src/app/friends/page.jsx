@@ -158,7 +158,7 @@ function FriendsView() {
 export default function FriendsPage() {
   return (
     <AuthGuard>
-      <div className="mx-auto max-w-3xl pg-friends">
+      <div className="mx-auto max-w-3xl">
         <h1 className="mb-1 text-2xl font-extrabold">Friends</h1>
         <p className="mb-5 text-sm text-muted">Manage friends, requests and room invites.</p>
         <FriendsView />

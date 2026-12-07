@@ -53,7 +53,7 @@ function WatchList() {
   }, [load]);
 
   return (
-    <div className="space-y-5 pg-watch">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>

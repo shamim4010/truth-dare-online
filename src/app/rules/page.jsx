@@ -9,7 +9,7 @@ const RULE_KEYS = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"];
 function Rules() {
   const t = useT();
   return (
-    <div className="mx-auto max-w-3xl pg-rules">
+    <div className="mx-auto max-w-3xl">
       <div className="mb-6 text-center">
         <div className="lb-trophy lb-trophy--head" aria-hidden>
           <FiBookOpen size={34} />

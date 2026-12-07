@@ -64,7 +64,7 @@ export default function RegisterPage() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="mx-auto max-w-md py-7 sm:py-12 pg-auth">
+    <div className="mx-auto max-w-md py-7 sm:py-12">
       <div className="auth-shell p-6 sm:p-8">
         <div className="mb-4 flex justify-center"><LogoMark size={48} /></div>
         <h1 className="text-center text-2xl font-extrabold">{t("auth.createTitle")}</h1>

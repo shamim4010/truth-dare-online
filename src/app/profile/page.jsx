@@ -266,7 +266,7 @@ function ProfileView() {
 export default function ProfilePage() {
   return (
     <AuthGuard>
-      <div className="mx-auto max-w-4xl pg-profile">
+      <div className="mx-auto max-w-4xl">
         <ProfileView />
       </div>
     </AuthGuard>

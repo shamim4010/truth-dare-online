@@ -209,7 +209,7 @@ export default function LeaderboardPage() {
   const t = useT();
   return (
     <AuthGuard>
-      <div className="mx-auto max-w-3xl pg-leaderboard">
+      <div className="mx-auto max-w-3xl">
         <div className="mb-4 flex items-center justify-between">
           <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>
             <FiArrowLeft size={18} />
