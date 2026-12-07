@@ -6,14 +6,45 @@ import Avatar, { displayNameOf } from "./Avatar";
 import { useStore } from "@/lib/store";
 
 /**
+ * Seat block geometry (px). A seat is a vertical stack: a 44px avatar, a
+ * 4px gap and a ~21px name chip (max 76px wide). The current player's
+ * block scales to 1.1 and the dealer "?" badge overhangs the avatar by
+ * ~6px, so these half-extents carry margin for both: a seat whose centre
+ * sits `radius` from the stage centre reaches at most SEAT_HALF_W
+ * sideways and SEAT_HALF_H vertically from that centre. The radius math
+ * below keeps centre + half-extent inside the stage on BOTH axes for
+ * every seat, so no avatar or chip can clip at any player count (2-12).
+ */
+const SEAT_HALF_W = 44;
+const SEAT_HALF_H = 42;
+const STAGE_PAD = 4;
+
+/**
  * Spin-the-bottle stage. The server picks the target; clients animate the
  * bottle rotating to the target's seat. Players sit evenly around a circle.
+ *
+ * The stage is a fluid square (width 100%, aspect-ratio 1) that fills its
+ * card; seat positions are computed from the stage's MEASURED size so the
+ * ring scales with the stage instead of living in a fixed 300px box.
  */
 function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
   const quality = useStore((s) => s.quality);
   const [rotation, setRotation] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
   const lastSpinRef = useRef(null);
+  const stageRef = useRef(null);
+  const [stageSize, setStageSize] = useState(340);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width;
+      if (w > 0) setStageSize(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!spinEvent) return;
@@ -42,26 +73,53 @@ function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
   const n = Math.max(players.length, 1);
   const per = 360 / n;
 
+  // Seat radius: the largest ring radius whose seats ALL stay fully
+  // inside the square stage. For each seat, its centre offset splits
+  // into x = R·sin(angle), y = -R·cos(angle); the block stays inside
+  // while |offset| + half-extent <= half-stage - pad on each axis.
+  const halfStage = stageSize / 2;
+  let radius = halfStage - STAGE_PAD - Math.min(SEAT_HALF_W, SEAT_HALF_H);
+  for (let i = 0; i < n; i++) {
+    const rad = ((i * per) * Math.PI) / 180;
+    const s = Math.abs(Math.sin(rad));
+    const c = Math.abs(Math.cos(rad));
+    if (c > 0.001) radius = Math.min(radius, (halfStage - STAGE_PAD - SEAT_HALF_H) / c);
+    if (s > 0.001) radius = Math.min(radius, (halfStage - STAGE_PAD - SEAT_HALF_W) / s);
+  }
+  radius = Math.max(radius, 0);
+  // The bottle scales gently with the stage (its art is unchanged):
+  // slightly smaller on phone-size stages so its cap clears the top
+  // seat's avatar, growing to 1.3x on wide desktop stages.
+  const bottleScale = Math.min(Math.max(stageSize / 340, 0.85), 1.3);
+
   return (
-    <div className={`relative mx-auto h-[300px] w-[300px] sm:h-[340px] sm:w-[340px] ${isSpinning ? "is-spinning" : ""}`}>
+    <div ref={stageRef} data-bottle-stage className={`relative mx-auto aspect-square w-full ${isSpinning ? "is-spinning" : ""}`}>
       <div className="bottle-2d-disc absolute inset-0 rounded-full" />
       <div className="bottle-2d-ring-in absolute inset-6 rounded-full" aria-hidden />
       {players.map((p, i) => {
         const angle = i * per;
+        const rad = (angle * Math.PI) / 180;
+        const x = radius * Math.sin(rad);
+        const y = -radius * Math.cos(rad);
         const isCurrent = p.userId === currentPlayerId;
         // The seat the bottle's BACK selected: this player deals the card.
         const isDealer = Boolean(dealerId) && p.userId === dealerId;
+        // Top-half seats flip the stack: the name chip sits on the
+        // OUTER side (away from the centre), so the side of the block
+        // facing the bottle is just the avatar — the bottle's cap then
+        // clears the seat instead of painting over its name chip.
+        const flipChip = y < -1;
         return (
           <div
             key={p.userId}
-            className="absolute left-1/2 top-1/2"
-            style={{ transform: `rotate(${angle}deg) translateY(-128px) rotate(${-angle}deg) translate(-50%, -50%)` }}
+            data-seat
+            className="absolute"
+            style={{ left: `calc(50% + ${x.toFixed(1)}px)`, top: `calc(50% + ${y.toFixed(1)}px)`, transform: "translate(-50%, -50%)" }}
           >
             <div
-              className={`flex -translate-x-1/2 flex-col items-center gap-1 transition-transform duration-300 ease-out ${
+              className={`flex ${flipChip ? "flex-col-reverse" : "flex-col"} items-center gap-1 transition-transform duration-300 ease-out ${
                 isCurrent ? "scale-110" : ""
               }`}
-              style={{ transform: "translateX(-50%)" }}
             >
               <div className={`relative rounded-full transition-shadow duration-300 ${isCurrent ? "ring-2 ring-[#ffd93b] ring-offset-2 ring-offset-bg shadow-[0_0_16px_rgba(255,217,59,0.55)]" : isDealer ? "ring-2 ring-cyan-300 shadow-[0_0_14px_rgba(34,211,238,0.6)]" : "ring-1 ring-purple-300/30"}`}>
                 <Avatar user={p} size={44} />
@@ -90,7 +148,7 @@ function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
         animate={{ rotate: rotation }}
         transition={{ duration: quality === "off" ? 0.7 : 3, ease: [0.15, 0.9, 0.25, 1] }}
       >
-        <svg width="58" height="156" viewBox="0 0 58 156" aria-label="Spinning bottle">
+        <svg width={Math.round(58 * bottleScale)} height={Math.round(156 * bottleScale)} viewBox="0 0 58 156" aria-label="Spinning bottle">
           <defs>
             <filter id="bottleNeonGlow" x="-90%" y="-30%" width="280%" height="170%">
               <feGaussianBlur stdDeviation="4" result="blur" />

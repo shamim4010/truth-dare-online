@@ -1210,7 +1210,7 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
    Appended last so it wins; deleting this block restores the prior stage. */
 .spin-board {
   position: relative; isolation: isolate; overflow: hidden;
-  border-radius: 26px; padding: 12px 6px 16px;
+  border-radius: 26px; padding: 16px 10px;
   border: 1px solid rgba(196,141,255,.16);
   background:
     radial-gradient(ellipse 90% 62% at 50% 44%, rgba(124,58,237,.28), rgba(76,29,149,.10) 55%, transparent 78%),
@@ -1230,7 +1230,7 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
 /* The circular platform: concentric neon rings + floor reflection. */
 .spin-board-disc {
   position: absolute; z-index: 0; left: 50%; top: 50%; pointer-events: none;
-  width: min(88%, 470px); aspect-ratio: 1; transform: translate(-50%, -50%);
+  width: min(calc(100% - 20px), 460px); aspect-ratio: 1; transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(circle at 50% 42%, rgba(168,85,247,.20), rgba(59,20,110,.16) 52%, rgba(20,6,44,.05) 72%, transparent 76%);
   box-shadow: 0 24px 44px rgba(5,0,16,.45), inset 0 0 60px rgba(124,58,237,.18);
@@ -1248,7 +1248,11 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
 .spin-ring--1 { inset: 5%; border-color: rgba(255,77,166,.38); }
 .spin-ring--2 { inset: 14.5%; }
 .spin-ring--3 { inset: 24%; border-color: rgba(103,232,249,.24); }
-.spin-board-stage { position: relative; z-index: 1; }
+/* The stage fills the board card (small even padding around it) and
+   stays square; the 2D board inside is width:100% + aspect-ratio:1, so
+   the ring/disc scale to the card instead of a fixed 300px box. The cap
+   matches .spin-board-disc so the decorative rings hug the board. */
+.spin-board-stage { position: relative; z-index: 1; width: 100%; max-width: 460px; margin-inline: auto; }
 /* Selected-player callout chip over the board. The text WRAPS (never
    ellipsis-truncated): on narrow screens the dealer half drops to its
    own centred line inside the pill, so the full sentence always shows. */
@@ -2758,4 +2762,32 @@ body:has(.room-shell)::before { content: none; }
   background: linear-gradient(120deg, #9333ea, #6d28d9);
   border: 1px solid rgba(233, 213, 255, .55);
   box-shadow: 0 0 18px rgba(168, 85, 247, .55), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+
+/* ─────────────── FLOATING CARD OVERLAY ───────────────
+   During the card-focused phases (dealing / answering / review) the
+   dealt card and that phase's controls float in a centred glass panel
+   over the room; the room behind is softly blurred + dimmed so the
+   card is the clear focus. Sits above the navbar (50), tab bar (55)
+   and connection banner/toasts (60 is above this — kept visible),
+   below the app modals (90) so Report / Close Room open over it.
+   Appended last so it wins; deleting this block + the overlay render
+   in the room page restores the inline phase layout. */
+.card-overlay {
+  position: fixed; inset: 0; z-index: 58;
+  display: flex; align-items: center; justify-content: center;
+  padding: 14px 12px;
+  background: rgba(12, 3, 28, .48);
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+}
+.card-overlay-panel {
+  width: 100%; max-width: 580px; max-height: 100%;
+  overflow-y: auto; overscroll-behavior: contain;
+  border-radius: 26px; padding: 22px 18px;
+  background: linear-gradient(165deg, rgba(46, 18, 88, .88), rgba(19, 6, 42, .94));
+  border: 1px solid rgba(196, 141, 255, .42);
+  box-shadow: 0 30px 70px rgba(3, 0, 12, .65), 0 0 34px rgba(147, 51, 234, .30), inset 0 1px rgba(255, 255, 255, .08);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
