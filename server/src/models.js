@@ -181,6 +181,33 @@ const DareChallenge = define("DareChallenge", {
   proofType: { type: String, enum: ["photo", "video", "voice"], default: "photo" },
 }, [{ category: 1, difficulty: 1, active: 1 }]);
 
+// Community-fed random pool (user order, 2026-12-07): a Custom card a
+// dealer deals in a PUBLIC room is captured here so future Random draws
+// can serve it back. One entry per (normalizedText, kind, language) —
+// the unique index is the production backstop for the service-level
+// dedupe in services/communityPool.js (which also dedupes against the
+// curated TruthQuestion/DareChallenge pools). `adult` is stamped from
+// the origin room's mode at capture time and is the hard segregation
+// filter at draw time: adult community cards are drawable ONLY in
+// adult rooms, and never leak into non-adult draws (and vice versa).
+const CommunityCard = define("CommunityCard", {
+  textEn: { type: String, required: true },
+  textBn: { type: String, default: "" },
+  normalizedText: { type: String, required: true },
+  kind: { type: String, enum: ["truth", "dare"], required: true },
+  category: { type: String, required: true },
+  difficulty: { type: String, enum: ["easy", "medium", "hard"], default: "medium" },
+  proofType: { type: String, default: "photo" },
+  mode: { type: String, default: "classic" },
+  language: { type: String, enum: ["en", "bn", "mixed"], default: "mixed" },
+  adult: { type: Boolean, default: false },
+  active: { type: Boolean, default: true },
+  source: { type: String, default: "community" },
+}, [
+  { key: { normalizedText: 1, kind: 1, language: 1 }, options: { unique: true } },
+  { kind: 1, adult: 1, active: 1 },
+]);
+
 const PlayerScore = define("PlayerScore", {
   sessionId: { type: String, required: true },
   userId: { type: String, required: true },
@@ -262,6 +289,7 @@ const TournamentParticipant = define("TournamentParticipant", {
 module.exports = {
   User, Guest, Profile, Friendship, Block, RoomRecord, RoomMember, Message,
   Conversation, GameSession, GameTurn, TruthQuestion, DareChallenge,
+  CommunityCard,
   PlayerScore, AchievementDef, UserAchievement, Notification, Report,
   Tournament, TournamentParticipant,
 };

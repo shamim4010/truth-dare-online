@@ -18,6 +18,15 @@
  * Content is safe and age-appropriate on purpose: nothing sexual, nothing
  * that risks injury, nothing that needs a third party's consent.
  *
+ * NORMALITY RETUNE (user order, 2026-12-07): random cards should read as
+ * NORMAL, everyday content — friends, food, phone, school/college,
+ * family, daily habits, small funny tasks. The slot banks below were
+ * pruned of their most fantastical/extreme entries (mind-reading, pet
+ * dragons, invisibility, desert-island scenarios...) in favour of
+ * ordinary daily-life material. "Hard" stays a bolder or tighter version
+ * of a NORMAL task (more items, less time, a stricter constraint) —
+ * never something extreme. Keep future bank edits inside that register.
+ *
  * ADULT MODE (user order, 2026-12-07): a separate ADULT_FAMILIES set holds
  * the flirty / romantic / daring content for the "adult" room mode (18+).
  * It is reachable ONLY when generateCard is called with { adult: true },
@@ -61,10 +70,10 @@ const WYR = [
   ["quit movies forever", "সিনেমা একদম ছাড়া"],
   ["lose your phone for a month", "এক মাস ফোন ছাড়া থাকা"],
   ["lose your voice for a week", "এক সপ্তাহ কথা বন্ধ থাকা"],
-  ["fly only 1 metre high", "মাত্র ১ মিটার উঁচুতে ওড়া"],
-  ["read minds, always on", "সবসময় মন পড়তে পারা"],
+  ["always take the stairs", "সবসময় সিঁড়ি দিয়ে ওঠা"],
+  ["never wait in a long queue", "লম্বা লাইনে কখনো দাঁড়াতে না হওয়া"],
   ["speak every language", "সব ভাষায় কথা বলা"],
-  ["talk to animals", "পশুপাখির সঙ্গে কথা বলা"],
+  ["know the lyrics to every song", "সব গানের কথা মুখস্থ থাকা"],
   ["eat your favourite food daily", "প্রতিদিন প্রিয় খাবার খাওয়া"],
   ["never eat your favourite food", "প্রিয় খাবার আর না খাওয়া"],
   ["have no electricity at home", "বাসায় বিদ্যুৎ না থাকা"],
@@ -74,15 +83,17 @@ const WYR = [
   ["be unknown but happy", "অজানা কিন্তু সুখী থাকা"],
   ["visit your childhood for a day", "একদিন ছোটবেলায় ফেরা"],
   ["see one day of your future", "ভবিষ্যতের একদিন দেখা"],
-  ["have a pause button for time", "সময়ের পজ বোতাম পাওয়া"],
-  ["unsay anything you said", "বলা কথা ফিরিয়ে নেওয়া"],
+  ["finish work one hour early daily", "প্রতিদিন এক ঘণ্টা আগে কাজ শেষ করা"],
+  ["always find the right words", "সবসময় ঠিক কথাটা খুঁজে পাওয়া"],
   ["dream job, low pay", "কম বেতনে স্বপ্নের চাকরি"],
   ["boring job, high pay", "বেশি বেতনে একঘেয়ে চাকরি"],
   ["always say what you think", "মনের কথা সবসময় বলা"],
   ["never say what you think", "মনের কথা কখনো না বলা"],
-  ["win a lottery, lose a memory", "লটারি জিতে প্রিয় স্মৃতি হারানো"],
-  ["own a tiny pet dragon", "ছোট্ট পোষা ড্রাগন রাখা"],
-  ["have a robot best friend", "রোবট বেস্ট ফ্রেন্ড পাওয়া"],
+  ["free bus rides forever", "সারাজীবন ফ্রি বাস ভ্রমণ"],
+  ["own a friendly pet cat", "বন্ধুসুলভ একটা পোষা বিড়াল রাখা"],
+  ["have a friend in every city", "প্রতিটি শহরে একজন বন্ধু থাকা"],
+  ["cook every meal yourself", "নিজের সব খাবার নিজে রান্না করা"],
+  ["wake up early without an alarm", "অ্যালার্ম ছাড়াই ভোরে ওঠা"],
   ["live in a treehouse", "গাছবাড়িতে থাকা"],
   ["live on a boat", "নৌকায় থাকা"],
   ["sing instead of speak", "কথার বদলে গান গাওয়া"],
@@ -135,17 +146,19 @@ const SCENARIOS = [
   ["stuck in a lift with a stranger", "অচেনার সঙ্গে লিফটে আটকে আছ"],
   ["get a free flight in 2 hours", "২ ঘণ্টা পর ফ্রি ফ্লাইট পেয়েছ"],
   ["only you know the WiFi password", "শুধু তুমি ওয়াইফাই পাসওয়ার্ড জানো"],
-  ["invisible for one day", "একদিনের জন্য অদৃশ্য হয়ে গেছ"],
+  ["your phone is at 2% in a new city", "নতুন শহরে ফোনের চার্জ মাত্র ২%"],
   ["in charge of school for a day", "একদিন স্কুলের দায়িত্বে আছ"],
-  ["get 10 lakh taka, spend it today", "দশ লাখ টাকা পেয়েছ, আজই খরচ করতে হবে"],
-  ["stranded on an island, 3 items only", "দ্বীপে আটকা, সঙ্গে মাত্র ৩টি জিনিস"],
-  ["wake up as your opposite self", "ঘুম ভেঙে দেখো তুমি উল্টো স্বভাবের"],
-  ["ask anyone in history one question", "ইতিহাসের কাউকে একটা প্রশ্ন করতে পারবে"],
+  ["you get a surprise day off", "হঠাৎ একদিনের ছুটি পেয়েছ"],
+  ["the power is out all evening", "সন্ধ্যা থেকে সারারাত বিদ্যুৎ নেই"],
+  ["you wake up an hour late on exam day", "পরীক্ষার দিন এক ঘণ্টা দেরিতে ঘুম ভেঙেছে"],
+  ["a younger cousin asks you for life advice", "ছোট এক কাজিন তোমার কাছে জীবনের পরামর্শ চায়"],
   ["relive one day of your life", "জীবনের একটা দিন আবার বাঁচতে পারবে"],
-  ["locked in a library all night", "সারারাত লাইব্রেরিতে আটকে আছ"],
+  ["you are cooking dinner for 8 guests tonight", "আজ রাতে ৮ জন অতিথির রান্না তোমার দায়িত্বে"],
   ["get the mic at a big wedding", "বড় বিয়েতে হঠাৎ মাইক পেয়েছ"],
   ["a famous person moves next door", "বিখ্যাত কেউ পাশের বাসায় এসেছে"],
   ["24 hours free, no phone", "২৪ ঘণ্টা ফ্রি, ফোন ছাড়া"],
+  ["you forgot a close friend's birthday", "ঘনিষ্ঠ বন্ধুর জন্মদিন ভুলে গেছ"],
+  ["your umbrella breaks in heavy rain", "প্রবল বৃষ্টিতে তোমার ছাতা ভেঙে গেছে"],
 ];
 
 const SUPERLATIVE_TRUTHS = [
@@ -159,11 +172,15 @@ const SUPERLATIVE_TRUTHS = [
   ["A lie that grew too big?", "কোন মিথ্যা অনেক বড় হয়ে গিয়েছিল?"],
   ["Bravest thing nobody knows?", "কেউ না জানা সবচেয়ে সাহসী কাজ?"],
   ["Small thing that ruins your mood?", "কোন ছোট জিনিস মন খারাপ করে দেয়?"],
+  ["Last thing you searched for on your phone?", "ফোনে শেষ কী সার্চ করেছিলে?"],
+  ["A small daily habit you never skip?", "কোন ছোট অভ্যাস তুমি কখনো বাদ দাও না?"],
+  ["Your most-used app this week?", "এই সপ্তাহে তোমার সবচেয়ে বেশি ব্যবহৃত অ্যাপ কোনটি?"],
+  ["What did you eat for breakfast today?", "আজ সকালে নাশতায় কী খেয়েছিলে?"],
 ];
 
 const MOST_LIKELY = [
   ["become famous", "বিখ্যাত হবে"], ["forget their own birthday", "নিজের জন্মদিন ভুলবে"],
-  ["start a business", "ব্যবসা শুরু করবে"], ["adopt ten cats", "দশটা বিড়াল পুষবে"],
+  ["start a business", "ব্যবসা শুরু করবে"], ["adopt a pet cat", "পোষা বিড়াল পুষবে"],
   ["laugh in a serious meeting", "গুরুত্বপূর্ণ মিটিংয়ে হাসবে"], ["win a cooking contest", "রান্নায় জিতবে"],
   ["oversleep on a big day", "বড় দিনে ঘুমিয়ে দেরি করবে"], ["get lost holding a map", "ম্যাপ হাতেও হারিয়ে যাবে"],
   ["cry at a happy movie", "খুশির সিনেমায় কাঁদবে"], ["chat with strangers on a bus", "বাসে অচেনাদের সঙ্গে গল্প করবে"],
@@ -209,7 +226,7 @@ const SCENES = [
   ["a chef in a burning kitchen (pretend)", "আগুন লাগা রান্নাঘরের শেফ (অভিনয়)"],
   ["a cricket commentator, final over", "শেষ ওভারের ক্রিকেট ধারাভাষ্যকার"],
   ["a superhero who forgot their power", "ক্ষমতা ভুলে যাওয়া সুপারহিরো"],
-  ["someone barefoot on a hot road", "গরম রাস্তায় খালি পায়ে হাঁটা লোক"],
+  ["a waiter carrying too many plates", "অনেকগুলো প্লেট হাতে নেওয়া ওয়েটার"],
   ["a very slow robot", "খুব ধীর রোবট"],
   ["a magician whose trick failed", "ম্যাজিক ফেল করা জাদুকর"],
   ["a baby tasting a lemon", "লেবু খাওয়া বাচ্চা"],
@@ -283,8 +300,8 @@ const MIMICS = [
 
 const STORY_WORDS = [
   ["mango", "আম"], ["umbrella", "ছাতা"], ["rocket", "রকেট"], ["tea", "চা"], ["thief", "চোর"],
-  ["rainbow", "রংধনু"], ["goat", "ছাগল"], ["cricket bat", "ক্রিকেট ব্যাট"], ["treasure", "গুপ্তধন"],
-  ["lighthouse", "বাতিঘর"], ["dragon", "ড্রাগন"], ["rickshaw", "রিকশা"], ["wedding", "বিয়ে"],
+  ["rainbow", "রংধনু"], ["goat", "ছাগল"], ["cricket bat", "ক্রিকেট ব্যাট"], ["notebook", "খাতা"],
+  ["lighthouse", "বাতিঘর"], ["bicycle", "সাইকেল"], ["rickshaw", "রিকশা"], ["wedding", "বিয়ে"],
   ["monsoon", "বর্ষা"], ["balloon", "বেলুন"], ["mirror", "আয়না"],
 ];
 

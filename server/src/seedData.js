@@ -46,7 +46,7 @@ const TRUTHS = {
     ["If you could invent anything, what would it be?", "যেকোনো কিছু আবিষ্কার করতে পারলে কী আবিষ্কার করতে?", "easy"],
     ["What story would you write if you became an author tomorrow?", "কাল লেখক হয়ে গেলে কোন গল্প লিখবে?", "medium"],
     ["If your life were a movie, what would the title be and who plays you?", "তোমার জীবন সিনেমা হলে নাম কী হতো এবং তোমার চরিত্রে কে অভিনয় করত?", "medium"],
-    ["Design a superpower that is useful but slightly annoying. What is it?", "এমন এক সুপারপাওয়ার ভাবো যা কাজের কিন্তু একটু বিরক্তিকর। কী সেটা?", "hard"],
+    ["What is one decision from last year you would change if you could?", "গত বছরের কোন একটি সিদ্ধান্ত বদলাতে পারলে বদলাতে?", "hard"],
   ],
   adventure: [
     ["What is the most adventurous thing you have ever done?", "তুমি করা সবচেয়ে দুঃসাহসিক কাজ কোনটি?", "easy"],

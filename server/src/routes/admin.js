@@ -11,12 +11,14 @@ const C = () => db.collections;
 router.use(requireAuth, requireAdmin);
 
 router.get("/stats", async (req, res) => {
-  const [users, guests, sessions, reportsOpen, tournaments] = await Promise.all([
+  const [users, guests, sessions, reportsOpen, tournaments, communityTruths, communityDares] = await Promise.all([
     C().users.count({}),
     C().guests.count({}),
     C().sessions.count({}),
     C().reports.count({ status: "open" }),
     C().tournaments.count({}),
+    C().communityCards.count({ kind: "truth" }),
+    C().communityCards.count({ kind: "dare" }),
   ]);
   const rooms = runtime.allRooms();
   res.json({
@@ -25,6 +27,8 @@ router.get("/stats", async (req, res) => {
     totalGames: sessions,
     openReports: reportsOpen,
     totalTournaments: tournaments,
+    // Community-fed random pool size (custom cards captured from public rooms).
+    communityPool: { truths: communityTruths, dares: communityDares, total: communityTruths + communityDares },
     onlinePlayers: runtime.userSockets.size,
     activeRooms: rooms.length,
     gamesInProgress: rooms.filter((r) => r.status === "playing").length,

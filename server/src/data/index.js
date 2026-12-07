@@ -37,6 +37,7 @@ const COLLECTIONS = {
   turns: models.GameTurn,
   truthQuestions: models.TruthQuestion,
   dareChallenges: models.DareChallenge,
+  communityCards: models.CommunityCard,
   scores: models.PlayerScore,
   achievementDefs: models.AchievementDef,
   userAchievements: models.UserAchievement,
@@ -220,7 +221,7 @@ async function migrateGuests() {
       console.log(`[db] Backfilled usernameLower on ${backfilled} account(s).`);
     }
     if (db.mode === "mongo") {
-      for (const model of [models.User, models.Guest]) {
+      for (const model of [models.User, models.Guest, models.CommunityCard]) {
         try {
           await model.createIndexes();
         } catch (err) {

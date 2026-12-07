@@ -36,6 +36,15 @@ function filterProfanity(text) {
   return String(text).replace(PROFANITY_RE, (m) => "*".repeat(Math.max(3, m.length)));
 }
 
+// Non-global twin of PROFANITY_RE for boolean checks (a /g regex is
+// stateful under .test). Used where a text must be REJECTED outright
+// rather than masked — e.g. the community random pool keeps slurs out
+// entirely instead of storing asterisked versions of them.
+const PROFANITY_TEST_RE = new RegExp(PROFANITY_RE.source, "i");
+function containsProfanity(text) {
+  return PROFANITY_TEST_RE.test(String(text || ""));
+}
+
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -122,6 +131,6 @@ function privateUser(user) {
 }
 
 module.exports = {
-  newId, roomCode, randomColor, filterProfanity, escapeRegex,
+  newId, roomCode, randomColor, filterProfanity, containsProfanity, escapeRegex,
   matches, sortDocs, publicUser, privateUser, getField,
 };

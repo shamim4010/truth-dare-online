@@ -5,6 +5,7 @@ const runtime = require("./runtime");
 const { recordGameResults } = require("../services/progression");
 const { saveRoomMessage } = require("./chat");
 const { generateCard } = require("../services/generator");
+const { captureCommunityCard, communityCandidates } = require("../services/communityPool");
 const { awardForAccept, awardForSkip, computeTitles } = require("../services/scoring");
 const config = require("../config");
 
@@ -512,6 +513,12 @@ function chooseType(io, room, user, socket, type) {
 // come from the curated pool). Generated cards are fresh and can name players.
 const GENERATED_SHARE = 0.7;
 
+// Of the pool draws, the share that serves a community-fed card (custom
+// cards captured from public rooms — see services/communityPool.js) when
+// a fresh one is available. Modest on purpose: the curated pool stays
+// the backbone, community cards season it.
+const COMMUNITY_SHARE = 0.35;
+
 function weightedPick(weights) {
   const entries = Object.entries(weights).filter(([, w]) => w > 0);
   const total = entries.reduce((sum, [, w]) => sum + w, 0);
@@ -606,15 +613,28 @@ async function drawFromPool(room, kind, extraExclude) {
   const fromPool = async () => {
     const coll = kind === "truth" ? db.collections.truthQuestions : db.collections.dareChallenges;
     let pool = (await coll.find({ active: true, adult: adultMode })).filter((c) => cats.includes(c.category));
-    if (!pool.length) return null;
+    // Community-fed cards (custom cards captured from public rooms) draw
+    // alongside the curated pool under the same adult/language/category
+    // discipline — see services/communityPool.js.
+    const community = await communityCandidates({ kind, adult: adultMode, lang, cats });
+    if (!pool.length && !community.length) return null;
     // Prefer the rotated category and target difficulty, relaxing if empty.
     const narrow = (list, pred) => { const x = list.filter(pred); return x.length ? x : list; };
     pool = narrow(pool, (c) => c.category === category);
     pool = narrow(pool, (c) => c.difficulty === difficulty);
     let fresh = pool.filter((c) => !exclude.has(c.id));
     if (!fresh.length) fresh = pool.filter((c) => !used.has(c.id));
-    if (!fresh.length) { used.clear(); fresh = pool; }
-    const card = fresh[crypto.randomInt(0, fresh.length)];
+    if (!fresh.length && pool.length) { used.clear(); fresh = pool; }
+    let commFresh = community.filter((c) => !exclude.has(c.id));
+    if (!commFresh.length) commFresh = community.filter((c) => !used.has(c.id));
+    if (!fresh.length && !commFresh.length) return null;
+    // Community cards take a modest share of pool draws when they have
+    // fresh stock; otherwise the curated pool serves as before.
+    const useCommunity = commFresh.length > 0 && (fresh.length === 0 || Math.random() < COMMUNITY_SHARE);
+    const card = useCommunity
+      ? commFresh[crypto.randomInt(0, commFresh.length)]
+      : fresh[crypto.randomInt(0, fresh.length)];
+    if (!card) return null;
     return {
       questionId: card.id,
       text: lang === "bn" ? card.textBn || card.textEn : card.textEn,
@@ -623,6 +643,7 @@ async function drawFromPool(room, kind, extraExclude) {
       // Suggestion only (the sender picks the real answer medium at send time).
       proofType: PROOF_TYPES.includes(card.proofType) ? card.proofType : "photo",
       twist: false, twistBonus: 0, generated: false,
+      community: useCommunity,
     };
   };
 
@@ -752,6 +773,11 @@ function dealCustom(io, room, user, socket, text, medium) {
   };
   registerReportable(room);
   beginAnswering(io, room);
+  // Community-fed random pool: a custom card dealt in a PUBLIC room joins
+  // the random pool for future games. Fire-and-forget — capture is
+  // deduped/blocklist-filtered inside the service and can never fail or
+  // delay the game (see services/communityPool.js).
+  void captureCommunityCard(room, g.card, text, categoriesFor(room));
 }
 
 function armAnswerTimer(io, room) {
