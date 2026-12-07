@@ -387,7 +387,7 @@ export const STRINGS = {
     "room.reviewWaiting": "Waiting for {name} (dealer) to review…",
     "room.reviewYouWaiting": "You submitted this — waiting for the dealer's review…",
     "room.reviewPrompt": "You dealt this card. Accept the submission, or reject it (বাতিল) and they must submit again.",
-    "room.accept": "✅ Accept (+5)",
+    "room.accept": "✅ Accept",
     "room.reject": "❌ Reject (বাতিল)",
     // answer voting
     "room.votePhase": "{name}'s answer is up for a vote",
@@ -433,6 +433,7 @@ export const STRINGS = {
     "pts.timeout": "Time ran out — no points",
     "pts.streakN": "{n} in a row",
     "card.twist": "Twist +{n}",
+    "card.twistPlain": "Twist",
     "card.diff.easy": "Easy",
     "card.diff.medium": "Medium",
     "card.diff.hard": "Hard",
@@ -926,7 +927,7 @@ export const STRINGS = {
     "room.reviewWaiting": "{name} (কার্ডদাতা)-এর রিভিউর অপেক্ষা…",
     "room.reviewYouWaiting": "তুমি এটা পাঠিয়েছ — কার্ডদাতার রিভিউর অপেক্ষা…",
     "room.reviewPrompt": "তুমি এই কার্ডটা দিয়েছিলে। সাবমিশনটি Accept করো, অথবা Reject (বাতিল) করো — তাহলে আবার পাঠাতে হবে।",
-    "room.accept": "✅ Accept (+৫)",
+    "room.accept": "✅ Accept",
     "room.reject": "❌ Reject (বাতিল)",
     // answer voting
     "room.votePhase": "{name}-এর উত্তর নিয়ে ভোট চলছে",
@@ -972,6 +973,7 @@ export const STRINGS = {
     "pts.timeout": "সময় শেষ — কোনো পয়েন্ট নেই",
     "pts.streakN": "টানা {n}টি",
     "card.twist": "টুইস্ট +{n}",
+    "card.twistPlain": "টুইস্ট",
     "card.diff.easy": "সহজ",
     "card.diff.medium": "মাঝারি",
     "card.diff.hard": "কঠিন",

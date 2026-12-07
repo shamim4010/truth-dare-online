@@ -41,7 +41,7 @@ export default function PlayingCard({ type, children }) {
           className={`playing-card ${type === "truth" ? "is-truth" : "is-dare"}`}
           style={{ transition: "transform .18s ease-out" }}
         >
-          <span className="playing-card-corner" aria-hidden>{type === "truth" ? "?" : "!"}</span>
+          <span className="playing-card-corner" aria-hidden>{type === "truth" ? "T" : "D"}</span>
           <div className="playing-card-crown" aria-hidden>
             <CrownMark size={40} />
           </div>

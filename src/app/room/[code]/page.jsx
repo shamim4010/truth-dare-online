@@ -802,6 +802,16 @@ export default function RoomPage() {
   const phase = g?.phase;
   const reviewer = g?.reviewerId ? players.find((p) => p.userId === g.reviewerId) : null;
   const isReviewer = Boolean(g?.reviewerId) && g.reviewerId === me.id;
+  // Base points an Accept would start from (mirrors server scoring:
+  // easy 4 / medium 5 / hard 7, custom cards 5). Only ever displayed
+  // while POINTS_ENABLED — with points off the Accept label is plain.
+  const ACCEPT_BASE = { easy: 4, medium: 5, hard: 7 };
+  const acceptBase = !g?.card || g.card.source === "custom" || !ACCEPT_BASE[g.card.difficulty]
+    ? 5
+    : ACCEPT_BASE[g.card.difficulty];
+  // The type the floating card presents: the dealt card once it exists,
+  // otherwise the type chosen for this turn (ribbon + corner index).
+  const overlayCardType = g?.card?.type || g?.chosenType || null;
   // Answer voting: while the ballot is open ("voting") every seated
   // active player except the answerer votes 👍/👎; the dealer's final
   // call (the review panel below) unlocks at the "dealer" stage. The
@@ -1154,7 +1164,7 @@ export default function RoomPage() {
                 <span className="h-px flex-1 bg-white/10" /> {t("room.orDivider")} <span className="h-px flex-1 bg-white/10" />
               </div>
               {preview ? (
-                <div className="rounded-2xl border border-primary/40 bg-primary/10 p-4 text-left">
+                <div className="card-well text-left">
                   <p className="text-center text-xs font-bold text-muted">
                     {t("room.previewTitle")}
                   </p>
@@ -1382,7 +1392,7 @@ export default function RoomPage() {
           transition={{ type: "spring", stiffness: 260, damping: 24 }}
           className="mx-auto max-w-lg"
         >
-          <div className="rounded-3xl border border-primary/40 bg-gradient-to-br from-primary/[.14] to-surface2 p-6 shadow-lift">
+          <div className="card-board">
             <p className="text-center text-xs font-bold uppercase tracking-[.14em] text-primary">
               {t("room.answerBoard")}
             </p>
@@ -1395,7 +1405,7 @@ export default function RoomPage() {
                 medium: t(`medium.${g.submission.kind === "answer" ? "text" : (g.submission.mediaType || "photo")}`),
               })}
             </p>
-            <div className="mt-5 rounded-2xl bg-black/25 p-4">
+            <div className="card-well mt-5">
               <p className="mb-2 text-center text-xs font-semibold text-muted">
                 {g.submission.kind === "answer"
                   ? t("room.submittedAnswer", { name: nameOf(current) })
@@ -1460,7 +1470,7 @@ export default function RoomPage() {
                         onClick={() => socket.emit("game:review", { accept: true })}
                         className="btn-primary flex-1 py-3"
                       >
-                        {t("room.accept")}
+                        {t("room.accept")}{POINTS_ENABLED && <> (+{acceptBase})</>}
                       </button>
                       <button
                         onClick={() => socket.emit("game:review", { accept: false })}
@@ -2161,13 +2171,28 @@ export default function RoomPage() {
             transition={{ duration: 0.22 }}
           >
             <motion.div
-              className="card-overlay-panel"
+              className="card-overlay-wrap"
               initial={{ opacity: 0, scale: 0.94, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 10 }}
               transition={{ type: "spring", stiffness: 260, damping: 26 }}
             >
-              {cardFocusUI}
+              {overlayCardType && (
+                <span className={`card-type-ribbon is-${overlayCardType}`}>
+                  {overlayCardType === "truth" ? t("room.truth") : t("room.dare")}
+                </span>
+              )}
+              {overlayCardType && (
+                <span className={`card-corner-index is-${overlayCardType}`} aria-hidden>
+                  {overlayCardType === "truth" ? "T" : "D"}
+                </span>
+              )}
+              <span className="card-overlay-crown" aria-hidden>
+                <CrownMark size={64} />
+              </span>
+              <div className="card-overlay-panel">
+                <div className="card-overlay-content">{cardFocusUI}</div>
+              </div>
             </motion.div>
           </motion.div>
         )}
