@@ -51,11 +51,17 @@ export default function RootLayout({ children }) {
         ))}
         <Providers>
           <a href="#main" className="skip-link">Skip to content</a>
-          <Navbar />
-          <ConnectionBanner />
-          <main id="main" className="mx-auto w-full max-w-7xl px-4 py-6"><ErrorBoundary>{children}</ErrorBoundary></main>
-          <FeatureStrip />
-          <TabBar />
+          {/* App shell: a full-viewport flex column. <main> grows, so the
+              feature strip is pushed to the very bottom of the screen on
+              short pages instead of floating up under the content, and
+              simply follows the content on long pages. */}
+          <div className="app-shell">
+            <Navbar />
+            <ConnectionBanner />
+            <main id="main" className="app-main mx-auto w-full max-w-7xl px-4 py-6"><ErrorBoundary>{children}</ErrorBoundary></main>
+            <FeatureStrip />
+            <TabBar />
+          </div>
           <Toasts />
         </Providers>
       </body>

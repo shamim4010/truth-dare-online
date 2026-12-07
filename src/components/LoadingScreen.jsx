@@ -41,6 +41,11 @@ function BottleMark() {
  * pending and it unmounts the moment the app is ready — the progress bar is
  * an ease-out "almost there" sweep, never a gate or an artificial delay.
  * While waiting it rotates short feature tips about the game.
+ *
+ * It renders as a full-viewport overlay (see .loading-screen in
+ * globals.css): while it is up, no layout chrome shows through — no
+ * navbar, no feature strip, no tab bar — just the bottle, the crown
+ * logo, the progress bar and the rotating tip on the gradient.
  */
 export default function LoadingScreen() {
   const t = useT();
@@ -50,7 +55,7 @@ export default function LoadingScreen() {
     return () => clearInterval(id);
   }, []);
   return (
-    <div className="flex min-h-[62vh] flex-col items-center justify-center px-6 py-12 text-center" role="status" aria-label="Loading">
+    <div className="loading-screen" role="status" aria-label="Loading">
       <motion.div
         animate={{ rotate: [-9, 9, -9] }}
         transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }}

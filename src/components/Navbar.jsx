@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -35,13 +35,13 @@ export function LangToggle() {
     <div className="flex overflow-hidden rounded-full border border-white/10 text-xs font-bold" role="group" aria-label="Language">
       <button
         onClick={() => setLang("en")}
-        className={`px-2.5 py-1.5 transition ${lang === "en" ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"}`}
+        className={`px-2 py-1.5 transition sm:px-2.5 ${lang === "en" ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"}`}
       >
         EN
       </button>
       <button
         onClick={() => setLang("bn")}
-        className={`px-2.5 py-1.5 transition ${lang === "bn" ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"}`}
+        className={`px-2 py-1.5 transition sm:px-2.5 ${lang === "bn" ? "bg-primary text-[#2A1500]" : "text-muted hover:text-white"}`}
       >
         বাং
       </button>
@@ -58,6 +58,8 @@ export default function Navbar() {
   const [unread, setUnread] = useState(0);
   const [showNotifs, setShowNotifs] = useState(false);
   const [notifs, setNotifs] = useState([]);
+  const [navHidden, setNavHidden] = useState(false);
+  const lastYRef = useRef(0);
 
   useEffect(() => {
     if (!user) return;
@@ -75,13 +77,41 @@ export default function Navbar() {
     return () => { alive = false; clearInterval(t); };
   }, [user]);
 
+  // Auto hide/unhide: the header slides up out of view while the user
+  // scrolls down (more room for the game) and slides back the moment
+  // they scroll up. A small delta threshold keeps it from jittering on
+  // tiny scroll wobbles, and near the top of the page it is always
+  // visible. The whole header moves as one unit via .nav-hidden.
+  useEffect(() => {
+    lastYRef.current = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const y = window.scrollY;
+        const last = lastYRef.current;
+        if (y <= 64) {
+          setNavHidden(false);
+        } else if (y > last + 6) {
+          setNavHidden(true);
+          setShowNotifs(false);
+        } else if (y < last - 6) {
+          setNavHidden(false);
+        }
+        lastYRef.current = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   if (!user) return null;
 
   // Inside a game room the global header is not rendered: the room has
-  // its own header (name, code chip, invite / close / leave), and the
-  // 8-link mobile nav row overflowed with a visible horizontal
-  // scrollbar at room widths (~480px). Same pattern as the bottom
-  // TabBar, which also hides in rooms.
+  // its own header (name, code chip, invite / close / leave). Same
+  // pattern as the bottom TabBar, which also hides in rooms.
   if (pathname?.startsWith("/room")) return null;
 
   const openNotifs = async () => {
@@ -95,8 +125,8 @@ export default function Navbar() {
   };
 
   return (
-    <header className="app-header sticky top-0 z-50">
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
+    <header className={`app-header sticky top-0 z-50${navHidden ? " nav-hidden" : ""}`}>
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
         <Link href="/" className="flex shrink-0 items-center text-base font-extrabold tracking-tight text-paper" aria-label="TRUTH & DARE — home">
           <Logo />
         </Link>
@@ -119,7 +149,7 @@ export default function Navbar() {
             </Link>
           )}
         </nav>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
           <LangToggle />
           <div className="relative">
             <button onClick={openNotifs} className="relative grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-white/5 hover:text-white" aria-label={t("nav.notifications")} aria-expanded={showNotifs}>
@@ -175,22 +205,11 @@ export default function Navbar() {
           </button>
         </div>
       </div>
-      <nav className="flex gap-1 overflow-x-auto border-t border-white/[0.04] px-3 py-2 lg:hidden">
-        {LINKS.map(({ href, labelKey, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className={`nav-link ${pathname === href ? "active" : ""}`}
-          >
-            <Icon size={15} /> {t(labelKey)}
-          </Link>
-        ))}
-        {user.isAdmin && (
-          <Link href="/admin" className={`nav-link ${pathname === "/admin" ? "active" : ""}`}>
-            <FiShield size={15} /> {t("nav.admin")}
-          </Link>
-        )}
-      </nav>
+      {/* No second pill-nav row on mobile: it overflowed with a visible
+          horizontal scrollbar at phone widths. On small screens the
+          bottom tab bar carries navigation and the header stays compact
+          (logo, language, bell, avatar, logout); the full link row
+          above only renders at lg+, where it fits. */}
     </header>
   );
 }

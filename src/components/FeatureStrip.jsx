@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { FiAward, FiGlobe, FiShield, FiTrendingUp, FiUsers, FiZap } from "react-icons/fi";
 import { useT } from "@/lib/i18n";
 
@@ -20,6 +21,12 @@ const ITEMS = [
 
 export default function FeatureStrip() {
   const t = useT();
+  const pathname = usePathname();
+
+  // The game room keeps its own full-height layout and chrome, like the
+  // navbar and the tab bar the strip is not rendered there.
+  if (pathname?.startsWith("/room")) return null;
+
   return (
     <footer className="feature-strip" aria-label="Features">
       <div className="feature-strip-inner">

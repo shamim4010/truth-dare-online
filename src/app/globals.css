@@ -2516,3 +2516,60 @@ body:has(.room-shell)::before { content: none; }
   box-shadow: 0 0 10px rgba(225, 29, 72, .35);
   vertical-align: middle; white-space: nowrap;
 }
+
+/* ── App shell, clean loading screen, premium auto-hide header ─────
+   (user fixes, 2026-12-07: footer strip floating mid-screen, layout
+   chrome showing through the loading screen, navbar restyle.) */
+
+/* The shell is a full-viewport flex column: <main> grows, so the
+   feature strip lands on the very bottom of the screen on short pages
+   and follows the content on long ones. */
+.app-shell { display: flex; flex-direction: column; min-height: 100dvh; }
+.app-main { flex: 1 0 auto; }
+
+/* Loading screen: a full-viewport overlay above every piece of layout
+   chrome (header z-50, tab bar z-55, connection banner z-60), with its
+   own opaque version of the app gradient — while it is shown, nothing
+   but the bottle, crown logo, progress bar and tip is visible. */
+.loading-screen {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px 24px calc(24px + env(safe-area-inset-bottom));
+  text-align: center; overflow-y: auto;
+  background:
+    radial-gradient(ellipse 900px 520px at 50% -10%, rgba(244, 181, 63, .13), transparent 66%),
+    radial-gradient(ellipse 120% 85% at 50% 112%, rgba(88, 28, 135, .38), transparent 62%),
+    linear-gradient(180deg, #170a2e 0%, #0b0615 55%, #07030f 100%);
+}
+
+/* Premium header: deeper glass, a gradient hairline under the bar,
+   layered glow shadows, and a soft gold halo on the crown tile.
+   The transform transition is what the auto hide/unhide slides on. */
+.app-header {
+  background: linear-gradient(180deg, rgba(46, 17, 88, .86), rgba(21, 6, 46, .82));
+  -webkit-backdrop-filter: blur(24px) saturate(1.55);
+  backdrop-filter: blur(24px) saturate(1.55);
+  border-bottom: 1px solid rgba(216, 180, 254, .30);
+  box-shadow:
+    0 14px 44px rgba(3, 0, 14, .48),
+    0 1px 26px rgba(147, 51, 234, .20),
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+  transition: transform .38s cubic-bezier(.22, 1, .36, 1), box-shadow .3s ease;
+}
+.app-header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(245, 189, 79, .55) 28%, rgba(255, 46, 136, .50) 55%, rgba(168, 85, 247, .55) 78%, transparent);
+  pointer-events: none;
+}
+.app-header .logo-tile {
+  box-shadow:
+    0 6px 20px rgba(88, 28, 135, .50),
+    0 0 26px rgba(255, 181, 46, .52),
+    inset 0 1px rgba(255, 255, 255, .20),
+    inset 0 0 14px rgba(245, 189, 79, .20);
+}
+/* Auto-hide state (Navbar adds .nav-hidden on scroll down). */
+.app-header.nav-hidden { transform: translateY(-100%); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .app-header { transition: none; }
+}
