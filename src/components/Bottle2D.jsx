@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
  * Spin-the-bottle stage. The server picks the target; clients animate the
  * bottle rotating to the target's seat. Players sit evenly around a circle.
  */
-export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
+export default function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
   const quality = useStore((s) => s.quality);
   const [rotation, setRotation] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -49,6 +49,8 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
       {players.map((p, i) => {
         const angle = i * per;
         const isCurrent = p.userId === currentPlayerId;
+        // The seat the bottle's BACK selected: this player deals the card.
+        const isDealer = Boolean(dealerId) && p.userId === dealerId;
         return (
           <div
             key={p.userId}
@@ -61,11 +63,19 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId }) {
               }`}
               style={{ transform: "translateX(-50%)" }}
             >
-              <div className={`rounded-full transition-shadow duration-300 ${isCurrent ? "ring-2 ring-[#ffd93b] ring-offset-2 ring-offset-bg shadow-[0_0_16px_rgba(255,217,59,0.55)]" : "ring-1 ring-purple-300/30"}`}>
+              <div className={`relative rounded-full transition-shadow duration-300 ${isCurrent ? "ring-2 ring-[#ffd93b] ring-offset-2 ring-offset-bg shadow-[0_0_16px_rgba(255,217,59,0.55)]" : isDealer ? "ring-2 ring-cyan-300 shadow-[0_0_14px_rgba(34,211,238,0.6)]" : "ring-1 ring-purple-300/30"}`}>
                 <Avatar user={p} size={44} />
+                {isDealer && (
+                  <span
+                    title="Dealer — asks the question"
+                    className="absolute -right-1.5 -top-1.5 z-10 grid h-5 w-5 place-items-center rounded-full bg-cyan-300 text-[11px] font-black leading-none text-[#06333d] shadow-[0_0_10px_rgba(34,211,238,0.85)]"
+                  >
+                    ?
+                  </span>
+                )}
               </div>
               <span className={`max-w-[76px] truncate rounded-full px-2 py-0.5 text-[11px] font-bold transition-colors duration-200 ${
-                isCurrent ? "bg-gradient-to-r from-[#ffe27a] to-[#ffb52e] text-[#2a1500] shadow-md" : "bg-[#1a0838]/85 text-zinc-200 border border-purple-400/25"
+                isCurrent ? "bg-gradient-to-r from-[#ffe27a] to-[#ffb52e] text-[#2a1500] shadow-md" : isDealer ? "bg-cyan-400/25 text-cyan-100 border border-cyan-300/50" : "bg-[#1a0838]/85 text-zinc-200 border border-purple-400/25"
               }`}>
                 {displayNameOf(p)}
               </span>

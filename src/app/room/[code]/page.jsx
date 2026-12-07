@@ -772,6 +772,10 @@ export default function RoomPage() {
   const phase = g?.phase;
   const reviewer = g?.reviewerId ? players.find((p) => p.userId === g.reviewerId) : null;
   const isReviewer = Boolean(g?.reviewerId) && g.reviewerId === me.id;
+  // Bottle-back dealer: the player the bottle's back selected at spin
+  // time. Only they see the dealing panel; everyone else waits on them.
+  const dealer = g?.dealerId ? players.find((p) => p.userId === g.dealerId) : null;
+  const isDealer = Boolean(g?.dealerId) && g.dealerId === me.id;
   // Card reporting: any seated player except the dealer can report the
   // dealt card (the server re-validates membership, dealer and the
   // one-report-per-user rule). Spectators only watch, so no button.
@@ -1316,7 +1320,7 @@ export default function RoomPage() {
                       </div>
                       <div>
                         <label className="label">{t("dash.maxPlayers")}</label>
-                        <NumberField min={Math.max(2, active.length)} max={20} value={settingsForm.maxPlayers} onCommit={(n) => setSettingsForm((f) => ({ ...f, maxPlayers: n }))} />
+                        <NumberField min={Math.max(2, active.length)} max={12} value={settingsForm.maxPlayers} onCommit={(n) => setSettingsForm((f) => ({ ...f, maxPlayers: n }))} />
                       </div>
                       <div>
                         <label className="label">{t("dash.language")}</label>
@@ -1414,12 +1418,15 @@ export default function RoomPage() {
                     <span className="spin-orbit spin-orbit--1" aria-hidden><i /></span>
                     <span className="spin-orbit spin-orbit--2" aria-hidden><i /></span>
                     <div className="bottle-pedestal spin-board-stage">
-                      <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} />
+                      <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} dealerId={g.dealerId || null} />
                     </div>
                     {phase === "chooseType" && current && (
                       <div className="spin-callout" role="status">
                         <Avatar user={current} size={30} />
                         <span>{t("room.choseCallout", { name: nameOf(current) })}</span>
+                        {dealer && (
+                          <span className="spin-callout-dealer">{t("room.dealerWillAsk", { name: nameOf(dealer) })}</span>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1456,11 +1463,18 @@ export default function RoomPage() {
                 {phase === "dealing" && (
                   <div className="mt-4">
                     {isMyTurn ? (
-                      <LoadingCard type={g.chosenType} />
+                      <div>
+                        <LoadingCard type={g.chosenType} />
+                        {dealer && (
+                          <p className="mt-2 text-center text-sm text-muted">{t("room.dealerWillAsk", { name: nameOf(dealer) })}</p>
+                        )}
+                      </div>
                     ) : iAmSpectator ? (
                       <p className="text-center text-muted">{t("room.spectatorDealing", { name: nameOf(current) })}</p>
                     ) : iAmWaiting ? (
                       <p className="text-center text-muted">{t("room.waitingDealing")}</p>
+                    ) : !isDealer ? (
+                      <p className="text-center text-muted">{t("room.waitingDealer", { name: nameOf(dealer) })}</p>
                     ) : (
                       <div className="mx-auto max-w-md text-center">
                         <p className="font-semibold">
@@ -1537,7 +1551,7 @@ export default function RoomPage() {
                             {t("room.previewGenerate")}
                           </button>
                         )}
-                        <p className="mt-2 text-xs text-muted">{t("room.firstWins")}</p>
+                        <p className="mt-2 text-xs text-muted">{t("room.dealerHint")}</p>
                       </div>
                     )}
                   </div>

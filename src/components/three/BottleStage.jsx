@@ -83,21 +83,31 @@ function SpinningBottle({ players, spinEvent, currentIdx, quality, isSpinning, o
   );
 }
 
-function Seats({ players, activeId }) {
+function Seats({ players, activeId, dealerId }) {
   const n = Math.max(players.length, 1);
   return players.map((p, i) => {
     const isActive = p.userId === activeId;
+    // The seat the bottle's BACK selected: this player deals the card.
+    const isDealer = Boolean(dealerId) && p.userId === dealerId;
     const pos = seatPos(i, n);
     return (
       <group key={p.userId} position={pos}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
           <ringGeometry args={[0.62, 0.72, 48]} />
-          <meshBasicMaterial color={isActive ? "#FF5535" : "#F4B53F"} transparent opacity={isActive ? 0.95 : 0.22} />
+          <meshBasicMaterial color={isActive ? "#FF5535" : isDealer ? "#22d3ee" : "#F4B53F"} transparent opacity={isActive ? 0.95 : isDealer ? 0.9 : 0.22} />
         </mesh>
         <Html center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
           <div className={`flex flex-col items-center gap-1 transition-transform duration-300 ${isActive ? "scale-110" : "opacity-85"}`}>
-            <div className={`rounded-full ${isActive ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : ""}`}>
+            <div className={`relative rounded-full ${isActive ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : isDealer ? "ring-2 ring-cyan-300" : ""}`}>
               <Avatar user={p} size={40} />
+              {isDealer && (
+                <span
+                  title="Dealer — asks the question"
+                  className="absolute -right-1.5 -top-1.5 z-10 grid h-5 w-5 place-items-center rounded-full bg-cyan-300 text-[11px] font-black leading-none text-[#06333d] shadow-[0_0_10px_rgba(34,211,238,0.85)]"
+                >
+                  ?
+                </span>
+              )}
             </div>
             <span className={`max-w-[76px] truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${isActive ? "bg-accent text-white" : "bg-black/55 text-zinc-100"}`}>
               {displayNameOf(p)}
@@ -109,7 +119,7 @@ function Seats({ players, activeId }) {
   });
 }
 
-export default function BottleStage({ players, spinEvent, currentPlayerId }) {
+export default function BottleStage({ players, spinEvent, currentPlayerId, dealerId }) {
   const quality = useStore((s) => s.quality);
   const sound = useStore((s) => s.sound);
   const haptics = useStore((s) => s.haptics);
@@ -133,7 +143,7 @@ export default function BottleStage({ players, spinEvent, currentPlayerId }) {
           <Environment resolution={128} frames={1}><StudioEnv /></Environment>
         </Suspense>
         <TableTop />
-        <Seats players={players} activeId={activeId} />
+        <Seats players={players} activeId={activeId} dealerId={dealerId} />
         <SpinningBottle players={players} spinEvent={spinEvent} currentIdx={currentIdx} quality={quality} isSpinning={!settled} {...handlers} />
       </Canvas>
     </div>

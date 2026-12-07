@@ -72,7 +72,7 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
   if (!open) return null;
 
   const createRoom = () => {
-    if (form.name.trim().length > 60 || form.maxPlayers < 2 || form.maxPlayers > 20) {
+    if (form.name.trim().length > 60 || form.maxPlayers < 2 || form.maxPlayers > 12) {
       toast("Please check the room name and player limit.", "error");
       return;
     }
@@ -211,7 +211,7 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
           </div>
           <div>
             <label className="label">{t("dash.maxPlayers")}</label>
-            <NumberField min={2} max={20} value={form.maxPlayers} onCommit={(n) => setForm((f) => ({ ...f, maxPlayers: n }))} />
+            <NumberField min={2} max={12} value={form.maxPlayers} onCommit={(n) => setForm((f) => ({ ...f, maxPlayers: n }))} />
           </div>
           <div>
             <label className="label">{t("dash.language")}</label>

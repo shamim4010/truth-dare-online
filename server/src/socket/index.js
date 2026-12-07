@@ -94,7 +94,10 @@ const DEFAULT_SETTINGS = {
 
 function sanitizeSettings(input = {}) {
   const s = { ...DEFAULT_SETTINGS, ...input };
-  s.maxPlayers = Math.min(20, Math.max(2, parseInt(s.maxPlayers, 10) || 8));
+  // Room size limits (user rule, 2026-12-07): minimum 2, maximum 12
+  // players. Out-of-range values are clamped, matching the existing
+  // sanitize-everything style of this function.
+  s.maxPlayers = Math.min(runtime.HARD_MAX_PLAYERS, Math.max(runtime.MIN_PLAYERS_LIMIT, parseInt(s.maxPlayers, 10) || 8));
   s.minPlayers = Math.min(s.maxPlayers, Math.max(2, parseInt(s.minPlayers, 10) || 2));
   if (!game.MODE_CATEGORIES[s.mode] && s.mode !== "custom") s.mode = "classic";
   if (!["en", "bn", "mixed"].includes(s.language)) s.language = "mixed";
@@ -224,6 +227,12 @@ async function removePlayer(io, room, userId, { explicit = false } = {}) {
   }
   if (wasCurrent && room.status === "playing") {
     await game.onCurrentPlayerGone(io, room);
+  }
+  // If the departed player was this turn's selected dealer (bottle-back
+  // rule) and no card has been dealt yet, the dealer role passes to the
+  // next-nearest eligible player so the turn never stalls.
+  if (room.status === "playing") {
+    await game.onDealerGone(io, room);
   }
   if (room.status === "playing" && gameActiveCount(room) < 2) {
     const top = [...room.players.values()].sort((a, b) => (b.score || 0) - (a.score || 0))[0];
@@ -364,7 +373,7 @@ function registerSocketHandlers(io) {
         if (blockedByHost || blockedHost) {
           return reply({ ok: false, error: "You cannot join this room." });
         }
-        if (gameActiveCount(room) >= room.settings.maxPlayers && room.status === "lobby") {
+        if (gameActiveCount(room) >= runtime.maxPlayersOf(room) && room.status === "lobby") {
           return reply({ ok: false, error: "Room is full." });
         }
         if (room.status === "playing") {
@@ -379,7 +388,7 @@ function registerSocketHandlers(io) {
           if (room.joinRequests.has(user.id)) {
             return reply({ ok: true, code: room.code, pending: true });
           }
-          if (gameActiveCount(room) >= room.settings.maxPlayers) {
+          if (gameActiveCount(room) >= runtime.maxPlayersOf(room)) {
             if (!room.isPublic) return reply({ ok: false, error: "Room is full." });
             spectator = true;
           } else {
@@ -646,7 +655,7 @@ function registerSocketHandlers(io) {
       // Seat availability is judged at ACCEPT time: if the game filled up
       // while the request was pending, the accept fails with a clear
       // error and the request stays pending for a later retry.
-      if (gameActiveCount(room) >= room.settings.maxPlayers) {
+      if (gameActiveCount(room) >= runtime.maxPlayersOf(room)) {
         return reply({ ok: false, errorCode: "room-full", error: "Room is full." });
       }
       // One active room still applies to the promoted player.
@@ -779,7 +788,7 @@ function registerSocketHandlers(io) {
     // categories, room type (Public/Private) and the room password.
     // Host only, lobby phase only — once the game has started the
     // settings are locked. Validations mirror creation: name unique
-    // among active rooms, maxPlayers 2–20 and never below the current
+    // among active rooms, maxPlayers 2–12 and never below the current
     // player count, and a Private room must always carry a password.
     // Password semantics: field omitted = keep current; a non-empty
     // string = set a new one; "" = clear it (Public rooms only — the
@@ -982,6 +991,12 @@ function registerSocketHandlers(io) {
       p.disconnectedAt = Date.now();
       p.dcTurn = room.game ? room.game.turnNumber : 0;
       game.emitRoom(io, room);
+      // If they were this turn's selected dealer and no card is dealt
+      // yet, hand the dealer role to the next-nearest eligible player
+      // immediately — the dealing phase has no timer of its own, so
+      // waiting out the reconnect grace here would deadlock the turn.
+      // (Their seat itself is still reserved by the grace below.)
+      await game.onDealerGone(io, room);
       scheduleSeatRelease(io, room, user.id);
     });
   });

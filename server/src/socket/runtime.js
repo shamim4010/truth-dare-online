@@ -85,6 +85,21 @@ function activeRoomWithName(name) {
   return null;
 }
 
+/**
+ * Room player limits (user rule, 2026-12-07): a room seats at least 2
+ * and at most 12 players. Settings are clamped to this range at create /
+ * edit time; rooms created earlier with a higher max keep their stored
+ * setting but can never GAIN players past the hard cap — every join /
+ * seat check goes through maxPlayersOf().
+ */
+const MIN_PLAYERS_LIMIT = 2;
+const HARD_MAX_PLAYERS = 12;
+
+function maxPlayersOf(room) {
+  const configured = parseInt(room && room.settings && room.settings.maxPlayers, 10) || HARD_MAX_PLAYERS;
+  return Math.max(MIN_PLAYERS_LIMIT, Math.min(HARD_MAX_PLAYERS, configured));
+}
+
 function playerView(p) {
   return {
     userId: p.userId,
@@ -154,6 +169,9 @@ function roomView(room) {
           paused: Boolean(g.paused),
           currentPlayerId: g.currentPlayerId,
           spinTargetId: g.spinTargetId,
+          // The player the bottle's BACK selected at spin time — the
+          // only player who may deal this turn (see game.js).
+          dealerId: g.dealerId || null,
           spinId: g.spinId || 0,
           chosenType: g.chosenType,
           card: g.card
@@ -217,7 +235,9 @@ function publicRoomView(room) {
     language: v.settings.language,
     playerCount: v.playerCount,
     spectatorCount: v.spectatorCount,
-    maxPlayers: v.settings.maxPlayers,
+    // Effective cap (hard limit applied) so discovery / quick-match
+    // never treats an over-limit legacy room as having free seats.
+    maxPlayers: maxPlayersOf(room),
     players: v.players.map((p) => ({
       userId: p.userId, username: p.username, avatarColor: p.avatarColor,
     })),
@@ -228,4 +248,5 @@ module.exports = {
   rooms, userSockets, trackSocket, untrackSocket, isOnline, socketsOf,
   createRoomRecord, getRoom, deleteRoom, allRooms, roomView, publicRoomView,
   isActiveRoom, normalizeRoomName, hostedActiveRoom, activeRoomWithName,
+  MIN_PLAYERS_LIMIT, HARD_MAX_PLAYERS, maxPlayersOf,
 };

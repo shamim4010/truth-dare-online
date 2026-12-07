@@ -1258,6 +1258,11 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
   box-shadow: 0 12px 30px rgba(255,46,136,.35), 0 0 22px rgba(168,85,247,.35), inset 0 1px rgba(255,255,255,.35);
 }
 .spin-callout span { overflow: hidden; text-overflow: ellipsis; }
+/* Dealer half of the landing callout: "❓ {name} will ask the question". */
+.spin-callout-dealer {
+  font-size: .8rem; font-weight: 700; opacity: .95;
+  border-left: 1px solid rgba(255,255,255,.45); padding-left: .55rem;
+}
 /* 2D fallback bottle: glowing board rings instead of the old dashed circle. */
 .bottle-2d-disc {
   border: 2px solid rgba(196,141,255,.35);
