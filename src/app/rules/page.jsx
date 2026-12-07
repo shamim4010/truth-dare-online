@@ -2,7 +2,6 @@
 
 import { FiBookOpen } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
-import PageBanner from "@/components/PageBanner";
 import { useT } from "@/lib/i18n";
 
 const RULE_KEYS = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"];
@@ -10,7 +9,7 @@ const RULE_KEYS = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"];
 function Rules() {
   const t = useT();
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl pg-rules">
       <div className="mb-6 text-center">
         <div className="lb-trophy lb-trophy--head" aria-hidden>
           <FiBookOpen size={34} />
@@ -18,7 +17,6 @@ function Rules() {
         <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">{t("rules.title")}</h1>
         <p className="mt-1 text-sm text-muted">{t("rules.sub")}</p>
       </div>
-      <PageBanner art="cozy" overlap />
       <div className="card p-5 sm:p-6">
         <ol className="rules-list">
           {RULE_KEYS.map((k, i) => (

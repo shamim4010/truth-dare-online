@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
-import PageBanner from "@/components/PageBanner";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
@@ -159,10 +158,9 @@ function FriendsView() {
 export default function FriendsPage() {
   return (
     <AuthGuard>
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-3xl pg-friends">
         <h1 className="mb-1 text-2xl font-extrabold">Friends</h1>
         <p className="mb-5 text-sm text-muted">Manage friends, requests and room invites.</p>
-        <PageBanner art="friends" overlap />
         <FriendsView />
       </div>
     </AuthGuard>

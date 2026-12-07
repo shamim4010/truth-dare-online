@@ -5,7 +5,6 @@ import Link from "next/link";
 import { FiArrowLeft, FiEye, FiLock, FiPlay, FiRefreshCw, FiSearch, FiSettings, FiUsers } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
-import PageBanner from "@/components/PageBanner";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
@@ -54,8 +53,7 @@ function WatchList() {
   }, [load]);
 
   return (
-    <div className="space-y-5">
-      <PageBanner art="watch" />
+    <div className="space-y-5 pg-watch">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>

@@ -2457,49 +2457,15 @@ body:has(.room-shell)::before { content: none; }
 
 /* ============================================================
    ANIME ART · EVERY SCREEN + GLOWING BORDERS
-   Every screen now carries its own anime artwork (anime-art.css
-   variables, placed by the PageBanner component as a header
-   strip), and the glass system gets visibly GLOWING borders:
-   cards, tiles, rows and buttons all rim-lit in neon violet,
-   with the ghost/secondary buttons turned to glass. Appended
-   last so it wins; deleting this block returns the previous
-   build untouched. The room keeps its own scoped treatment.
+   The glass system gets visibly GLOWING borders: cards, tiles,
+   rows and buttons all rim-lit in neon violet, with the
+   ghost/secondary buttons turned to glass. (The per-screen
+   anime scenes themselves moved from header banners to
+   full-screen page backgrounds — see the ANIME BG layer at
+   the very end of this file.) Appended last so it wins;
+   deleting this block returns the previous build untouched.
+   The room keeps its own scoped treatment.
    ============================================================ */
-
-/* ── 1 · Per-screen anime banners ────────────────────────────
-   A rounded art strip at the top of each page: the screen's
-   anime scene under a light bottom veil, rimmed with the neon
-   border + glow. --overlap pulls the following content up over
-   the banner's lower edge (glass card riding over the art). */
-.page-banner {
-  position: relative;
-  height: 128px;
-  margin-bottom: 16px;
-  border-radius: 22px;
-  overflow: hidden;
-  background-image:
-    linear-gradient(180deg, rgba(24, 7, 52, .03) 52%, rgba(13, 3, 30, .44)),
-    var(--banner-art, var(--art-cozy));
-  background-size: cover;
-  background-position: 50% 26%;
-  border: 1px solid rgba(216, 110, 255, .55);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .14),
-    inset 0 -20px 36px rgba(10, 2, 26, .38),
-    0 14px 34px rgba(3, 0, 14, .45),
-    0 0 26px rgba(190, 70, 255, .35),
-    0 0 56px rgba(255, 46, 136, .10);
-}
-@media (min-width: 640px) { .page-banner { height: 176px; } }
-.page-banner--watch { --banner-art: var(--art-watch); }
-.page-banner--leaderboard { --banner-art: var(--art-leaderboard); }
-.page-banner--friends { --banner-art: var(--art-friends); background-position: 50% 20%; }
-.page-banner--profile { --banner-art: var(--art-profile); }
-.page-banner--cozy { --banner-art: var(--art-cozy); }
-.page-banner--hero { --banner-art: var(--hero-art); }
-/* The next block rides up over the art's lower edge. */
-.page-banner--overlap { margin-bottom: -34px; }
-.page-banner--overlap ~ * { position: relative; z-index: 2; }
 
 /* ── 2 · Glowing borders: cards + big panels ─────────────────
    Same glass fills as the ANIME GLASS layer, but the borders
@@ -2653,4 +2619,80 @@ body:has(.room-shell)::before { content: none; }
     inset 0 0 0 1px rgba(255, 170, 214, .38),
     0 0 20px rgba(255, 46, 136, .30),
     0 0 34px rgba(168, 85, 247, .18);
+}
+
+/* ============================================================
+   ANIME BG · FULL-SCREEN SCENES
+   Each main screen's anime scene is now the page's FULL-SCREEN
+   background: the same fixed body::before layer the ANIME
+   GLASS layer established, re-skinned per page through a pg-*
+   hook class on the page root (body:has). A dark violet veil
+   rides over the art — light at the top so the scene reads as
+   the page's world, deepening downward so the glass cards and
+   text stay crisp. Every scene appears exactly once (the old
+   header banners are removed); the room keeps its own nebula
+   layer, and pages without a hook keep the generic backdrop.
+   One fixed layer per page: no background-attachment tricks,
+   no repaint traps. Appended last so it wins.
+   ============================================================ */
+
+/* Per-page scene assignment. The custom properties live on
+   body, where body::before inherits them. */
+body:has(.pg-dash)        { --scene-art: var(--hero-art);        --scene-pos: 78% 18%; }
+body:has(.pg-landing)     { --scene-art: var(--hero-art);        --scene-pos: 50% 16%; }
+body:has(.pg-watch)       { --scene-art: var(--art-watch);       --scene-pos: 50% 22%; }
+body:has(.pg-leaderboard) { --scene-art: var(--art-leaderboard); --scene-pos: 50% 22%; }
+body:has(.pg-friends)     { --scene-art: var(--art-friends);     --scene-pos: 50% 14%; }
+body:has(.pg-profile)     { --scene-art: var(--art-profile);     --scene-pos: 50% 16%; }
+body:has(.pg-settings)    { --scene-art: var(--art-cozy);        --scene-pos: 50% 26%; }
+body:has(.pg-rules)       { --scene-art: var(--art-cozy);        --scene-pos: 50% 26%; }
+/* Auth screens get a stronger veil: the form must stay calm. */
+body:has(.pg-auth)        { --scene-art: var(--hero-art);        --scene-pos: 50% 20%;
+                            --scene-veil: linear-gradient(180deg, rgba(13, 3, 34, .48) 0%, rgba(12, 3, 30, .62) 36%, rgba(10, 2, 26, .84) 70%, rgba(8, 1, 20, .95) 100%); }
+
+/* Body's own opaque background (dark violet + radial wash)
+   paints OVER the negative-z-index body::before in the root
+   stacking context, so on scene pages body must go transparent
+   for the fixed layer to be visible at all (the html canvas
+   colour shows through instead — same violet family). */
+body:has(.pg-dash),
+body:has(.pg-landing),
+body:has(.pg-watch),
+body:has(.pg-leaderboard),
+body:has(.pg-friends),
+body:has(.pg-profile),
+body:has(.pg-settings),
+body:has(.pg-rules),
+body:has(.pg-auth) { background: transparent; }
+
+/* The re-skin: veil + scene replace the generic nebula stack
+   (crown watermark and washes drop away — the scene is the
+   world now). Higher specificity than the base body::before
+   via :has(), so it wins regardless of order. */
+body:has(.pg-dash)::before,
+body:has(.pg-landing)::before,
+body:has(.pg-watch)::before,
+body:has(.pg-leaderboard)::before,
+body:has(.pg-friends)::before,
+body:has(.pg-profile)::before,
+body:has(.pg-settings)::before,
+body:has(.pg-rules)::before,
+body:has(.pg-auth)::before {
+  background-image:
+    var(--scene-veil, linear-gradient(180deg, rgba(13, 3, 34, .27) 0%, rgba(12, 3, 30, .45) 32%, rgba(10, 2, 26, .76) 64%, rgba(8, 1, 20, .93) 100%)),
+    var(--scene-art);
+  background-size: cover, cover;
+  background-position: center, var(--scene-pos, 50% 24%);
+  background-repeat: no-repeat;
+}
+
+/* Dashboard: the hero card used to carry its own copy of the
+   couple art. The scene now lives in the page background alone,
+   so the card becomes frosted glass floating over it. */
+body:has(.pg-dash) .dashboard-hero--art {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .05), transparent 45%),
+    linear-gradient(120deg, rgba(52, 18, 104, .58), rgba(22, 7, 50, .66));
+  -webkit-backdrop-filter: blur(13px) saturate(1.4);
+  backdrop-filter: blur(13px) saturate(1.4);
 }

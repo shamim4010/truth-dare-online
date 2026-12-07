@@ -9,7 +9,6 @@ import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { LangToggle } from "@/components/Navbar";
 import { LogoMark } from "@/components/Logo";
-import PageBanner from "@/components/PageBanner";
 
 export default function LoginPage() {
   return (
@@ -99,8 +98,7 @@ function LoginForm() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-7 sm:py-12">
-      <PageBanner art="hero" overlap />
+    <div className="mx-auto max-w-md py-7 sm:py-12 pg-auth">
       <div className="auth-shell p-6 sm:p-8">
         <div className="mb-4 flex justify-center"><LogoMark size={48} /></div>
         <h1 className="text-center text-3xl font-extrabold text-paper">

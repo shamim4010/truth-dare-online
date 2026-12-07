@@ -7,7 +7,6 @@ import { useT } from "@/lib/i18n";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import CustomSelect from "@/components/CustomSelect";
-import PageBanner from "@/components/PageBanner";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 
@@ -181,7 +180,7 @@ export default function SettingsPage() {
   const t = useT();
   return (
     <AuthGuard>
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-3xl pg-settings">
         <div className="mb-5 flex items-center justify-between">
           <Link href="/" className="btn-ghost hit-44 rounded-full px-0" aria-label={t("nav.dashboard")}>
             <FiArrowLeft size={18} />
@@ -189,7 +188,6 @@ export default function SettingsPage() {
           <h1 className="text-xl font-extrabold text-white sm:text-2xl">Settings</h1>
           <span className="w-11" aria-hidden />
         </div>
-        <PageBanner art="cozy" overlap />
         <SettingsView />
       </div>
     </AuthGuard>
