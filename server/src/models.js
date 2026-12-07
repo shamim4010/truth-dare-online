@@ -86,6 +86,7 @@ const Guest = define("Guest", {
 const Profile = define("Profile", {
   userId: { type: String, required: true },
   displayName: { type: String, default: "" },
+  bio: { type: String, default: "", maxlength: 160 },
   avatarUrl: { type: String, default: "" },
   bannerColor: { type: String, default: "#151522" },
   badges: { type: [String], default: [] },

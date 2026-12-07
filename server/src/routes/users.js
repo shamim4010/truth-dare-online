@@ -35,9 +35,15 @@ const avatarUrlSchema = z.string().max(700000).refine(
   { message: "Profile photo must be an uploaded image (PNG, JPG or WebP) or an image URL." }
 );
 
+// Bios are plain text: strip markup and control characters, collapse
+// whitespace runs, and cap at 160 characters (the Profile model limit).
+const bioSchema = z.string().max(160).transform((v) =>
+  v.replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim()
+);
+
 router.patch("/me/profile", requireAuth, async (req, res) => {
   const schema = z.object({
-    bio: z.string().max(200).optional(),
+    bio: bioSchema.optional(),
     avatarColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     avatarUrl: avatarUrlSchema.optional(),
     displayName: z.string().trim().min(1).max(40).optional(),
@@ -49,22 +55,26 @@ router.patch("/me/profile", requireAuth, async (req, res) => {
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
-  const { displayName, settings, ...userPatch } = parsed.data;
+  const { displayName, settings, bio, ...userPatch } = parsed.data;
+  // The bio lives on the account (public profiles read it from there) and is
+  // mirrored onto the Profile doc, which owns the profile-page fields.
+  if (bio !== undefined) userPatch.bio = bio;
   if (Object.keys(userPatch).length) {
     await db.updateAccount(req.user.id, userPatch);
   }
   let profile = await C().profiles.findOne({ userId: req.user.id });
-  if (!profile && (displayName !== undefined || settings !== undefined)) {
+  if (!profile && (displayName !== undefined || settings !== undefined || bio !== undefined)) {
     // Legacy accounts predate the Profile doc — create it on first edit.
     profile = await C().profiles.create({
       _id: newId(), userId: req.user.id, displayName: req.user.username, avatarUrl: "",
-      bannerColor: "#151522", badges: [],
+      bio: "", bannerColor: "#151522", badges: [],
       settings: { notifications: true, sound: true, language: "en" },
     });
   }
   if (profile) {
     const patch = {};
     if (displayName !== undefined) patch.displayName = displayName;
+    if (bio !== undefined) patch.bio = bio;
     if (settings) patch.settings = { ...(profile.settings || {}), ...settings };
     if (Object.keys(patch).length) {
       await C().profiles.update(profile.id, patch);
