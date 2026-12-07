@@ -67,11 +67,26 @@ async function feed(io, room, text) {
   } catch { /* feed is best-effort */ }
 }
 
-/** Who reviews the current submission: the dealer, or the host if the dealer left. */
+/**
+ * Who reviews the current submission. The dealer reviews while they are
+ * present AND connected; an offline dealer (seat held by the reconnect
+ * grace) must not stall the dealer stage for minutes, so the host takes
+ * over — the same fallback that already applied when the dealer left.
+ * The answerer is NEVER their own reviewer: if the only fallback would
+ * be the answerer themselves, there is no reviewer (null) and the turn
+ * resolves via the host force-skip instead of a self-accept. Keep
+ * runtime.js roomView's copy of this logic in sync.
+ */
 function reviewerId(room) {
   const g = room.game;
   if (!g || !g.card) return room.hostId;
-  return room.players.has(g.card.dealtById) ? g.card.dealtById : room.hostId;
+  const answererId = g.currentPlayerId;
+  const dealer = room.players.get(g.card.dealtById);
+  if (dealer && dealer.connected && dealer.userId !== answererId) return dealer.userId;
+  const host = room.players.get(room.hostId);
+  if (host && host.userId !== answererId) return host.userId;
+  if (dealer && dealer.userId !== answererId) return dealer.userId;
+  return null;
 }
 
 /**
@@ -336,18 +351,28 @@ async function startGame(io, room, byUser, socket) {
     p.streak = 0; p.bestStreak = 0; p.quickAnswers = 0;
     p.waiting = false;
   }
-  const session = await db.collections.sessions.create({
-    _id: newId(),
-    roomCode: room.code,
-    mode: room.settings.mode,
-    playerIds: players.map((p) => p.userId),
-    winnerId: "",
-    winScore: room.settings.winScore,
-    startedAt: Date.now(),
-    endedAt: 0,
-    status: "active",
-  });
+  // Claim the room SYNCHRONOUSLY, before the first await: two host
+  // sockets (two tabs) emitting game:start in the same tick must not
+  // both pass the status guard above and create duplicate sessions /
+  // overwrite each other's game state.
   room.status = "playing";
+  let session;
+  try {
+    session = await db.collections.sessions.create({
+      _id: newId(),
+      roomCode: room.code,
+      mode: room.settings.mode,
+      playerIds: players.map((p) => p.userId),
+      winnerId: "",
+      winScore: room.settings.winScore,
+      startedAt: Date.now(),
+      endedAt: 0,
+      status: "active",
+    });
+  } catch {
+    room.status = "lobby";
+    return fail(socket, "Could not start the game. Please try again.");
+  }
   room.game = {
     sessionId: session.id,
     phase: "awaitingSpin",
@@ -410,6 +435,7 @@ function doSpin(io, room) {
   g.currentPlayerId = null;
   g.chosenType = null;
   g.card = null;
+  g.turnClosing = false; // a new turn begins — it may close again (see completeTurn)
   if (g.previews) g.previews.clear();
   g.previewSeen = { truth: new Set(), dare: new Set() };
   g.submission = null;
@@ -423,6 +449,19 @@ function doSpin(io, room) {
   }
   schedule(room, () => {
     if (!room.game || room.game.phase !== "spinning") return;
+    const stillThere = room.players.get(target.userId);
+    if (!stillThere || stillThere.spectator) {
+      // The spin target left during the animation: there is nobody to
+      // answer this turn. Fall back to awaitingSpin so the host can
+      // spin again — installing a departed player as the answerer
+      // would wedge the turn (their record is gone, so not even the
+      // host force-skip can close it).
+      g.phase = "awaitingSpin";
+      g.spinTargetId = null;
+      g.dealerId = null;
+      emitRoom(io, room);
+      return;
+    }
     g.phase = "chooseType";
     g.currentPlayerId = target.userId;
     g.lastPlayerId = target.userId;
@@ -644,8 +683,14 @@ async function previewRandom(io, room, user, socket) {
   if (!g || g.paused) return;
   if (!checkDealer(room, user, socket)) return;
   const kind = g.chosenType;
+  const turnNo = g.turnNumber;
   const drawn = await drawFromPool(room, kind, g.previewSeen[kind]);
   if (!drawn) return fail(socket, "The question pool is empty for these settings.");
+  // The draw awaited the data layer; the turn may have moved on while
+  // it was in flight (the dealer dealt a Custom card, the turn was
+  // skipped). Never store or emit a preview for a dealing phase that
+  // no longer exists — it would surface as a stray popup mid-answer.
+  if (!room.game || room.game.phase !== "dealing" || room.game.turnNumber !== turnNo || room.game.dealerId !== user.id) return;
   if (drawn.questionId) g.previewSeen[kind].add(drawn.questionId);
   const preview = { type: kind, ...drawn };
   g.previews.set(user.id, preview);
@@ -890,6 +935,15 @@ async function recordTurn(room, { playerId, outcome, points, breakdown = [], ans
 async function completeTurn(io, room, { outcome, points = 0, award = null, answer = "", proof = null }) {
   const g = room.game;
   if (!g) return;
+  // Re-entry guard: several paths can try to close the SAME turn in the
+  // same tick — the dealer's Accept, the host force-skip, the answer
+  // timer, the current-player-gone path. The flag flips SYNCHRONOUSLY,
+  // before the first await (the turn-record write below), so a second
+  // caller returns at once instead of interleaving a second execution:
+  // duplicate history entries, duplicate turn rows and (with points on)
+  // double-awarded scores. doSpin clears the flag for the next turn.
+  if (g.turnClosing) return;
+  g.turnClosing = true;
   clearTimeout(g.timerHandle);
   if (g.previews) g.previews.clear();
   const player = room.players.get(g.currentPlayerId);

@@ -118,6 +118,22 @@ function registerChat(io, socket) {
     io.to(room.code).emit("chat:message", msg);
   });
 
+  // A disconnect mid-typing would otherwise leave a stuck "typing"
+  // state behind: the relayed-on flag is remembered per (room, user),
+  // so the user's NEXT typing-on in that room would be swallowed as a
+  // duplicate. Clear their entries and relay typing-off for any room
+  // they were marked typing in.
+  socket.on("disconnect", () => {
+    for (const key of [...typingStates.keys()]) {
+      if (!key.endsWith(`:${user.id}`)) continue;
+      typingStates.delete(key);
+      const roomCodeOfKey = key.slice(0, key.length - user.id.length - 1);
+      io.to(roomCodeOfKey).emit("chat:typing", {
+        userId: user.id, username: user.username, displayName: user.displayName || "", isTyping: false,
+      });
+    }
+  });
+
   socket.on("chat:typing", ({ roomCode, isTyping } = {}) => {
     const room = runtime.getRoom(roomCode);
     if (!room || !room.players.has(user.id)) return;

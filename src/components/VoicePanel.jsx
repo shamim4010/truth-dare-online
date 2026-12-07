@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { FiMic, FiMicOff, FiPhoneOff, FiVideo, FiVideoOff } from "react-icons/fi";
 import { getToken } from "@/lib/api";
@@ -17,7 +17,9 @@ import { useStore } from "@/lib/store";
 const RTC_URL = (process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000") + "/rtc";
 const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
-export default function VoicePanel({ roomCode, meId }) {
+// Memoised: props are primitives, so room-page re-renders no longer
+// cascade into the voice panel.
+function VoicePanel({ roomCode, meId }) {
   const toast = useStore((s) => s.toast);
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -110,9 +112,20 @@ export default function VoicePanel({ roomCode, meId }) {
     setJoined(false);
   };
 
+  // Unmounting mid-call must release everything the Leave button does:
+  // notify peers (rtc:leave), close every peer connection, stop the
+  // local tracks, then drop the signaling socket. The old cleanup only
+  // disconnected the socket, leaving peer connections dangling.
   useEffect(() => () => {
+    try { socketRef.current?.emit("rtc:leave"); } catch { /* socket already gone */ }
     socketRef.current?.disconnect();
+    socketRef.current = null;
+    for (const pc of Object.values(peersRef.current)) {
+      try { pc.close(); } catch { /* already closed */ }
+    }
+    peersRef.current = {};
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
+    localStreamRef.current = null;
   }, []);
 
   const toggleMute = () => {
@@ -191,3 +204,5 @@ export default function VoicePanel({ roomCode, meId }) {
     </div>
   );
 }
+
+export default memo(VoicePanel);

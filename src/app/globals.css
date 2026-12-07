@@ -509,7 +509,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .bottle-2d-wrap {
   filter: drop-shadow(0 0 8px rgba(168,85,247,.38));
   transform-origin: center;
-  will-change: transform, filter;
+  /* Only the transform animates (the spin). Hinting `filter` as well
+     kept a permanent filter layer alive on the wrap even when idle. */
+  will-change: transform;
 }
 .bottle-2d-wrap svg { overflow: visible; }
 .bottle-2d-wrap.is-spinning {
@@ -1313,13 +1315,17 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
     from { box-shadow: 0 24px 44px rgba(5,0,16,.45), inset 0 0 60px rgba(124,58,237,.18), 0 0 0 rgba(255,46,136,0); }
     to { box-shadow: 0 24px 44px rgba(5,0,16,.45), inset 0 0 92px rgba(168,85,247,.35), 0 0 48px rgba(255,46,136,.30); }
   }
-  /* Rings light up in sequence while the bottle spins. */
-  .spin-board.is-spinning .spin-ring { animation: ring-chase 1.05s ease-in-out infinite; }
+  /* Rings light up in sequence while the bottle spins. The glow is a
+     STATIC shadow while spinning (it transitions in via .spin-ring's
+     own transition); the loop animates only border-color + opacity —
+     interpolating multi-layer box-shadows every frame forced a full
+     repaint of these large rings on low-end phones. */
+  .spin-board.is-spinning .spin-ring { animation: ring-chase 1.05s ease-in-out infinite; box-shadow: 0 0 18px rgba(255,46,136,.45), inset 0 0 14px rgba(255,46,136,.25); }
   .spin-board.is-spinning .spin-ring--2 { animation-delay: .18s; }
   .spin-board.is-spinning .spin-ring--3 { animation-delay: .36s; }
   @keyframes ring-chase {
-    0%, 100% { border-color: rgba(196,141,255,.25); box-shadow: 0 0 0 rgba(255,77,166,0); }
-    50% { border-color: rgba(255,77,166,.85); box-shadow: 0 0 18px rgba(255,46,136,.45), inset 0 0 14px rgba(255,46,136,.25); }
+    0%, 100% { border-color: rgba(196,141,255,.25); opacity: .65; }
+    50% { border-color: rgba(255,77,166,.85); opacity: 1; }
   }
   /* The landing flash when the bottle settles on a player. */
   .spin-board.is-selected .spin-board-disc { animation: selected-pulse .9s ease-out 2; }
@@ -1333,16 +1339,18 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
     from { opacity: 0; transform: translate(-50%, -10px) scale(.85); }
     to { opacity: 1; transform: translate(-50%, 0) scale(1); }
   }
-  .is-spinning .bottle-2d-disc { animation: disc-pulse 1.05s ease-in-out infinite; }
+  /* Same paint-cost fix as ring-chase: the strong glow is the disc's
+     static shadow while spinning; the pulse itself is opacity-only. */
+  .is-spinning .bottle-2d-disc { animation: disc-pulse 1.05s ease-in-out infinite; box-shadow: 0 0 0 12px rgba(255,46,136,.10), 0 0 52px rgba(255,46,136,.40), inset 0 0 54px rgba(168,85,247,.30); }
   @keyframes disc-pulse {
-    0%, 100% { box-shadow: 0 0 0 10px rgba(168,85,247,.05), 0 0 34px rgba(147,51,234,.22), inset 0 0 44px rgba(124,58,237,.20); }
-    50% { box-shadow: 0 0 0 12px rgba(255,46,136,.10), 0 0 52px rgba(255,46,136,.40), inset 0 0 54px rgba(168,85,247,.30); }
+    0%, 100% { opacity: .78; }
+    50% { opacity: 1; }
   }
   .bottle-2d-wrap.is-spinning::before { animation: ring-breathe 1.05s ease-in-out infinite; }
   .bottle-2d-wrap.is-spinning::after { animation: ring-breathe 1.05s ease-in-out .3s infinite; }
   @keyframes ring-breathe {
-    0%, 100% { box-shadow: 0 0 16px rgba(168,85,247,.30), inset 0 0 12px rgba(168,85,247,.22); }
-    50% { box-shadow: 0 0 32px rgba(255,46,136,.55), inset 0 0 24px rgba(255,46,136,.35); }
+    0%, 100% { opacity: .72; }
+    50% { opacity: 1; }
   }
 }
 

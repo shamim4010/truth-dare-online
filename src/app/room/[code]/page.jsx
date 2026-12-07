@@ -25,6 +25,7 @@ import { playFx } from "@/lib/fx";
 import { CrownMark } from "@/components/Logo";
 import ChatPanel from "@/components/ChatPanel";
 import VoicePanel from "@/components/VoicePanel";
+import FloatingReactions from "@/components/FloatingReactions";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -306,12 +307,41 @@ function MediumSelector({ value, onChange, options = MEDIUM_OPTIONS }) {
   );
 }
 
+/**
+ * Turn countdown chip. The 500ms tick lives HERE, in this tiny
+ * component, instead of in RoomPage state: previously every tick
+ * re-rendered the entire room page (bottle board, chat, voice panel)
+ * twice a second for the whole duration of every timed turn.
+ */
+function TurnCountdown({ deadline }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!deadline) return undefined;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [deadline]);
+  if (!deadline) return null;
+  const secondsLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return (
+    <span className={`tnum rounded-md px-2 py-0.5 font-mono ${secondsLeft <= 10 ? "bg-red-500/25 text-red-200" : "bg-white/5"}`}>
+      <FiClock size={12} className="inline align-[-2px]" /> {secondsLeft}s
+    </span>
+  );
+}
+
 export default function RoomPage() {
   const { code } = useParams();
   const router = useRouter();
   const user = useStore((s) => s.user);
   const toast = useStore((s) => s.toast);
   const t = useT();
+  // Live refs for values the long-lived socket effect closes over: the
+  // effect runs once per (user, room), so reading `password` / `t` from
+  // its closure would freeze them at their first-render values (an
+  // emptied password on reconnect, the mount-time language in toasts).
+  const tRef = useRef(t);
+  tRef.current = t;
   const [socket, setSocket] = useState(null);
   const [room, setRoom] = useState(null);
   const [joinError, setJoinError] = useState("");
@@ -338,9 +368,7 @@ export default function RoomPage() {
   const recorderRef = useRef(null);
   const recChunksRef = useRef([]);
   const recStreamRef = useRef(null);
-  const [floating, setFloating] = useState([]);
   const [summary, setSummary] = useState(null);
-  const [now, setNow] = useState(Date.now());
   const [reportTarget, setReportTarget] = useState(null);
   const [reportReason, setReportReason] = useState("");
   // Card report (safety): the reportKey captured when the modal opens
@@ -361,6 +389,22 @@ export default function RoomPage() {
   const [reqError, setReqError] = useState("");
   const [reqNotice, setReqNotice] = useState(""); // e.g. "host declined" note in the banner
   const joinedRef = useRef(false);
+  const passwordRef = useRef("");
+  passwordRef.current = password;
+  // Last applied room view, serialised: room:update and room:sync both
+  // deliver the full view, and the 20s safety poll usually returns the
+  // IDENTICAL state. Replacing state with a fresh-but-equal object
+  // re-rendered the whole page every poll for nothing — identical
+  // payloads are now dropped before they reach setRoom.
+  const roomJsonRef = useRef("");
+  const applyRoom = (r) => {
+    if (!r) return;
+    let j = "";
+    try { j = JSON.stringify(r); } catch { j = ""; }
+    if (j && j === roomJsonRef.current) return;
+    roomJsonRef.current = j;
+    setRoom(r);
+  };
   // Mid-game join by code/invite: the join becomes a request to the
   // host, so this client waits OUTSIDE the room until the host decides.
   const [joinPending, setJoinPending] = useState(false);
@@ -380,7 +424,7 @@ export default function RoomPage() {
       if (!res?.ok) {
         if ((res?.error || "").toLowerCase().includes("password")) {
           setNeedPassword(true);
-          setJoinError(t("room.wrongPassword"));
+          setJoinError(tRef.current("room.wrongPassword"));
         } else {
           setJoinError(res?.error || "Could not join the room.");
         }
@@ -407,7 +451,7 @@ export default function RoomPage() {
       if (!res?.ok) {
         if ((res?.error || "").toLowerCase().includes("password")) {
           setNeedPassword(true);
-          setJoinError(t("room.wrongPassword"));
+          setJoinError(tRef.current("room.wrongPassword"));
         } else {
           setJoinError(res?.error || "Could not watch the room.");
         }
@@ -438,7 +482,7 @@ export default function RoomPage() {
     const doSync = () => {
       sock.emit("room:sync", { code }, (res) => {
         if (res?.ok && res.room) {
-          setRoom(res.room);
+          applyRoom(res.room);
           return;
         }
         if (res?.ok && res.pending) {
@@ -448,7 +492,7 @@ export default function RoomPage() {
         }
         // Not a member (anymore) — fall back to a fresh join/watch.
         joinedRef.current = false;
-        doEnter(sock, password);
+        doEnter(sock, passwordRef.current);
       });
     };
     syncRef.current = doSync;
@@ -457,14 +501,14 @@ export default function RoomPage() {
       // full re-join would spam "joined the room" chat lines and
       // duplicate member records for every network blip).
       if (joinedRef.current) doSync();
-      else doEnter(sock, password);
+      else doEnter(sock, passwordRef.current);
     };
     sock.on("connect", onConnect);
     if (sock.connected) {
       if (joinedRef.current) doSync();
-      else doEnter(sock, password);
+      else doEnter(sock, passwordRef.current);
     }
-    const onUpdate = (r) => setRoom(r);
+    const onUpdate = (r) => applyRoom(r);
     const onSpin = (e) => {
       if (e && typeof e.spinId === "number") {
         if (e.spinId <= lastSpinIdRef.current) return; // already handled (see state-derived trigger below)
@@ -473,22 +517,17 @@ export default function RoomPage() {
       setSpinEvent({ ...e, at: Date.now() });
     };
     const onToast = ({ message }) => toast(message, "error");
-    const onReaction = (r) => {
-      const id = Math.random().toString(36).slice(2);
-      setFloating((f) => [...f.slice(-14), { id, ...r, left: 8 + Math.random() * 84 }]);
-      setTimeout(() => setFloating((f) => f.filter((x) => x.id !== id)), 2600);
-    };
     const onEnded = (data) => setSummary(data);
     const onKicked = () => {
       clearLastRoom();
-      toast(t("room.kicked"), "error");
+      toast(tRef.current("room.kicked"), "error");
       router.push("/");
     };
     const onClosed = ({ reason } = {}) => {
       // The server has already detached this socket from the room.
       joinedRef.current = false;
       clearLastRoom();
-      toast(t(reason === "empty" ? "room.closedEmpty" : "room.closedByHost"), "info");
+      toast(tRef.current(reason === "empty" ? "room.closedEmpty" : "room.closedByHost"), "info");
       router.push("/");
     };
     const onPreview = ({ card } = {}) => {
@@ -503,12 +542,12 @@ export default function RoomPage() {
     };
     const onPreviewClear = () => {
       setPreview(null);
-      toast(t("room.previewExpired"), "info");
+      toast(tRef.current("room.previewExpired"), "info");
     };
     const onJoinRequest = ({ username, source } = {}) => {
       // Only the host's sockets in this room ever receive this event —
       // the Accept/Decline prompt itself renders from room.joinRequests.
-      toast(t(source === "code" ? "room.joinRequestFromCode" : "room.joinRequestFrom", { name: username || "" }), "info");
+      toast(tRef.current(source === "code" ? "room.joinRequestFromCode" : "room.joinRequestFrom", { name: username || "" }), "info");
     };
     const onJoinDecision = ({ accepted, source, canWatch } = {}) => {
       // Only the requester's sockets receive this. On accept the
@@ -524,20 +563,19 @@ export default function RoomPage() {
           joinedRef.current = true;
           doSync();
         }
-        toast(t("room.requestAccepted"), "success");
+        toast(tRef.current("room.requestAccepted"), "success");
       } else if (source === "code") {
         setJoinPending(false);
         setJoinDeclined({ canWatch: Boolean(canWatch) });
-        toast(t("room.requestDeclinedCode"), "error");
+        toast(tRef.current("room.requestDeclinedCode"), "error");
       } else {
-        setReqNotice(t("room.requestDeclined"));
-        toast(t("room.requestDeclined"), "error");
+        setReqNotice(tRef.current("room.requestDeclined"));
+        toast(tRef.current("room.requestDeclined"), "error");
       }
     };
     sock.on("room:update", onUpdate);
     sock.on("game:spin", onSpin);
     sock.on("error:toast", onToast);
-    sock.on("game:reaction", onReaction);
     sock.on("game:ended", onEnded);
     sock.on("room:kicked", onKicked);
     sock.on("room:closed", onClosed);
@@ -558,7 +596,6 @@ export default function RoomPage() {
       sock.off("room:update", onUpdate);
       sock.off("game:spin", onSpin);
       sock.off("error:toast", onToast);
-      sock.off("game:reaction", onReaction);
       sock.off("game:ended", onEnded);
       sock.off("room:kicked", onKicked);
       sock.off("room:closed", onClosed);
@@ -568,7 +605,7 @@ export default function RoomPage() {
       sock.off("room:join-decision", onJoinDecision);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, code]);
+  }, [user?.id, code]);
 
   // Auto-sync safety net: when the tab becomes visible again (mobile
   // browsers throttle or kill background sockets), resync immediately —
@@ -600,18 +637,6 @@ export default function RoomPage() {
   useEffect(() => {
     if (room && room.code === code) saveLastRoom(code);
   }, [room, code]);
-
-  // The 500ms tick exists only to animate the turn countdown (`now` feeds
-  // nothing else), so run it only while a deadline is actually on screen.
-  // Previously the whole room page re-rendered twice a second forever —
-  // even in the lobby or in rooms with the turn timer off.
-  const turnDeadline = room?.game?.deadline || null;
-  useEffect(() => {
-    if (!turnDeadline) return undefined;
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(t);
-  }, [turnDeadline]);
 
   // Reset per-turn local state whenever the game phase changes (new turn,
   // card dealt, submission reviewed...). Hooks stay above the returns below.
@@ -804,7 +829,6 @@ export default function RoomPage() {
     : "text";
   const subMedium = cardMedium === "any" ? anyChoice : cardMedium;
   const customMediumSel = customMedium ?? (g?.chosenType === "truth" ? "text" : "any");
-  const secondsLeft = g?.deadline ? Math.max(0, Math.ceil((g.deadline - now) / 1000)) : null;
 
   const copyInvite = async () => {
     const link = `${window.location.origin}/room/${room.code}`;
@@ -1069,24 +1093,8 @@ export default function RoomPage() {
 
   return (
     <div className="room-shell relative">
-      {/* floating reactions */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 top-0 z-40 overflow-hidden">
-        <AnimatePresence>
-          {floating.map((f) => (
-            <motion.div
-              key={f.id}
-              initial={{ y: 80, opacity: 0, scale: 0.6 }}
-              animate={{ y: -220, opacity: [0, 1, 1, 0], scale: 1.2 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 2.5, ease: "easeOut" }}
-              className="absolute bottom-24 text-4xl"
-              style={{ left: `${f.left}%` }}
-            >
-              {f.emoji}
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
+      {/* floating reactions (own component + state — see FloatingReactions) */}
+      <FloatingReactions socket={socket} />
 
       <div className="room-glass mb-4 p-4 sm:p-5">
         <div className="flex items-start gap-3.5 sm:gap-4">
@@ -1408,10 +1416,8 @@ export default function RoomPage() {
               <div>
                 <div className="mb-2 flex items-center justify-between text-sm">
                   <span className="text-muted">{t("room.turn", { n: g.turnNumber })}</span>
-                  {secondsLeft !== null && (phase === "answering" || (phase === "review" && voteStage === "voting")) && (
-                    <span className={`tnum rounded-md px-2 py-0.5 font-mono ${secondsLeft <= 10 ? "bg-red-500/25 text-red-200" : "bg-white/5"}`}>
-                      <FiClock size={12} className="inline align-[-2px]" /> {secondsLeft}s
-                    </span>
+                  {(phase === "answering" || (phase === "review" && voteStage === "voting")) && (
+                    <TurnCountdown deadline={g.deadline} />
                   )}
                   <span className="text-muted">
                     {phase === "awaitingSpin" && t("room.awaitingSpin")}

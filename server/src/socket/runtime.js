@@ -204,8 +204,19 @@ function roomView(room) {
                 at: g.submission.at || 0,
               }
             : null,
+          // Mirror of game.js reviewerId() (kept in sync manually — this
+          // module cannot import game.js without a cycle): the dealer
+          // reviews while present AND connected, else the host, but
+          // never the answerer themselves (null = no valid reviewer).
           reviewerId: g.card
-            ? (room.players.has(g.card.dealtById) ? g.card.dealtById : room.hostId)
+            ? (() => {
+                const dealer = room.players.get(g.card.dealtById);
+                if (dealer && dealer.connected && dealer.userId !== g.currentPlayerId) return dealer.userId;
+                const host = room.players.get(room.hostId);
+                if (host && host.userId !== g.currentPlayerId) return host.userId;
+                if (dealer && dealer.userId !== g.currentPlayerId) return dealer.userId;
+                return null;
+              })()
             : null,
           // Answer voting (see game.js beginVote): the ballot stage,
           // every cast ballot (clients render the live tally and their

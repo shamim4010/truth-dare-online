@@ -12,6 +12,18 @@ const { socketAuth } = require("./middleware/auth");
 const { registerSocketHandlers } = require("./socket");
 const { seedAchievementDefs } = require("./services/progression");
 
+// Last-resort process net: an async rejection or stray exception in
+// request/socket code must be logged, never fatal — every live room is
+// held in this process's memory, so a crash disconnects every player
+// at once. (Socket handlers additionally shield themselves per-socket;
+// see shieldSocketHandlers in socket/index.js.)
+process.on("unhandledRejection", (err) => {
+  console.error("[server] Unhandled rejection (process kept alive):", err && err.message);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[server] Uncaught exception (process kept alive):", err && err.message);
+});
+
 const authRoutes = require("./routes/auth");
 const userRoutes = require("./routes/users");
 const roomRoutes = require("./routes/rooms");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import Avatar, { displayNameOf } from "./Avatar";
 import { useStore } from "@/lib/store";
@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
  * Spin-the-bottle stage. The server picks the target; clients animate the
  * bottle rotating to the target's seat. Players sit evenly around a circle.
  */
-export default function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
+function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
   const quality = useStore((s) => s.quality);
   const [rotation, setRotation] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -139,3 +139,31 @@ export default function Bottle2D({ players, spinEvent, currentPlayerId, dealerId
     </div>
   );
 }
+
+/**
+ * The room page replaces its room state on every room:update (votes,
+ * presence, ready toggles), which used to re-render the whole bottle
+ * board each time. The board only reads a few fields per player, so
+ * memoise on exactly those: a fresh players array whose rendered
+ * fields are unchanged skips the render entirely.
+ */
+function bottlePropsEqual(prev, next) {
+  if (prev.spinEvent !== next.spinEvent) return false;
+  if (prev.currentPlayerId !== next.currentPlayerId) return false;
+  if (prev.dealerId !== next.dealerId) return false;
+  const a = prev.players || [];
+  const b = next.players || [];
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const p = a[i];
+    const q = b[i];
+    if (p.userId !== q.userId || p.username !== q.username
+      || (p.displayName || "") !== (q.displayName || "")
+      || p.avatarColor !== q.avatarColor || (p.avatarUrl || "") !== (q.avatarUrl || "")) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export default memo(Bottle2D, bottlePropsEqual);

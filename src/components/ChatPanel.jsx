@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { FiEye, FiSend, FiSmile, FiTrash2 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 
 const QUICK_EMOJIS = ["❤️", "😂", "😮", "👍", "🔥"];
 
-export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
+// Memoised: all props are primitives or the stable socket singleton,
+// so the panel (and its up-to-100-message list) no longer re-renders on
+// every room:update — it keeps its own chat state and socket listeners.
+function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
   const toast = useStore((s) => s.toast);
   const t = useT();
   const [messages, setMessages] = useState([]);
@@ -49,6 +52,9 @@ export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = f
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
+
+  // Never let a pending typing-stop timer fire after unmount.
+  useEffect(() => () => { clearTimeout(typingTimeout.current); }, []);
 
   const send = () => {
     const text = input.trim();
@@ -225,3 +231,5 @@ export default function ChatPanel({ socket, roomCode, meId, hostId, readOnly = f
     </div>
   );
 }
+
+export default memo(ChatPanel);

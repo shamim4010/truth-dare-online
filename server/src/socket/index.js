@@ -136,7 +136,15 @@ function runOfflineTransition(io, room, userId) {
   // play moving exactly as before.
   p.connected = false;
   p.disconnectedAt = Date.now();
-  p.dcTurn = room.game ? room.game.turnNumber : 0;
+  // The turn this drop belongs to. During "spinning" the counter still
+  // holds the PREVIOUS turn's number — it increments only when the spin
+  // lands — so a drop mid-spin belongs to the turn about to start, and
+  // dcTurn must name that turn or the re-entry check in
+  // applyReconnectState parks the returning player (possibly the spin
+  // target themselves) in WAITING for a turn that is still theirs.
+  p.dcTurn = room.game
+    ? room.game.turnNumber + (room.game.phase === "spinning" ? 1 : 0)
+    : 0;
   game.emitRoom(io, room);
   // If they were this turn's selected dealer and no card is dealt yet,
   // hand the dealer role to the next-nearest eligible player — the
@@ -176,6 +184,13 @@ function applyReconnectState(room, userId, wasOffline) {
   const g = room.game;
   const liveTurn = ["chooseType", "dealing", "answering", "review"].includes(g.phase);
   if (!liveTurn) return;
+  // A player holding a live role in this turn — the answerer, or the
+  // dealer whose deal/review is pending — is restored to that role,
+  // never parked: the turn is waiting on THEM.
+  if (g.currentPlayerId === userId || (g.dealerId && g.dealerId === userId)) {
+    p.waiting = false;
+    return;
+  }
   // The turn counter has moved past the turn they dropped in: that turn
   // resolved without them (timeout / skip / force-skip), so they sit out
   // the rest of the live turn and play again from the next spin.
@@ -352,7 +367,11 @@ async function removePlayer(io, room, userId, { explicit = false } = {}) {
     await game.onDealerGone(io, room);
   }
   if (room.status === "playing" && gameActiveCount(room) < 2) {
-    const top = [...room.players.values()].sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+    // Only seated players can be the last player standing — a spectator
+    // (score 0) must never be sorted into the winner slot.
+    const top = [...room.players.values()]
+      .filter((p) => !p.spectator)
+      .sort((a, b) => (b.score || 0) - (a.score || 0))[0];
     await game.endGame(io, room, top ? top.userId : null, "finished");
   }
   // A departed voter no longer blocks an open ballot either.
@@ -386,9 +405,38 @@ async function detachSocketFromPreviousRoom(io, socket, user, exceptCode) {
   await removePlayer(io, prev, user.id, { explicit: true });
 }
 
+/**
+ * Crash shield for socket handlers: most handlers below are async and
+ * await the data layer. A rejected await (a transient Mongo error, a
+ * malformed stored hash) used to surface as an unhandled rejection —
+ * and Node's default behaviour terminates the whole process, killing
+ * every live room (all room state is in-memory). Wrapping each socket's
+ * `on` once, at connection time, routes every handler through a catch
+ * that logs the error and answers a pending ack with a failure instead
+ * of taking the server down. Behaviour on the happy path is unchanged.
+ */
+function shieldSocketHandlers(socket, label) {
+  const rawOn = socket.on.bind(socket);
+  socket.on = (event, handler) => rawOn(event, async (...args) => {
+    try {
+      return await handler(...args);
+    } catch (err) {
+      console.error(`[socket:${label}] "${event}" handler error:`, err && err.message);
+      const ack = args[args.length - 1];
+      if (typeof ack === "function") {
+        try { ack({ ok: false, error: "Something went wrong. Please try again." }); } catch { /* ack already used */ }
+      }
+      return undefined;
+    }
+  });
+}
+
+const roomCreatesInFlight = new Set(); // userIds with a room:create between its guard check and the record write
+
 function registerSocketHandlers(io) {
   const nsp = io.of("/");
   nsp.on("connection", (socket) => {
+    shieldSocketHandlers(socket, "main");
     const user = socket.user;
     runtime.trackSocket(user.id, socket.id);
     db.updateAccount(user.id, { lastSeenAt: Date.now() }).catch(() => {});
@@ -444,7 +492,23 @@ function registerSocketHandlers(io) {
         }
         roomName = `${roomName} (${code})`;
       }
-      const passwordHash = password ? await bcrypt.hash(String(password), 10) : "";
+      // The one-room-per-host check above and the record write below
+      // straddle this await: two create emits from the same user (two
+      // tabs) in the same tick could both pass the check and both
+      // create a room. The in-flight set closes that window — it is
+      // held only across the hash, the single await before creation.
+      if (roomCreatesInFlight.has(user.id)) {
+        return reply({ ok: false, error: "Your room is already being created — one moment." });
+      }
+      roomCreatesInFlight.add(user.id);
+      let passwordHash = "";
+      try {
+        passwordHash = password ? await bcrypt.hash(String(password), 10) : "";
+      } catch {
+        return reply({ ok: false, error: "Could not create the room. Please try again." });
+      } finally {
+        roomCreatesInFlight.delete(user.id);
+      }
       // Visibility and password are independent: settings.isPublic (the
       // host's Public/Private choice) alone controls listing + spectating,
       // while a password — only its hash is stored — gates SEAT joins in
@@ -1198,6 +1262,7 @@ function registerSocketHandlers(io) {
     socketAuth(socket, next);
   });
   rtc.on("connection", (socket) => {
+    shieldSocketHandlers(socket, "rtc");
     socket.on("rtc:join", ({ roomCode } = {}, ack) => {
       const reply = typeof ack === "function" ? ack : () => {};
       const room = runtime.getRoom(roomCode);
