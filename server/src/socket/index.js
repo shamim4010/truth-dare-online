@@ -18,6 +18,77 @@ const { notify } = require("../services/progression");
 const RECONNECT_GRACE_MS =
   parseInt(process.env.RECONNECT_GRACE_MS || "", 10) || 3 * 60 * 1000;
 
+/**
+ * ROOM PRESENCE (flapping fix): presence is tracked per (room, user) as
+ * the set of LIVE socket ids currently bound to that room channel. A
+ * player counts as present while the set is non-empty — an extra tab, a
+ * socket re-created after a token change, or a reconnect whose new
+ * socket re-attaches before the old one's disconnect is processed can
+ * no longer mark them offline while another of their sockets is live in
+ * the room. (The old handler decided from a one-off fetchSockets()
+ * snapshot taken at disconnect time, so any rebind that landed a moment
+ * later lost the race and broadcast a bogus "offline".)
+ *
+ * When the LAST bound socket goes away, the offline transition is
+ * DEBOUNCED by a few seconds: a rebind inside the window cancels it
+ * silently, so a brief network blip never broadcasts an "offline" state
+ * — and never triggers the dealer handover / vote completion that ride
+ * on it. Only a confirmed offline runs the transition, and the
+ * 3-minute seat grace above starts from there, unchanged.
+ */
+const PRESENCE_DEBOUNCE_MS =
+  parseInt(process.env.PRESENCE_OFFLINE_DEBOUNCE_MS || "", 10) || 3000;
+
+const roomSockets = new Map(); // `${code}:${userId}` -> Set<socketId>
+const offlineTimers = new Map(); // `${code}:${userId}` -> timeout handle
+
+function presenceKey(code, userId) {
+  return `${code}:${userId}`;
+}
+function bindRoomSocket(socket, code) {
+  if (!socket || !code || !socket.user) return;
+  cancelOfflineTransition(code, socket.user.id);
+  const key = presenceKey(code, socket.user.id);
+  if (!roomSockets.has(key)) roomSockets.set(key, new Set());
+  roomSockets.get(key).add(socket.id);
+}
+function unbindRoomSocket(socket, code) {
+  if (!socket || !code || !socket.user) return 0;
+  const key = presenceKey(code, socket.user.id);
+  const set = roomSockets.get(key);
+  if (!set) return 0;
+  set.delete(socket.id);
+  if (set.size === 0) roomSockets.delete(key);
+  return set.size;
+}
+function hasLiveRoomSocket(code, userId) {
+  const set = roomSockets.get(presenceKey(code, userId));
+  return Boolean(set && set.size > 0);
+}
+function cancelOfflineTransition(code, userId) {
+  const key = presenceKey(code, userId);
+  const handle = offlineTimers.get(key);
+  if (handle) {
+    clearTimeout(handle);
+    offlineTimers.delete(key);
+  }
+}
+function dropRoomPresence(code, userId) {
+  cancelOfflineTransition(code, userId);
+  roomSockets.delete(presenceKey(code, userId));
+}
+function clearRoomPresence(code) {
+  for (const key of [...roomSockets.keys()]) {
+    if (key.startsWith(`${code}:`)) roomSockets.delete(key);
+  }
+  for (const key of [...offlineTimers.keys()]) {
+    if (key.startsWith(`${code}:`)) {
+      clearTimeout(offlineTimers.get(key));
+      offlineTimers.delete(key);
+    }
+  }
+}
+
 const seatReleaseTimers = new Map(); // `${code}:${userId}` -> timeout handle
 function cancelSeatRelease(code, userId) {
   const key = `${code}:${userId}`;
@@ -36,13 +107,56 @@ function scheduleSeatRelease(io, room, userId) {
     if (!r2) return;
     const p2 = r2.players.get(userId);
     if (!p2 || p2.connected) return;
-    // A socket of theirs may be attached to the room without the player
+    // A socket of theirs may be bound to the room without the player
     // record being marked connected (mid-handshake) — never release then.
-    const activeRoomSockets = await io.in(r2.code).fetchSockets();
-    if (activeRoomSockets.some((peer) => peer.user?.id === userId)) return;
+    if (hasLiveRoomSocket(r2.code, userId)) return;
     await removePlayer(io, r2, userId);
   }, RECONNECT_GRACE_MS);
   seatReleaseTimers.set(key, handle);
+}
+
+/**
+ * The confirmed-offline transition: mark the player offline, broadcast
+ * it, hand the dealer role over if they held it, close any ballot they
+ * were blocking, and start the reconnect grace that reserves the seat.
+ * Runs ONLY through the debounce below (or never, when a rebind cancels
+ * it) — this is exactly what the disconnect handler used to do inline,
+ * minus the race.
+ */
+function runOfflineTransition(io, room, userId) {
+  const p = room.players.get(userId);
+  if (!p || !p.connected) return;
+  if (hasLiveRoomSocket(room.code, userId)) return;
+  // Mark offline and reserve the seat for the reconnect grace window
+  // (lobby and mid-game alike). The turn they dropped in is recorded so
+  // a later re-entry can tell whether that turn is still pending on
+  // them (restore) or has resolved without them (waiting until the
+  // next spin). While offline, the game never deadlocks on them: the
+  // answering turn timer, other dealers and the host force-skip keep
+  // play moving exactly as before.
+  p.connected = false;
+  p.disconnectedAt = Date.now();
+  p.dcTurn = room.game ? room.game.turnNumber : 0;
+  game.emitRoom(io, room);
+  // If they were this turn's selected dealer and no card is dealt yet,
+  // hand the dealer role to the next-nearest eligible player — the
+  // dealing phase has no timer of its own, so the turn would stall.
+  // (Their seat itself is still reserved by the grace below.)
+  void game.onDealerGone(io, room);
+  // An offline voter no longer blocks an open ballot: if everyone
+  // still present has voted, the vote closes with the ballots cast.
+  game.checkVoteComplete(io, room);
+  scheduleSeatRelease(io, room, userId);
+}
+function scheduleOfflineTransition(io, room, userId) {
+  cancelOfflineTransition(room.code, userId);
+  const key = presenceKey(room.code, userId);
+  const handle = setTimeout(() => {
+    offlineTimers.delete(key);
+    const r2 = runtime.getRoom(room.code);
+    if (r2) runOfflineTransition(io, r2, userId);
+  }, PRESENCE_DEBOUNCE_MS);
+  offlineTimers.set(key, handle);
 }
 
 /**
@@ -187,6 +301,7 @@ async function closeRoom(io, room, reason = "host") {
     }));
   } catch { /* best-effort */ }
   runtime.deleteRoom(room.code);
+  clearRoomPresence(room.code);
   await persistRoomRecord({ ...room, status: "closed", players: new Map() }).catch(() => {});
 }
 
@@ -196,6 +311,7 @@ async function removePlayer(io, room, userId, { explicit = false } = {}) {
   const player = room.players.get(userId);
   if (!player) return;
   cancelSeatRelease(room.code, userId);
+  dropRoomPresence(room.code, userId);
   const wasCurrent = room.game && room.game.currentPlayerId === userId;
   room.players.delete(userId);
   // A departing spectator takes any pending join request with them.
@@ -208,6 +324,7 @@ async function removePlayer(io, room, userId, { explicit = false } = {}) {
   if (room.players.size === 0) {
     if (room.game) clearTimeout(room.game.timerHandle);
     runtime.deleteRoom(room.code);
+    clearRoomPresence(room.code);
     await persistRoomRecord({ ...room, status: "closed", players: new Map() }).catch(() => {});
     return;
   }
@@ -262,10 +379,10 @@ async function detachSocketFromPreviousRoom(io, socket, user, exceptCode) {
   if (!prevCode || prevCode === exceptCode) return;
   socket.leave(prevCode);
   socket.data.roomCode = null;
+  unbindRoomSocket(socket, prevCode);
   const prev = runtime.getRoom(prevCode);
   if (!prev || !prev.players.has(user.id)) return;
-  const remaining = await io.in(prevCode).fetchSockets();
-  if (remaining.some((peer) => peer.user?.id === user.id)) return;
+  if (hasLiveRoomSocket(prevCode, user.id)) return;
   await removePlayer(io, prev, user.id, { explicit: true });
 }
 
@@ -342,6 +459,7 @@ function registerSocketHandlers(io) {
       await detachSocketFromPreviousRoom(io, socket, user, code);
       addPlayer(room, user);
       socket.join(code);
+      bindRoomSocket(socket, code);
       socket.data.roomCode = code;
       await db.collections.roomMembers.create({
         _id: newId(), roomCode: code, userId: user.id, role: "host", joinedAt: Date.now(), leftAt: 0,
@@ -362,86 +480,145 @@ function registerSocketHandlers(io) {
       const room = runtime.getRoom(code);
       if (!room) return reply({ ok: false, error: "Room not found." });
       const existing = room.players.get(user.id);
+      if (existing && !existing.spectator) {
+        // RE-ATTACH of a seated player (reconnect, second tab, the
+        // dashboard's auto-re-enter): restore presence and hand back
+        // the state — but this is NOT a new join, so no "joined the
+        // room" chat line and no duplicate member record. (Both used
+        // to fire on every re-attach, spamming the chat on each
+        // network blip and announcing joins that never happened.)
+        const wasOffline = !existing.connected;
+        await detachSocketFromPreviousRoom(io, socket, user, room.code);
+        addPlayer(room, user);
+        applyReconnectState(room, user.id, wasOffline);
+        socket.join(room.code);
+        bindRoomSocket(socket, room.code);
+        socket.data.roomCode = room.code;
+        reply({ ok: true, code: room.code, spectator: false });
+        socket.emit("chat:history", await roomHistory(room.code));
+        game.emitRoom(io, room);
+        void persistRoomRecord(room);
+        return;
+      }
+      // Fresh seat join — OR an existing spectator asking for a seat.
+      // Spectating never checked the password (it gates seats, not
+      // watching), so a spectator taking a seat goes through the FULL
+      // gating below, exactly like a first-time joiner. (They used to
+      // fall through it entirely: a "joined the room" line fired while
+      // they stayed a spectator and never appeared in the player list.)
       let spectator = false;
-      if (!existing) {
-        // The password check comes FIRST, in every phase: a wrong
-        // password is rejected outright and never reaches the host.
-        if (room.passwordHash) {
-          const ok = password ? await bcrypt.compare(String(password), room.passwordHash) : false;
-          if (!ok) return reply({ ok: false, error: "Incorrect room password." });
+      // The password check comes FIRST, in every phase: a wrong
+      // password is rejected outright and never reaches the host.
+      if (room.passwordHash) {
+        const ok = password ? await bcrypt.compare(String(password), room.passwordHash) : false;
+        if (!ok) return reply({ ok: false, error: "Incorrect room password." });
+      }
+      const blockedByHost = await db.collections.blocks.findOne({ userId: room.hostId, blockedId: user.id });
+      const blockedHost = await db.collections.blocks.findOne({ userId: user.id, blockedId: room.hostId });
+      if (blockedByHost || blockedHost) {
+        return reply({ ok: false, error: "You cannot join this room." });
+      }
+      if (gameActiveCount(room) >= runtime.maxPlayersOf(room) && room.status === "lobby") {
+        return reply({ ok: false, error: "Room is full." });
+      }
+      if (room.status === "playing") {
+        // MID-GAME join by code/invite (user rule, 2026-12-06): nobody
+        // walks straight into a running game. The join becomes a join
+        // REQUEST to the host — the same machinery as the Watch
+        // spectator flow (room:join-decision) — and only an accepted
+        // requester is seated, in the WAITING state until the next
+        // spin. The one exception is a FULL public game, which keeps
+        // the old fallback: the joiner lands as a spectator instead.
+        if (!room.joinRequests) room.joinRequests = new Map();
+        if (room.joinRequests.has(user.id)) {
+          return reply({ ok: true, code: room.code, pending: true });
         }
-        const blockedByHost = await db.collections.blocks.findOne({ userId: room.hostId, blockedId: user.id });
-        const blockedHost = await db.collections.blocks.findOne({ userId: user.id, blockedId: room.hostId });
-        if (blockedByHost || blockedHost) {
-          return reply({ ok: false, error: "You cannot join this room." });
-        }
-        if (gameActiveCount(room) >= runtime.maxPlayersOf(room) && room.status === "lobby") {
-          return reply({ ok: false, error: "Room is full." });
-        }
-        if (room.status === "playing") {
-          // MID-GAME join by code/invite (user rule, 2026-12-06): nobody
-          // walks straight into a running game. The join becomes a join
-          // REQUEST to the host — the same machinery as the Watch
-          // spectator flow (room:join-decision) — and only an accepted
-          // requester is seated, in the WAITING state until the next
-          // spin. The one exception is a FULL public game, which keeps
-          // the old fallback: the joiner lands as a spectator instead.
-          if (!room.joinRequests) room.joinRequests = new Map();
-          if (room.joinRequests.has(user.id)) {
-            return reply({ ok: true, code: room.code, pending: true });
-          }
-          if (gameActiveCount(room) >= runtime.maxPlayersOf(room)) {
-            if (!room.isPublic) return reply({ ok: false, error: "Room is full." });
-            spectator = true;
-          } else {
-            // One active room: a user already PLAYING somewhere else
-            // must leave that room first (same rule as room:request-join).
-            for (const other of runtime.allRooms()) {
-              if (other.code === room.code || !runtime.isActiveRoom(other)) continue;
-              const p = other.players.get(user.id);
-              if (p && !p.spectator) {
-                return reply({
-                  ok: false,
-                  errorCode: "playing-elsewhere",
-                  error: "You are playing in another room. Leave it before joining this one.",
-                });
-              }
+        if (gameActiveCount(room) >= runtime.maxPlayersOf(room)) {
+          if (!room.isPublic) return reply({ ok: false, error: "Room is full." });
+          spectator = true;
+        } else {
+          // One active room: a user already PLAYING somewhere else
+          // must leave that room first (same rule as room:request-join).
+          for (const other of runtime.allRooms()) {
+            if (other.code === room.code || !runtime.isActiveRoom(other)) continue;
+            const p = other.players.get(user.id);
+            if (p && !p.spectator) {
+              return reply({
+                ok: false,
+                errorCode: "playing-elsewhere",
+                error: "You are playing in another room. Leave it before joining this one.",
+              });
             }
-            room.joinRequests.set(user.id, {
-              userId: user.id,
-              username: user.username,
-              displayName: user.displayName || "",
-              avatarColor: user.avatarColor,
-              avatarUrl: user.avatarUrl || "",
-              requestedAt: Date.now(),
-              source: "code",
-            });
-            // Ping the host's sockets in this room so the prompt surfaces
-            // immediately (the request list also rides along in room state).
-            for (const sid of runtime.socketsOf(room.hostId)) {
-              const hs = nsp.sockets.get(sid);
-              if (hs && hs.data.roomCode === room.code) {
-                hs.emit("room:join-request", { userId: user.id, username: user.username, source: "code" });
-              }
-            }
-            game.emitRoom(io, room);
-            return reply({ ok: true, code: room.code, pending: true });
           }
+          // A spectator already in the room is decided through the
+          // spectator-promotion branch of room:join-decision; a
+          // brand-new code joiner through the seat-from-outside one.
+          const source = existing ? "watch" : "code";
+          room.joinRequests.set(user.id, {
+            userId: user.id,
+            username: user.username,
+            displayName: user.displayName || "",
+            avatarColor: user.avatarColor,
+            avatarUrl: user.avatarUrl || "",
+            requestedAt: Date.now(),
+            source,
+          });
+          // Ping the host's sockets in this room so the prompt surfaces
+          // immediately (the request list also rides along in room state).
+          for (const sid of runtime.socketsOf(room.hostId)) {
+            const hs = nsp.sockets.get(sid);
+            if (hs && hs.data.roomCode === room.code) {
+              hs.emit("room:join-request", { userId: user.id, username: user.username, source });
+            }
+          }
+          game.emitRoom(io, room);
+          return reply({ ok: true, code: room.code, pending: true });
         }
       }
-      const wasOffline = existing ? !existing.connected : false;
       await detachSocketFromPreviousRoom(io, socket, user, room.code);
-      addPlayer(room, user, { spectator });
-      applyReconnectState(room, user.id, wasOffline);
+      if (existing && !spectator) {
+        // A spectator taking a seat in the lobby: promote the existing
+        // record — a genuine first seat-join, so the chat line below
+        // is correct for it.
+        existing.spectator = false;
+        existing.waiting = false;
+        existing.connected = true;
+        cancelSeatRelease(room.code, user.id);
+        cancelOfflineTransition(room.code, user.id);
+      } else if (existing) {
+        // An existing spectator landing as a spectator again (the
+        // full-game fallback): presence refresh only — no second
+        // "watching" line, no duplicate member record.
+        existing.connected = true;
+        cancelSeatRelease(room.code, user.id);
+        cancelOfflineTransition(room.code, user.id);
+        socket.join(room.code);
+        bindRoomSocket(socket, room.code);
+        socket.data.roomCode = room.code;
+        reply({ ok: true, code: room.code, spectator: true });
+        socket.emit("chat:history", await roomHistory(room.code));
+        game.emitRoom(io, room);
+        void persistRoomRecord(room);
+        return;
+      } else {
+        addPlayer(room, user, { spectator });
+      }
       socket.join(room.code);
+      bindRoomSocket(socket, room.code);
       socket.data.roomCode = room.code;
       await db.collections.roomMembers.create({
         _id: newId(), roomCode: room.code, userId: user.id,
-        role: room.hostId === user.id ? "host" : "player", joinedAt: Date.now(), leftAt: 0,
+        role: spectator ? "spectator" : room.hostId === user.id ? "host" : "player", joinedAt: Date.now(), leftAt: 0,
       }).catch(() => {});
       reply({ ok: true, code: room.code, spectator });
       socket.emit("chat:history", await roomHistory(room.code));
-      const msg = await saveRoomMessage(room, null, `${user.username} joined the room.`);
+      // The system line matches what actually happened: taking a seat
+      // is "joined the room", landing as a spectator is "watching" —
+      // the two used to be conflated, announcing a player join for
+      // someone who only ever watched.
+      const msg = await saveRoomMessage(room, null, spectator
+        ? `${user.username} is watching the room.`
+        : `${user.username} joined the room.`);
       io.to(room.code).emit("chat:message", msg);
       game.emitRoom(io, room);
       void persistRoomRecord(room);
@@ -453,11 +630,11 @@ function registerSocketHandlers(io) {
       const room = runtime.getRoom(code);
       socket.leave(code);
       socket.data.roomCode = null;
+      unbindRoomSocket(socket, code);
       if (!room) return;
       // A player may have the same room open in multiple tabs/devices. Only
       // remove their shared room membership after their final room socket leaves.
-      const remainingRoomSockets = await io.in(code).fetchSockets();
-      if (remainingRoomSockets.some((peer) => peer.user?.id === user.id)) return;
+      if (hasLiveRoomSocket(code, user.id)) return;
       await removePlayer(io, room, user.id, { explicit: true });
     });
 
@@ -499,6 +676,7 @@ function registerSocketHandlers(io) {
         existing.connected = true;
         applyReconnectState(room, user.id, wasOffline);
         socket.join(room.code);
+        bindRoomSocket(socket, room.code);
         socket.data.roomCode = room.code;
         game.emitRoom(io, room);
         return reply({ ok: true, code: room.code, spectator: false });
@@ -529,23 +707,33 @@ function registerSocketHandlers(io) {
       if (prevCode && prevCode !== room.code) {
         socket.leave(prevCode);
         socket.data.roomCode = null;
+        unbindRoomSocket(socket, prevCode);
         const prev = runtime.getRoom(prevCode);
         if (prev) {
           const pp = prev.players.get(user.id);
           if (pp && pp.spectator) await removePlayer(io, prev, user.id, { explicit: true });
         }
       }
+      // Only a GENUINELY NEW spectator gets the member record and the
+      // "is watching" chat line — a re-watch / re-attach of an existing
+      // spectator used to repeat both on every reconnect.
+      const isNewSpectator = !existing;
       addPlayer(room, user, { spectator: true });
       socket.join(room.code);
+      bindRoomSocket(socket, room.code);
       socket.data.roomCode = room.code;
-      await db.collections.roomMembers.create({
-        _id: newId(), roomCode: room.code, userId: user.id,
-        role: "spectator", joinedAt: Date.now(), leftAt: 0,
-      }).catch(() => {});
+      if (isNewSpectator) {
+        await db.collections.roomMembers.create({
+          _id: newId(), roomCode: room.code, userId: user.id,
+          role: "spectator", joinedAt: Date.now(), leftAt: 0,
+        }).catch(() => {});
+      }
       reply({ ok: true, code: room.code, spectator: true });
       socket.emit("chat:history", await roomHistory(room.code));
-      const msg = await saveRoomMessage(room, null, `${user.username} is watching the room.`);
-      io.to(room.code).emit("chat:message", msg);
+      if (isNewSpectator) {
+        const msg = await saveRoomMessage(room, null, `${user.username} is watching the room.`);
+        io.to(room.code).emit("chat:message", msg);
+      }
       game.emitRoom(io, room);
       void persistRoomRecord(room);
     });
@@ -702,6 +890,7 @@ function registerSocketHandlers(io) {
           const ts = nsp.sockets.get(sid);
           if (ts && !ts.data.roomCode) {
             ts.join(room.code);
+            bindRoomSocket(ts, room.code);
             ts.data.roomCode = room.code;
           }
         }
@@ -762,6 +951,7 @@ function registerSocketHandlers(io) {
           s.emit("room:kicked", { code: room.code });
           s.leave(room.code);
           s.data.roomCode = null;
+          unbindRoomSocket(s, room.code);
         }
       }
       await removePlayer(io, room, target.userId, { explicit: true });
@@ -886,6 +1076,7 @@ function registerSocketHandlers(io) {
       const wasInChannel = socket.rooms.has(room.code);
       const wasConnected = me.connected;
       socket.join(room.code);
+      bindRoomSocket(socket, room.code);
       socket.data.roomCode = room.code;
       me.connected = true;
       // A resync is a reconnect: cancel any pending grace-period seat
@@ -972,39 +1163,28 @@ function registerSocketHandlers(io) {
     registerChat(io, socket);
 
     // ---------- disconnect / reconnect grace ----------
-    socket.on("disconnect", async () => {
+    socket.on("disconnect", () => {
       runtime.untrackSocket(user.id, socket.id);
       const code = socket.data.roomCode;
       if (!code) return;
+      // Presence is decided by the set of LIVE sockets this user has
+      // bound to the room (bindRoomSocket): while any of them is still
+      // live — another tab, or the replacement socket of a reconnect
+      // that already re-attached — this disconnect changes nothing and
+      // broadcasts nothing.
+      unbindRoomSocket(socket, code);
+      if (hasLiveRoomSocket(code, user.id)) return;
       const room = runtime.getRoom(code);
       if (!room) return;
-      // Presence is room-scoped: a socket in another room must not keep this
-      // room's player marked connected, while another tab in this room should.
-      const remainingRoomSockets = await io.in(code).fetchSockets();
-      if (remainingRoomSockets.some((peer) => peer.user?.id === user.id)) return;
       const p = room.players.get(user.id);
-      if (!p) return;
-      // Mark offline and RESERVE the seat for the reconnect grace window
-      // (lobby and mid-game alike). The turn they dropped in is recorded
-      // so a later re-entry can tell whether that turn is still pending
-      // on them (restore) or has resolved without them (waiting until
-      // the next spin). While offline, the game never deadlocks on them:
-      // the answering turn timer, other dealers and the host force-skip
-      // keep play moving exactly as before.
-      p.connected = false;
-      p.disconnectedAt = Date.now();
-      p.dcTurn = room.game ? room.game.turnNumber : 0;
-      game.emitRoom(io, room);
-      // If they were this turn's selected dealer and no card is dealt
-      // yet, hand the dealer role to the next-nearest eligible player
-      // immediately — the dealing phase has no timer of its own, so
-      // waiting out the reconnect grace here would deadlock the turn.
-      // (Their seat itself is still reserved by the grace below.)
-      await game.onDealerGone(io, room);
-      // An offline voter no longer blocks an open ballot: if everyone
-      // still present has voted, the vote closes with the ballots cast.
-      game.checkVoteComplete(io, room);
-      scheduleSeatRelease(io, room, user.id);
+      if (!p || !p.connected) return;
+      // Their LAST room socket is gone — but the offline transition is
+      // debounced (scheduleOfflineTransition): a rebind inside the
+      // window cancels it silently, so a brief blip never shows
+      // "offline", never hands the dealer role over, and never closes
+      // a ballot. A confirmed offline runs the full transition and
+      // starts the 3-minute seat grace, exactly as before.
+      scheduleOfflineTransition(io, room, user.id);
     });
   });
 

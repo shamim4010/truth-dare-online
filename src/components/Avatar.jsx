@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 const PALETTE = ["#E8401F", "#2C9ED8", "#D98B0B", "#7A4FD0", "#1E9E6A", "#C23B7E", "#4A6CF0", "#B8651B"];
 function colorFor(name) {
   let h = 0;
@@ -15,12 +19,20 @@ export function displayNameOf(user) {
 export default function Avatar({ user, size = 40 }) {
   const name = displayNameOf(user);
   const initial = name.slice(0, 1).toUpperCase();
-  if (user?.avatarUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
+  const [imgFailed, setImgFailed] = useState(false);
+  if (user?.avatarUrl && !imgFailed) {
+    // alt is intentionally EMPTY: the name is always rendered as a real
+    // label next to the avatar, and a failed image used to paint its
+    // alt text inline beside that label — the name appeared twice
+    // (e.g. a seat on the bottle board reading "OxygenOx OxygenOx").
+    // On error we fall back to the initial-letter circle instead.
     return (
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={user.avatarUrl}
-        alt={name}
+        alt=""
+        aria-label={name}
+        onError={() => setImgFailed(true)}
         className="rounded-full object-cover"
         style={{ width: size, height: size }}
       />

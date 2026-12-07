@@ -56,13 +56,3 @@ export function playFx(name, prefs = {}) {
     try { navigator.vibrate(HAPTICS[name]); } catch { /* unsupported */ }
   }
 }
-
-export function webglSupported() {
-  if (typeof document === "undefined") return false;
-  try {
-    const c = document.createElement("canvas");
-    return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
-  } catch {
-    return false;
-  }
-}

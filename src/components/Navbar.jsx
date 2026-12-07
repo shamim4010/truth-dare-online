@@ -77,6 +77,13 @@ export default function Navbar() {
 
   if (!user) return null;
 
+  // Inside a game room the global header is not rendered: the room has
+  // its own header (name, code chip, invite / close / leave), and the
+  // 8-link mobile nav row overflowed with a visible horizontal
+  // scrollbar at room widths (~480px). Same pattern as the bottom
+  // TabBar, which also hides in rooms.
+  if (pathname?.startsWith("/room")) return null;
+
   const openNotifs = async () => {
     setShowNotifs((v) => !v);
     if (!showNotifs && unread > 0) {

@@ -10,7 +10,7 @@ export const useStore = create((set, get) => ({
   lang: "bn",
   sound: true,
   haptics: true,
-  quality: "high", // "high" | "low" | "off" (off = 2D fallback, no WebGL)
+  quality: "high", // "high" | "low" | "off" — 2D board animation level (off = short, calm spin)
 
   initLang() {
     try {

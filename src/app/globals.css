@@ -1247,21 +1247,29 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
 .spin-ring--2 { inset: 14.5%; }
 .spin-ring--3 { inset: 24%; border-color: rgba(103,232,249,.24); }
 .spin-board-stage { position: relative; z-index: 1; }
-/* Selected-player callout chip over the board. */
+/* Selected-player callout chip over the board. The text WRAPS (never
+   ellipsis-truncated): on narrow screens the dealer half drops to its
+   own centred line inside the pill, so the full sentence always shows. */
 .spin-callout {
   position: absolute; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%);
-  display: inline-flex; align-items: center; gap: .55rem; max-width: 92%;
+  display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: .3rem .55rem; max-width: 94%;
   padding: .45rem 1rem .45rem .5rem; border-radius: 999px;
-  font-weight: 800; font-size: .95rem; color: #fff; white-space: nowrap;
+  font-weight: 800; font-size: .95rem; color: #fff; white-space: normal; text-align: center;
   background: linear-gradient(110deg, rgba(255,46,136,.94), rgba(147,51,234,.94));
   border: 1px solid rgba(255,170,214,.55);
   box-shadow: 0 12px 30px rgba(255,46,136,.35), 0 0 22px rgba(168,85,247,.35), inset 0 1px rgba(255,255,255,.35);
 }
-.spin-callout span { overflow: hidden; text-overflow: ellipsis; }
+.spin-callout span { overflow: visible; text-overflow: clip; }
 /* Dealer half of the landing callout: "❓ {name} will ask the question". */
 .spin-callout-dealer {
   font-size: .8rem; font-weight: 700; opacity: .95;
   border-left: 1px solid rgba(255,255,255,.45); padding-left: .55rem;
+}
+@media (max-width: 480px) {
+  .spin-callout { font-size: .88rem; border-radius: 26px; }
+  /* Stacked layout: no side divider on the wrapped second line. */
+  .spin-callout-dealer { flex-basis: 100%; border-left: none; padding-left: 0; }
 }
 /* 2D fallback bottle: glowing board rings instead of the old dashed circle. */
 .bottle-2d-disc {
@@ -1273,6 +1281,29 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
   border: 1.5px solid rgba(255,77,166,.28);
   box-shadow: inset 0 0 22px rgba(255,46,136,.12);
 }
+/* Premium spin effects for the 2D bottle (the retired 3D board's
+   energy-ring treatment, adapted): two glowing rings hug the bottle
+   while it spins — a dashed violet ring and a pink one — fading in
+   with the spin and out as it settles. They sit on the rotating wrap,
+   so the dashes swirl with the bottle. */
+.bottle-2d-wrap::before,
+.bottle-2d-wrap::after {
+  content: ""; position: absolute; left: 50%; top: 50%; border-radius: 50%;
+  pointer-events: none; opacity: 0; transition: opacity .35s ease;
+  transform: translate(-50%, -50%);
+}
+.bottle-2d-wrap::before {
+  width: 118px; height: 118px;
+  border: 2px dashed rgba(196,141,255,.75);
+  box-shadow: 0 0 24px rgba(168,85,247,.45), inset 0 0 18px rgba(168,85,247,.30);
+}
+.bottle-2d-wrap::after {
+  width: 148px; height: 148px;
+  border: 1.5px solid rgba(255,77,166,.5);
+  box-shadow: 0 0 30px rgba(255,46,136,.35), inset 0 0 22px rgba(255,46,136,.22);
+}
+.bottle-2d-wrap.is-spinning::before,
+.bottle-2d-wrap.is-spinning::after { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .spin-board::before { animation: stars-twinkle 5s ease-in-out infinite alternate; }
   @keyframes stars-twinkle { from { opacity: .28; } to { opacity: .52; } }
@@ -1306,6 +1337,12 @@ button:disabled { cursor:not-allowed; filter:saturate(.55); opacity:.55; }
   @keyframes disc-pulse {
     0%, 100% { box-shadow: 0 0 0 10px rgba(168,85,247,.05), 0 0 34px rgba(147,51,234,.22), inset 0 0 44px rgba(124,58,237,.20); }
     50% { box-shadow: 0 0 0 12px rgba(255,46,136,.10), 0 0 52px rgba(255,46,136,.40), inset 0 0 54px rgba(168,85,247,.30); }
+  }
+  .bottle-2d-wrap.is-spinning::before { animation: ring-breathe 1.05s ease-in-out infinite; }
+  .bottle-2d-wrap.is-spinning::after { animation: ring-breathe 1.05s ease-in-out .3s infinite; }
+  @keyframes ring-breathe {
+    0%, 100% { box-shadow: 0 0 16px rgba(168,85,247,.30), inset 0 0 12px rgba(168,85,247,.22); }
+    50% { box-shadow: 0 0 32px rgba(255,46,136,.55), inset 0 0 24px rgba(255,46,136,.35); }
   }
 }
 

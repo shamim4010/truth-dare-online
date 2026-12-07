@@ -755,6 +755,10 @@ export default function RoomPage() {
   // Waiting players hold a seat but sit out the live turn (accepted
   // mid-game) — they are not part of this turn's bottle rotation.
   const bottlePlayers = active.filter((p) => !p.waiting);
+  // The players panel lists the in-game players and the WAITING ones
+  // in two distinct groups (see the panel below).
+  const playingNow = bottlePlayers;
+  const waitingPlayers = active.filter((p) => p.waiting);
   const nameOf = (p) => (p ? displayNameOf(p) : "");
   const mePlayer = players.find((p) => p.userId === me.id);
   const iAmSpectator = Boolean(mePlayer?.spectator);
@@ -1574,7 +1578,7 @@ export default function RoomPage() {
                             {t("room.previewGenerate")}
                           </button>
                         )}
-                        <p className="mt-2 text-xs text-muted">{t("room.dealerHint")}</p>
+                        <p className="mt-2 whitespace-pre-line text-xs leading-5 text-muted">{t("room.dealerHint", { name: nameOf(current) })}</p>
                       </div>
                     )}
                   </div>
@@ -2018,8 +2022,11 @@ export default function RoomPage() {
             <motion.div layout className="mt-4 space-y-2">
               {/* Points on: ranked by score. Points off: plain player
                   list in seat order — names, status and turn/dealer
-                  markers only, no ranks, bars or numbers. */}
-              {(POINTS_ENABLED ? [...active].sort((a, b) => b.score - a.score) : active).map((p, rank) => (
+                  markers only, no ranks, bars or numbers. WAITING
+                  players (seated mid-game) are NOT mixed into this
+                  list — they get their own section below, so the list,
+                  the seat count and the chat all tell the same story. */}
+              {(POINTS_ENABLED ? [...playingNow].sort((a, b) => b.score - a.score) : playingNow).map((p, rank) => (
                 <motion.div
                   layout
                   transition={{ type: "spring", stiffness: 380, damping: 34 }}
@@ -2086,6 +2093,28 @@ export default function RoomPage() {
                   )}
                 </motion.div>
               ))}
+              {waitingPlayers.length > 0 && (
+                <div className="rounded-xl border border-primary/25 bg-primary/[.06] px-3 py-2.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+                    <FiClock size={12} aria-hidden /> {t("room.waitingSection")}
+                  </p>
+                  <div className="mt-2 space-y-1.5">
+                    {waitingPlayers.map((p) => (
+                      <div key={p.userId} className="flex items-center gap-2">
+                        <span className="relative shrink-0">
+                          <Avatar user={p} size={24} />
+                          {p.connected && (
+                            <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-[#1c0742] bg-green-400" aria-hidden />
+                          )}
+                        </span>
+                        <span className="min-w-0 truncate text-sm font-medium">{displayNameOf(p)}</span>
+                        <span className="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">{t("room.waitingTag")}</span>
+                        {!p.connected && <span className="shrink-0 text-xs text-red-400">{t("room.offlineTag")}</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {players.filter((p) => p.spectator).length > 0 && (
                 <p className="pt-1 text-xs text-muted">
                   {t("room.spectating", { names: players.filter((p) => p.spectator).map((p) => displayNameOf(p)).join(", ") })}
