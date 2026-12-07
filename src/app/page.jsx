@@ -15,6 +15,7 @@ import Avatar, { displayNameOf } from "@/components/Avatar";
 import CreateRoomModal from "@/components/CreateRoomModal";
 import { CrownMark } from "@/components/Logo";
 import { api } from "@/lib/api";
+import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 
@@ -141,6 +142,38 @@ function Dashboard() {
       .catch(() => {});
     return () => clearInterval(interval);
   }, [loadRooms]);
+
+  // Reconnect: if the app (re)opens here while the player still holds a
+  // seat in a room (stored by the room page), re-enter that SAME room
+  // automatically — no code re-entry. This only fires when the socket
+  // (re)connects during this dashboard visit (fresh app open / network
+  // return); a plain in-app navigation keeps an already-connected socket
+  // and must not bounce the user back into the room. An explicit Leave
+  // clears the stored room, and a failed sync (seat released after the
+  // grace window, room closed) clears it too.
+  useEffect(() => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem("td:lastRoom") || "null"); } catch { /* ignore */ }
+    if (!saved?.code || Date.now() - (saved.at || 0) > 30 * 60 * 1000) return undefined;
+    const sock = getSocket();
+    if (sock.connected) return undefined;
+    let done = false;
+    const onConnect = () => {
+      if (done) return;
+      done = true;
+      sock.emit("room:sync", { code: saved.code }, (res) => {
+        if (res?.ok && res.room) {
+          router.push(`/room/${saved.code}`);
+        } else if (res?.ok && res.pending) {
+          router.push(`/room/${saved.code}`);
+        } else {
+          try { localStorage.removeItem("td:lastRoom"); } catch { /* ignore */ }
+        }
+      });
+    };
+    sock.on("connect", onConnect);
+    return () => sock.off("connect", onConnect);
+  }, [router]);
 
   const quickMatch = () => {
     const open = rooms.find((r) => r.status === "lobby" && !r.hasPassword && r.playerCount < r.maxPlayers);
@@ -271,6 +304,7 @@ function Dashboard() {
                   </p>
                   <p className="mt-1.5 flex flex-wrap gap-1.5">
                     <span className="meta-pill">{t(`mode.${r.mode}`)}</span>
+                    {r.mode === "adult" && <span className="badge-18">18+</span>}
                     <span className="meta-pill">{r.language === "bn" ? "বাংলা" : r.language === "en" ? "English" : "BN + EN"}</span>
                   </p>
                 </div>

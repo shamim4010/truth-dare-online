@@ -93,16 +93,27 @@ const ALL_CATEGORIES = [
   "embarrassing", "creative", "adventure", "random",
 ];
 
+/**
+ * Per-mode category profiles — the first layer of mode-aware generation.
+ * The curated pool is filtered by these categories, and the generator
+ * only draws families whose cats intersect them; on top of that the
+ * generator applies per-mode family affinity weighting (see
+ * services/generator.js), so each mode genuinely deals different cards.
+ * "adult" is the 18+ mode: its categories only steer the adult generator
+ * families — adult content itself is gated by the mode flag in
+ * drawFromPool, never by categories alone.
+ */
 const MODE_CATEGORIES = {
   classic: ALL_CATEGORIES,
   friends: ["friendship", "funny", "personal", "random"],
-  party: ALL_CATEGORIES,
+  party: ["funny", "embarrassing", "creative", "adventure", "random"],
   funny: ["funny", "embarrassing", "random", "creative"],
   couples: ["relationship", "romantic", "personal"],
   challenge: ["adventure", "creative", "embarrassing", "random"],
   random: ALL_CATEGORIES,
   tournament: ALL_CATEGORIES,
-  solo: ALL_CATEGORIES,
+  solo: ["personal", "creative", "funny", "random"],
+  adult: ["romantic", "relationship", "personal"],
 };
 
 function categoriesFor(room) {
@@ -200,6 +211,7 @@ async function startGame(io, room, byUser, socket) {
     chosenType: null,
     card: null,
     previews: new Map(), // userId -> server-held random card preview (dealing phase only)
+    cardReports: new Map(), // reportKey -> { snapshot, reporters:Set } for card reports (see reportCard)
     previewSeen: { truth: new Set(), dare: new Set() }, // pool ids previewed this dealing phase
     submission: null,
     lastAnswer: null,
@@ -369,11 +381,19 @@ async function drawFromPool(room, kind, extraExclude) {
   const playerName = player ? player.username : "";
   const otherName = otherPlayerName(room, g.currentPlayerId);
 
+  // Adult (18+) rooms draw ONLY from the adult generator families and
+  // adult-flagged pool cards; every other mode is hard-filtered to
+  // non-adult content on both paths, so adult cards can never leak.
+  const adultMode = room.settings.mode === "adult";
+  const genOpts = {
+    kind, difficulty, player: playerName, other: otherName,
+    excludeIds: exclude, mode: room.settings.mode, adult: adultMode,
+  };
   const fromGenerator = () => {
     // Try the rotated category first, then fall back to every allowed one.
     const generated =
-      generateCard({ kind, categories: [category], difficulty, player: playerName, other: otherName, excludeIds: exclude }) ||
-      generateCard({ kind, categories: cats, difficulty, player: playerName, other: otherName, excludeIds: exclude });
+      generateCard({ ...genOpts, categories: [category] }) ||
+      generateCard({ ...genOpts, categories: cats });
     if (!generated) return null;
     return {
       questionId: generated.id,
@@ -389,7 +409,7 @@ async function drawFromPool(room, kind, extraExclude) {
 
   const fromPool = async () => {
     const coll = kind === "truth" ? db.collections.truthQuestions : db.collections.dareChallenges;
-    let pool = (await coll.find({ active: true, adult: false })).filter((c) => cats.includes(c.category));
+    let pool = (await coll.find({ active: true, adult: adultMode })).filter((c) => cats.includes(c.category));
     if (!pool.length) return null;
     // Prefer the rotated category and target difficulty, relaxing if empty.
     const narrow = (list, pred) => { const x = list.filter(pred); return x.length ? x : list; };
@@ -499,6 +519,7 @@ function sendCard(io, room, user, socket, medium) {
     twist: Boolean(preview.twist), twistBonus: preview.twistBonus || 0,
     answerMedium,
   };
+  registerReportable(room);
   beginAnswering(io, room);
 }
 
@@ -519,6 +540,7 @@ function dealCustom(io, room, user, socket, text, medium) {
     proofType: PROOF_TYPES.includes(answerMedium) ? answerMedium : "photo",
     answerMedium,
   };
+  registerReportable(room);
   beginAnswering(io, room);
 }
 
@@ -544,6 +566,116 @@ function beginAnswering(io, room) {
   g.submission = null;
   armAnswerTimer(io, room);
   emitRoom(io, room);
+}
+
+// ---------------- card reports (safety) ----------------
+
+/** Preset report reasons (client sends one of these keys; no free text). */
+const REPORT_REASONS = ["abusive", "minor-safety", "spam", "other"];
+
+/**
+ * Register the just-dealt card as reportable: a snapshot (text, type,
+ * source, difficulty, twist, dealer, target — names included, so the
+ * admin record stays complete even if someone leaves) under a fresh
+ * reportKey that travels to clients in the room view. Only the last few
+ * cards stay reportable ("current/recent card"), and each keeps its own
+ * reporter set so the one-report-per-user-per-card rule survives turns.
+ */
+function registerReportable(room) {
+  const g = room.game;
+  if (!g || !g.card) return;
+  if (!g.cardReports) g.cardReports = new Map();
+  const key = newId();
+  g.card.reportKey = key;
+  const dealer = room.players.get(g.card.dealtById);
+  const target = room.players.get(g.currentPlayerId);
+  g.cardReports.set(key, {
+    reporters: new Set(),
+    snapshot: {
+      text: g.card.text,
+      type: g.card.type,
+      source: g.card.source,
+      difficulty: g.card.difficulty || "",
+      category: g.card.category || "",
+      twist: Boolean(g.card.twist),
+      dealerId: g.card.dealtById,
+      dealerName: dealer ? dealer.username : "",
+      targetId: g.currentPlayerId,
+      targetName: target ? target.username : "",
+    },
+  });
+  while (g.cardReports.size > 5) {
+    g.cardReports.delete(g.cardReports.keys().next().value);
+  }
+}
+
+/**
+ * Report the dealt card (answer stage / review board). Any room member
+ * except the dealer may report; one report per user per card, enforced
+ * here. The Report record carries the full context the admin panel
+ * shows: the card itself, who dealt it, who had to answer it, who
+ * reported it, and a snapshot of the room's configuration.
+ */
+async function reportCard(io, room, user, socket, payload = {}, ack) {
+  const reply = typeof ack === "function" ? ack : () => {};
+  const g = room.game;
+  if (!g || !g.cardReports) {
+    fail(socket, "There is no card to report.");
+    return reply({ ok: false, error: "no-card" });
+  }
+  const entry = g.cardReports.get(String(payload.reportKey || ""));
+  if (!entry) {
+    fail(socket, "That card can no longer be reported.");
+    return reply({ ok: false, error: "stale-card" });
+  }
+  const me = room.players.get(user.id);
+  if (!me) {
+    fail(socket, "You are not in this room.");
+    return reply({ ok: false, error: "not-in-room" });
+  }
+  const snap = entry.snapshot;
+  if (snap.dealerId === user.id) {
+    fail(socket, "You cannot report your own card.");
+    return reply({ ok: false, error: "own-card" });
+  }
+  if (entry.reporters.has(user.id)) {
+    fail(socket, "You already reported this card.");
+    return reply({ ok: false, error: "duplicate" });
+  }
+  const reason = REPORT_REASONS.includes(payload.reason) ? payload.reason : "other";
+  entry.reporters.add(user.id);
+  try {
+    await db.collections.reports.create({
+      _id: newId(),
+      kind: "card",
+      reporterId: user.id,
+      reporterName: me.username,
+      targetUserId: snap.targetId,
+      targetName: snap.targetName,
+      dealerId: snap.dealerId,
+      dealerName: snap.dealerName,
+      roomCode: room.code,
+      reason,
+      status: "open",
+      cardText: snap.text,
+      cardType: snap.type,
+      cardSource: snap.source,
+      cardDifficulty: snap.difficulty,
+      cardCategory: snap.category,
+      cardTwist: snap.twist,
+      roomMode: room.settings.mode,
+      roomLanguage: room.settings.language,
+      roomType: room.isPublic ? "public" : "private",
+      roomWinScore: room.settings.winScore,
+      roomMaxPlayers: room.settings.maxPlayers,
+    });
+  } catch {
+    entry.reporters.delete(user.id);
+    fail(socket, "Could not save the report. Please try again.");
+    return reply({ ok: false, error: "save-failed" });
+  }
+  socket.emit("game:report-done", { reportKey: String(payload.reportKey || "") });
+  return reply({ ok: true });
 }
 
 async function recordTurn(room, { playerId, outcome, points, breakdown = [], answer = "", proof = null }) {
@@ -911,6 +1043,6 @@ module.exports = {
   ALL_CATEGORIES, MODE_CATEGORIES, emitRoom, activePlayers, rotationPlayers,
   startGame, doSpin, requestSpin, chooseType,
   previewRandom, sendCard, dealCustom, submitAnswer, submitProof,
-  reviewSubmission, reviewerId, skipTurn, endGame,
+  reviewSubmission, reviewerId, skipTurn, endGame, reportCard, REPORT_REASONS,
   backToLobby, setPaused, onCurrentPlayerGone, fail,
 };

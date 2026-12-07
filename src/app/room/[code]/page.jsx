@@ -32,6 +32,20 @@ import { api } from "@/lib/api";
 
 const REACTIONS = ["❤️", "😂", "😮", "👏", "🔥", "🎉"];
 
+// Last-room persistence for the reconnect feature: while a player is in
+// a room we remember which one, so if the app is reopened or the socket
+// reconnects elsewhere (e.g. the dashboard), the client can re-enter the
+// SAME room automatically instead of asking for the code again. The
+// server reserves the seat for a grace window, so the re-entry lands
+// back in the seat. Cleared on explicit Leave / room closed / kicked.
+const LAST_ROOM_KEY = "td:lastRoom";
+function saveLastRoom(code) {
+  try { localStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ code, at: Date.now() })); } catch { /* storage unavailable */ }
+}
+function clearLastRoom() {
+  try { localStorage.removeItem(LAST_ROOM_KEY); } catch { /* storage unavailable */ }
+}
+
 /**
  * Room header art tile: two neon dice with the gold crown on top,
  * drawn as inline SVG (no external image) to match the reference.
@@ -175,7 +189,7 @@ function NumberField({ value, min, max, step, onCommit }) {
   );
 }
 
-const SETTING_MODES = ["classic", "friends", "party", "funny", "couples", "challenge", "random", "custom", "solo"];
+const SETTING_MODES = ["classic", "friends", "party", "funny", "couples", "challenge", "random", "custom", "solo", "adult"];
 const SETTING_CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
 
 function readAsDataUrl(file) {
@@ -328,6 +342,16 @@ export default function RoomPage() {
   const [now, setNow] = useState(Date.now());
   const [reportTarget, setReportTarget] = useState(null);
   const [reportReason, setReportReason] = useState("");
+  // Card report (safety): the reportKey captured when the modal opens
+  // (the live card could change while it is up), the chosen preset
+  // reason, and the keys this client has already reported this session.
+  const [cardReportKey, setCardReportKey] = useState(null);
+  const [cardReportReason, setCardReportReason] = useState("abusive");
+  const [reportedKeys, setReportedKeys] = useState([]);
+  // Set only by the explicit Leave button: a plain unmount (navigation,
+  // tab close, app kill) must NOT free the seat — the reconnect grace
+  // window owns it then.
+  const explicitLeaveRef = useRef(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   // Spectator -> player join-request state. Joining from Watch is a
   // request the HOST approves; the pending list itself lives in room
@@ -455,12 +479,14 @@ export default function RoomPage() {
     };
     const onEnded = (data) => setSummary(data);
     const onKicked = () => {
+      clearLastRoom();
       toast(t("room.kicked"), "error");
       router.push("/");
     };
     const onClosed = ({ reason } = {}) => {
       // The server has already detached this socket from the room.
       joinedRef.current = false;
+      clearLastRoom();
       toast(t(reason === "empty" ? "room.closedEmpty" : "room.closedByHost"), "info");
       router.push("/");
     };
@@ -519,9 +545,12 @@ export default function RoomPage() {
     sock.on("room:join-request", onJoinRequest);
     sock.on("room:join-decision", onJoinDecision);
     return () => {
-      // Leave the old room when navigating away or switching room codes.
-      // The server preserves membership if another tab is still in this room.
-      if (joinedRef.current) sock.emit("room:leave");
+      // Only an EXPLICIT Leave frees the seat immediately. A plain
+      // unmount (navigating away, switching rooms, closing the tab)
+      // keeps the membership: the server holds the seat through the
+      // reconnect grace window, joining a different room detaches this
+      // socket server-side, and room:sync restores us when we return.
+      if (joinedRef.current && explicitLeaveRef.current) sock.emit("room:leave");
       joinedRef.current = false;
       if (syncRef.current === doSync) syncRef.current = null;
       sock.off("connect", onConnect);
@@ -564,6 +593,12 @@ export default function RoomPage() {
       clearInterval(id);
     };
   }, []);
+
+  // Remember the room we are in (reconnect feature): any live room state
+  // for this route means we hold a seat or a spectator spot in it.
+  useEffect(() => {
+    if (room && room.code === code) saveLastRoom(code);
+  }, [room, code]);
 
   // The 500ms tick exists only to animate the turn countdown (`now` feeds
   // nothing else), so run it only while a deadline is actually on screen.
@@ -737,6 +772,11 @@ export default function RoomPage() {
   const phase = g?.phase;
   const reviewer = g?.reviewerId ? players.find((p) => p.userId === g.reviewerId) : null;
   const isReviewer = Boolean(g?.reviewerId) && g.reviewerId === me.id;
+  // Card reporting: any seated player except the dealer can report the
+  // dealt card (the server re-validates membership, dealer and the
+  // one-report-per-user rule). Spectators only watch, so no button.
+  const canReportCard = Boolean(g?.card?.reportKey) && Boolean(mePlayer) && !mePlayer.spectator && g.card.dealtById !== me.id;
+  const cardReported = Boolean(g?.card?.reportKey) && reportedKeys.includes(g.card.reportKey);
   // The medium the sender required for the live card; the answerer's
   // effective submission format ("any" -> whatever they picked).
   const cardMedium = g?.card
@@ -757,7 +797,11 @@ export default function RoomPage() {
   };
 
   const leave = () => {
-    socket?.emit("room:leave");
+    // Explicit leave: the unmount cleanup emits room:leave (freeing the
+    // seat at once) and the stored last-room is cleared, so nothing
+    // auto-re-enters this room afterwards.
+    explicitLeaveRef.current = true;
+    clearLastRoom();
     router.push("/");
   };
 
@@ -965,6 +1009,44 @@ export default function RoomPage() {
     }
   };
 
+  const openCardReport = () => {
+    if (!g?.card?.reportKey) return;
+    setCardReportKey(g.card.reportKey);
+    setCardReportReason("abusive");
+  };
+
+  const submitCardReport = () => {
+    if (!socket || !cardReportKey) return;
+    const key = cardReportKey;
+    socket.emit("game:report-card", { reportKey: key, reason: cardReportReason }, (res) => {
+      if (res?.ok) {
+        setReportedKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
+        setCardReportKey(null);
+        toast(t("room.reportCardDone"), "success");
+      }
+      // Failures also arrive as an error:toast from the server.
+    });
+  };
+
+  // The Report action shown under the dealt card (answer stage + review
+  // board). Rendered only for players who may report; after a successful
+  // report it collapses into a quiet "Reported" note.
+  const cardReportAction = canReportCard ? (
+    cardReported ? (
+      <p className="mt-3 text-center text-xs text-muted">
+        <FiFlag size={11} className="inline align-[-1px]" aria-hidden /> {t("room.reportedTag")}
+      </p>
+    ) : (
+      <button
+        type="button"
+        onClick={openCardReport}
+        className="btn-ghost mx-auto mt-3 flex px-3 py-1.5 text-xs text-muted hover:text-red-300"
+      >
+        <FiFlag size={12} aria-hidden /> {t("room.reportCard")}
+      </button>
+    )
+  ) : null;
+
   return (
     <div className="room-shell relative">
       {/* floating reactions */}
@@ -1002,7 +1084,8 @@ export default function RoomPage() {
               </button>
             </div>
             <p className="mt-1.5 text-sm text-muted">
-              Room <span className="font-mono font-bold text-fuchsia-300">{room.code}</span> · {t(`mode.${room.settings.mode}`)} ·{" "}
+              Room <span className="font-mono font-bold text-fuchsia-300">{room.code}</span> · {t(`mode.${room.settings.mode}`)}
+              {room.settings.mode === "adult" && <span className="badge-18 ml-1.5 align-middle">18+</span>} ·{" "}
               {room.settings.language === "bn" ? "বাংলা" : room.settings.language === "en" ? "English" : "BN + EN"} ·{" "}
               {t("room.firstTo", { n: room.settings.winScore })}
               {(room.spectatorCount || 0) > 0 && <> · <FiEye size={13} className="inline align-[-2px]" /> {t("room.watchingCount", { n: room.spectatorCount })}</>}
@@ -1229,7 +1312,7 @@ export default function RoomPage() {
                       <div>
                         <label className="label">{t("dash.mode")}</label>
                         <CustomSelect value={settingsForm.mode} onChange={(v) => setSettingsForm((f) => ({ ...f, mode: v }))}
-                          options={SETTING_MODES.map((m) => ({ value: m, label: t(`mode.${m}`) }))} />
+                          options={SETTING_MODES.map((m) => ({ value: m, label: m === "adult" ? `${t("mode.adult")} · 18+` : t(`mode.${m}`) }))} />
                       </div>
                       <div>
                         <label className="label">{t("dash.maxPlayers")}</label>
@@ -1477,6 +1560,7 @@ export default function RoomPage() {
                       <p className="mt-3 text-xl font-bold leading-snug">{g.card.text}</p>
                       <CardMeta card={g.card} className="mt-4" />
                     </PlayingCard>
+                    {cardReportAction}
 
                     {isMyTurn ? (
                       <div className="mt-4 space-y-3">
@@ -1697,6 +1781,7 @@ export default function RoomPage() {
                             : t("room.reviewWaiting", { name: nameOf(reviewer) })}
                         </p>
                       )}
+                      {cardReportAction}
                     </div>
                   </motion.div>
                 )}
@@ -1960,6 +2045,53 @@ export default function RoomPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               <button className="btn-accent flex-1" disabled={reportReason.trim().length < 3} onClick={submitReport}>{t("room.submitReport")}</button>
               <button className="btn-ghost" onClick={() => setReportTarget(null)}>{t("room.cancel")}</button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+
+      {cardReportKey && (
+        <motion.div
+          className="modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.18 }}
+          onClick={() => setCardReportKey(null)}
+        >
+          <motion.div
+            className="card w-full max-w-sm p-5 shadow-lift"
+            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 26 }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("room.reportCardTitle")}
+          >
+            <h3 className="font-bold">{t("room.reportCardTitle")}</h3>
+            <p className="mt-1.5 text-xs leading-5 text-muted">{t("room.reportCardNote")}</p>
+            <div className="mt-3 space-y-2" role="radiogroup" aria-label={t("room.reportCardTitle")}>
+              {["abusive", "minor-safety", "spam", "other"].map((r) => (
+                <label
+                  key={r}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
+                    cardReportReason === r ? "border-primary/60 bg-primary/10 text-white" : "border-white/10 bg-white/[0.03] text-muted hover:text-white"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="card-report-reason"
+                    className="accent-fuchsia-500"
+                    checked={cardReportReason === r}
+                    onChange={() => setCardReportReason(r)}
+                  />
+                  {t(`room.reportReason.${r}`)}
+                </label>
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button className="btn-accent flex-1" onClick={submitCardReport}>{t("room.submitReport")}</button>
+              <button className="btn-ghost" onClick={() => setCardReportKey(null)}>{t("room.cancel")}</button>
             </div>
           </motion.div>
         </motion.div>

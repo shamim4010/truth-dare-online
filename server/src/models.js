@@ -214,10 +214,30 @@ const Notification = define("Notification", {
 
 const Report = define("Report", {
   reporterId: { type: String, required: true },
+  // "user" = a player report (the original flow); "card" = a dealt
+  // Truth/Dare card reported from the answer stage / review board.
+  kind: { type: String, enum: ["user", "card"], default: "user" },
+  reporterName: { type: String, default: "" },
   targetUserId: { type: String, default: "" },
+  targetName: { type: String, default: "" },
   roomCode: { type: String, default: "" },
   reason: { type: String, default: "", maxlength: 500 },
   status: { type: String, enum: ["open", "reviewed", "actioned", "dismissed"], default: "open" },
+  // ---- card-report context (kind === "card") ----
+  cardText: { type: String, default: "" },
+  cardType: { type: String, default: "" },
+  cardSource: { type: String, default: "" },
+  cardDifficulty: { type: String, default: "" },
+  cardCategory: { type: String, default: "" },
+  cardTwist: { type: Boolean, default: false },
+  dealerId: { type: String, default: "" },
+  dealerName: { type: String, default: "" },
+  // Room configuration snapshot at report time.
+  roomMode: { type: String, default: "" },
+  roomLanguage: { type: String, default: "" },
+  roomType: { type: String, default: "" },
+  roomWinScore: { type: Number, default: 0 },
+  roomMaxPlayers: { type: Number, default: 0 },
 }, [{ status: 1, createdAt: -1 }]);
 
 const Tournament = define("Tournament", {

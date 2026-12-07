@@ -13,6 +13,9 @@ import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 
+// The FULL mode list (keep in sync with SETTING_MODES in the room page
+// and MODE_CATEGORIES on the server). "adult" is the 18+ mode and is
+// badged as such.
 const MODES = [
   { value: "classic", labelKey: "mode.classic" },
   { value: "friends", labelKey: "mode.friends" },
@@ -23,6 +26,7 @@ const MODES = [
   { value: "random", labelKey: "mode.random" },
   { value: "custom", labelKey: "mode.custom" },
   { value: "solo", labelKey: "mode.solo" },
+  { value: "adult", labelKey: "mode.adult" },
 ];
 const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
 
@@ -200,6 +204,7 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
                   className={`pill-opt ${form.mode === m.value ? "is-active" : ""}`}
                 >
                   {t(m.labelKey)}
+                  {m.value === "adult" && <span className="badge-18 ml-1.5">18+</span>}
                 </button>
               ))}
             </div>

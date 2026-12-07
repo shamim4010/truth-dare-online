@@ -167,13 +167,47 @@ function AdminView() {
         <div className="space-y-2">
           {reports.length === 0 && <p className="text-muted">No reports.</p>}
           {reports.map((r) => (
-            <div key={r.id} className="card flex flex-wrap items-center gap-3 p-4">
+            <div key={r.id} className="card flex flex-wrap items-start gap-3 p-4">
               <span className={`rounded px-2 py-0.5 text-xs font-bold ${r.status === "open" ? "bg-red-500/20 text-red-300" : "bg-white/5 text-muted"}`}>
                 {r.status}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm"><b>{r.reporterName || "?"}</b> reported <b>{r.targetName || "—"}</b>{r.roomCode ? ` in room ${r.roomCode}` : ""}</p>
-                <p className="truncate text-xs text-muted">{r.reason}</p>
+                {r.kind === "card" ? (
+                  <>
+                    <p className="text-sm">
+                      <span className="mr-1.5 rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-fuchsia-200">Card report</span>
+                      <b>{r.reporterName || "?"}</b> reported a {r.cardType || "card"} card
+                      {r.roomCode ? ` in room ${r.roomCode}` : ""}
+                    </p>
+                    <p className="mt-1.5 rounded-lg bg-black/25 px-3 py-2 text-sm font-semibold leading-snug text-white">
+                      “{r.cardText || "—"}”
+                    </p>
+                    <p className="mt-1.5 text-xs leading-5 text-muted">
+                      Reason: <b className="text-zinc-200">{({ abusive: "Abusive or hateful", "minor-safety": "Sexual content / minor safety concern", spam: "Spam or nonsense", other: "Other" })[r.reason] || r.reason || "—"}</b>
+                      {" · "}Source: {r.cardSource || "—"}
+                      {r.cardDifficulty ? ` · Difficulty: ${r.cardDifficulty}` : ""}
+                      {r.cardCategory ? ` · Category: ${r.cardCategory}` : ""}
+                      {r.cardTwist ? " · ⚡ Twist" : ""}
+                      <br />
+                      Dealt by: <b className="text-zinc-200">{r.dealerName || "—"}</b>
+                      {" · "}Answered by (target): <b className="text-zinc-200">{r.targetName || "—"}</b>
+                      {" · "}Reported by: <b className="text-zinc-200">{r.reporterName || "—"}</b>
+                      <br />
+                      Room: {r.roomCode || "—"}
+                      {r.roomMode ? ` · Mode: ${r.roomMode}` : ""}
+                      {r.roomLanguage ? ` · Language: ${r.roomLanguage}` : ""}
+                      {r.roomType ? ` · Type: ${r.roomType}` : ""}
+                      {r.roomWinScore ? ` · First to ${r.roomWinScore} pts` : ""}
+                      {r.roomMaxPlayers ? ` · Max ${r.roomMaxPlayers} players` : ""}
+                      {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm"><b>{r.reporterName || "?"}</b> reported <b>{r.targetName || "—"}</b>{r.roomCode ? ` in room ${r.roomCode}` : ""}</p>
+                    <p className="truncate text-xs text-muted">{r.reason}</p>
+                  </>
+                )}
               </div>
               {r.status === "open" && (
                 <div className="flex gap-1.5">

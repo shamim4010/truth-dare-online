@@ -153,6 +153,7 @@ function WatchList() {
                     {r.players.slice(0, 5).map((p) => <Avatar key={p.userId} user={p} size={26} />)}
                   </div>
                   <span className="meta-pill">{t(`mode.${r.mode}`)}</span>
+                  {r.mode === "adult" && <span className="badge-18">18+</span>}
                   <span className="meta-pill">{r.language === "bn" ? "বাংলা" : r.language === "en" ? "English" : "BN + EN"}</span>
                 </div>
               </div>

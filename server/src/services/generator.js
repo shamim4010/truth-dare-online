@@ -17,6 +17,19 @@
  *
  * Content is safe and age-appropriate on purpose: nothing sexual, nothing
  * that risks injury, nothing that needs a third party's consent.
+ *
+ * ADULT MODE (user order, 2026-12-07): a separate ADULT_FAMILIES set holds
+ * the flirty / romantic / daring content for the "adult" room mode (18+).
+ * It is reachable ONLY when generateCard is called with { adult: true },
+ * which game.js does exclusively for rooms whose mode is "adult" — the
+ * regular FAMILIES list can never produce it, and adult families are never
+ * mixed into regular generation. The same MAX_LEN caps apply.
+ *
+ * MODE AWARENESS: every family carries `modes` (the room modes it suits).
+ * generateCard prefers families tagged for the room's mode (affinity
+ * weighting), so Funny rooms draw mostly funny families, Couples rooms
+ * romantic ones, Challenge rooms task-heavy ones, and so on — on top of
+ * the per-mode category sets in game.js MODE_CATEGORIES.
  */
 const crypto = require("crypto");
 
@@ -337,7 +350,7 @@ function two(list) {
 const FAMILIES = [
   // ---------------- TRUTH ----------------
   {
-    id: "wyr", kind: "truth", cats: ["funny", "creative", "personal", "random"], levels: ["easy", "medium", "hard"],
+    id: "wyr", kind: "truth", cats: ["funny", "creative", "personal", "random"], levels: ["easy", "medium", "hard"], modes: ["classic", "party", "random", "funny"],
     make: () => {
       const [a, b] = two(WYR);
       return T(
@@ -347,7 +360,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "rank", kind: "truth", cats: ["funny", "friendship", "random"], levels: ["easy", "medium"],
+    id: "rank", kind: "truth", cats: ["funny", "friendship", "random"], levels: ["easy", "medium"], modes: ["friends", "funny", "party"],
     make: () => {
       const theme = pick(RANK_THEMES);
       const items = pickN(theme.items, 3);
@@ -358,7 +371,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "rate-other", kind: "truth", cats: ["friendship", "funny"], levels: ["easy", "medium"], needsOther: true,
+    id: "rate-other", kind: "truth", cats: ["friendship", "funny"], levels: ["easy", "medium"], modes: ["friends", "funny"], needsOther: true,
     make: (lv, ctx) => {
       const trait = pick(RATE_TRAITS);
       return T(
@@ -368,7 +381,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "scenario", kind: "truth", cats: ["adventure", "creative", "funny"], levels: ["easy", "medium", "hard"],
+    id: "scenario", kind: "truth", cats: ["adventure", "creative", "funny"], levels: ["easy", "medium", "hard"], modes: ["challenge", "party"],
     make: () => {
       const s = pick(SCENARIOS);
       return T(
@@ -378,14 +391,14 @@ const FAMILIES = [
     },
   },
   {
-    id: "superlative", kind: "truth", cats: ["personal", "embarrassing", "funny"], levels: ["easy", "medium", "hard"],
+    id: "superlative", kind: "truth", cats: ["personal", "embarrassing", "funny"], levels: ["easy", "medium", "hard"], modes: ["classic", "funny", "solo"],
     make: () => {
       const q = pick(SUPERLATIVE_TRUTHS);
       return T(en(q), bn(q));
     },
   },
   {
-    id: "past-self", kind: "truth", cats: ["personal"], levels: ["medium", "hard"],
+    id: "past-self", kind: "truth", cats: ["personal"], levels: ["medium", "hard"], modes: ["solo", "classic"],
     make: (lv) => {
       const years = lv === "hard" ? pick([10, 15]) : pick([3, 5]);
       return T(
@@ -395,7 +408,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "most-likely", kind: "truth", cats: ["friendship", "funny", "random"], levels: ["easy", "medium"],
+    id: "most-likely", kind: "truth", cats: ["friendship", "funny", "random"], levels: ["easy", "medium"], modes: ["friends", "party", "funny"],
     make: () => {
       const m = pick(MOST_LIKELY);
       return T(
@@ -405,7 +418,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "hot-take", kind: "truth", cats: ["random", "funny", "creative"], levels: ["easy", "medium"],
+    id: "hot-take", kind: "truth", cats: ["random", "funny", "creative"], levels: ["easy", "medium"], modes: ["party", "funny", "random"],
     make: () => {
       const h = pick(HOT_TAKES);
       return T(
@@ -415,14 +428,14 @@ const FAMILIES = [
     },
   },
   {
-    id: "deep", kind: "truth", cats: ["personal", "relationship", "friendship"], levels: ["medium", "hard"],
+    id: "deep", kind: "truth", cats: ["personal", "relationship", "friendship"], levels: ["medium", "hard"], modes: ["couples", "friends", "classic", "solo"],
     make: () => {
       const q = pick(DEEP_TRUTHS);
       return T(en(q), bn(q));
     },
   },
   {
-    id: "date-idea", kind: "truth", cats: ["romantic", "relationship"], levels: ["easy", "medium"],
+    id: "date-idea", kind: "truth", cats: ["romantic", "relationship"], levels: ["easy", "medium"], modes: ["couples"],
     make: () => {
       const items = pickN(DATE_IDEAS, 3);
       return T(
@@ -432,7 +445,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "values", kind: "truth", cats: ["relationship", "romantic", "personal"], levels: ["medium", "hard"],
+    id: "values", kind: "truth", cats: ["relationship", "romantic", "personal"], levels: ["medium", "hard"], modes: ["couples"],
     make: () => {
       const items = pickN(RELATIONSHIP_VALUES, 3);
       return T(
@@ -442,7 +455,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "story-embarrass", kind: "truth", cats: ["embarrassing", "funny"], levels: ["easy", "medium"],
+    id: "story-embarrass", kind: "truth", cats: ["embarrassing", "funny"], levels: ["easy", "medium"], modes: ["funny", "party"],
     make: () => {
       const adj = pick(STORY_ADJ);
       const set = pick(STORY_SETTINGS);
@@ -455,7 +468,7 @@ const FAMILIES = [
 
   // ---------------- DARE ----------------
   {
-    id: "act", kind: "dare", cats: ["funny", "creative", "embarrassing"], levels: ["easy", "medium", "hard"], proof: "video", twist: true,
+    id: "act", kind: "dare", cats: ["funny", "creative", "embarrassing"], levels: ["easy", "medium", "hard"], modes: ["funny", "party", "challenge"], proof: "video", twist: true,
     make: (lv) => {
       const s = pick(SCENES);
       const sec = LEVEL_SECONDS[lv];
@@ -466,7 +479,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "voice-style", kind: "dare", cats: ["funny", "creative", "embarrassing"], levels: ["easy", "medium", "hard"], proof: "voice", twist: true,
+    id: "voice-style", kind: "dare", cats: ["funny", "creative", "embarrassing"], levels: ["easy", "medium", "hard"], modes: ["funny", "party"], proof: "voice", twist: true,
     make: () => {
       const s = pick(SENTENCES);
       const c = pick(CHARACTERS);
@@ -477,7 +490,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "ad", kind: "dare", cats: ["creative", "funny"], levels: ["medium", "hard"], proof: "video", twist: true,
+    id: "ad", kind: "dare", cats: ["creative", "funny"], levels: ["medium", "hard"], modes: ["funny", "challenge", "party"], proof: "video", twist: true,
     make: (lv) => {
       const p = pick(PRODUCTS);
       const sec = lv === "hard" ? 20 : 15;
@@ -488,7 +501,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "speed-list", kind: "dare", cats: ["adventure", "random"], levels: ["easy", "medium", "hard"], proof: "voice",
+    id: "speed-list", kind: "dare", cats: ["adventure", "random"], levels: ["easy", "medium", "hard"], modes: ["challenge", "party"], proof: "voice",
     make: (lv) => {
       const pool = LIST_THINGS.filter((x) => x[2] === lv);
       const thing = pick(pool.length ? pool : LIST_THINGS);
@@ -502,7 +515,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "draw", kind: "dare", cats: ["creative"], levels: ["easy", "medium"], proof: "photo",
+    id: "draw", kind: "dare", cats: ["creative"], levels: ["easy", "medium"], modes: ["solo", "classic", "funny"], proof: "photo",
     make: () => {
       const d = pick(DRAW_THINGS);
       return T(
@@ -512,7 +525,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "twister", kind: "dare", cats: ["funny", "embarrassing", "random"], levels: ["medium", "hard"], proof: "voice",
+    id: "twister", kind: "dare", cats: ["funny", "embarrassing", "random"], levels: ["medium", "hard"], modes: ["funny", "challenge"], proof: "voice",
     make: (lv) => {
       const times = lv === "hard" ? 5 : 3;
       const twister = pick(TWISTERS);
@@ -523,7 +536,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "with-other", kind: "dare", cats: ["friendship", "funny"], levels: ["easy", "medium"], proof: "video", needsOther: true, twist: true,
+    id: "with-other", kind: "dare", cats: ["friendship", "funny"], levels: ["easy", "medium"], modes: ["friends", "party"], proof: "video", needsOther: true, twist: true,
     make: (lv, ctx) => {
       const opts = [
         T(`Compliment ${ctx.other} dramatically for 15s.`,
@@ -539,7 +552,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "mimic", kind: "dare", cats: ["funny", "adventure"], levels: ["easy", "medium"], proof: "video", twist: true,
+    id: "mimic", kind: "dare", cats: ["funny", "adventure"], levels: ["easy", "medium"], modes: ["funny", "party", "challenge"], proof: "video", twist: true,
     make: () => {
       const m = pick(MIMICS);
       return T(
@@ -549,7 +562,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "story-words", kind: "dare", cats: ["creative", "adventure"], levels: ["medium", "hard"], proof: "voice",
+    id: "story-words", kind: "dare", cats: ["creative", "adventure"], levels: ["medium", "hard"], modes: ["challenge", "solo"], proof: "voice",
     make: (lv) => {
       const n = lv === "hard" ? 4 : 3;
       const words = pickN(STORY_WORDS, n);
@@ -561,7 +574,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "nonsense-song", kind: "dare", cats: ["funny", "embarrassing"], levels: ["easy", "medium"], proof: "voice", twist: false,
+    id: "nonsense-song", kind: "dare", cats: ["funny", "embarrassing"], levels: ["easy", "medium"], modes: ["funny", "party"], proof: "voice", twist: false,
     make: () => {
       const w = pick(NONSENSE_WORDS);
       return T(
@@ -571,7 +584,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "photo-hunt", kind: "dare", cats: ["adventure", "creative", "random"], levels: ["easy", "medium"], proof: "photo",
+    id: "photo-hunt", kind: "dare", cats: ["adventure", "creative", "random"], levels: ["easy", "medium"], modes: ["challenge", "party", "classic"], proof: "photo",
     make: () => {
       const p = pick(PHOTO_PROMPTS);
       return T(
@@ -581,7 +594,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "love-poem", kind: "dare", cats: ["romantic", "creative"], levels: ["easy", "medium"], proof: "voice", twist: true,
+    id: "love-poem", kind: "dare", cats: ["romantic", "creative"], levels: ["easy", "medium"], modes: ["couples", "funny"], proof: "voice", twist: true,
     make: () => {
       const b = pick(BELOVED);
       return T(
@@ -591,7 +604,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "describe-meal", kind: "dare", cats: ["funny", "creative"], levels: ["easy", "medium"], proof: "voice", twist: false,
+    id: "describe-meal", kind: "dare", cats: ["funny", "creative"], levels: ["easy", "medium"], modes: ["funny", "solo"], proof: "voice", twist: false,
     make: () => {
       const st = pick(MEAL_STYLES);
       return T(
@@ -601,7 +614,7 @@ const FAMILIES = [
     },
   },
   {
-    id: "exact-words", kind: "dare", cats: ["creative", "random"], levels: ["easy", "medium", "hard"], proof: "voice", twist: false,
+    id: "exact-words", kind: "dare", cats: ["creative", "random"], levels: ["easy", "medium", "hard"], modes: ["solo", "challenge"], proof: "voice", twist: false,
     make: (lv) => {
       const n = lv === "hard" ? 7 : lv === "medium" ? 10 : 15;
       return T(
@@ -611,12 +624,149 @@ const FAMILIES = [
     },
   },
   {
-    id: "compliments", kind: "dare", cats: ["relationship", "friendship"], levels: ["easy", "medium"], proof: "voice", needsOther: true,
+    id: "compliments", kind: "dare", cats: ["relationship", "friendship"], levels: ["easy", "medium"], modes: ["couples", "friends"], proof: "voice", needsOther: true,
     make: (lv, ctx) =>
       T(
         `Give ${ctx.other} 3 real compliments.`,
         `${ctx.other}-কে ৩টা সত্যিকারের প্রশংসা করো।`
       ),
+  },
+];
+
+// ───────────────────── ADULT (18+) families ─────────────────────
+// Only reachable via generateCard({ adult: true }) — see the note at the
+// top of this file. Flirty / romantic / daring content for adults; the
+// same short-length caps apply (enforced by generateCard).
+
+const ADULT_TRUTHS = [
+  ["Who was your first crush? What did you like most about them?", "তোমার প্রথম ক্রাশ কে ছিল? তার কোন জিনিসটা সবচেয়ে ভালো লাগত?"],
+  ["Describe your perfect kiss in just three words.", "মাত্র তিন শব্দে তোমার পারফেক্ট চুমুর বর্ণনা দাও।"],
+  ["Have you ever fallen in love at first sight? When?", "প্রথম দেখায় কখনো প্রেমে পড়েছ? কখন?"],
+  ["What quality makes someone instantly attractive to you?", "কোন গুণ থাকলে কেউ তোমার কাছে সাথে সাথে আকর্ষণীয় হয়ে ওঠে?"],
+  ["Most romantic thing anyone has ever done for you?", "তোমার জন্য কেউ করা সবচেয়ে রোমান্টিক কাজ কোনটা?"],
+  ["Have you ever sent a flirty text to the wrong person?", "ভুল মানুষের কাছে কখনো ফ্লার্টি মেসেজ পাঠিয়েছ?"],
+  ["Would you kiss someone on the very first date?", "প্রথম ডেটেই কি কাউকে চুমু খেতে রাজি হবে?"],
+  ["What outfit makes you feel the most attractive?", "কোন পোশাকে নিজেকে সবচেয়ে আকর্ষণীয় মনে হয়?"],
+  ["Your most embarrassing moment on a date?", "ডেটে তোমার সবচেয়ে লজ্জার মুহূর্ত কোনটা?"],
+  ["What quality in a partner attracts you the most?", "সঙ্গীর কোন গুণ তোমাকে সবচেয়ে বেশি আকর্ষণ করে?"],
+  ["Have you ever had a dream about your crush?", "ক্রাশকে নিয়ে কখনো স্বপ্ন দেখেছ?"],
+  ["Longest relationship you have ever had?", "তোমার সবচেয়ে লম্বা সম্পর্ক কতদিনের ছিল?"],
+];
+
+const ADULT_WYR = [
+  ["a kiss in the rain", "বৃষ্টির মধ্যে চুমু"],
+  ["a slow dance at midnight", "মাঝরাতে ধীরে নাচ"],
+  ["a candlelit dinner", "মোমবাতির আলোয় ডিনার"],
+  ["a long midnight drive", "মাঝরাতে লম্বা ড্রাইভ"],
+  ["breakfast in bed together", "একসঙ্গে বিছানায় ব্রেকফাস্ট"],
+  ["a surprise love letter", "হঠাৎ পাওয়া প্রেমপত্র"],
+  ["holding hands all day", "সারাদিন হাত ধরে থাকা"],
+  ["a hug that never ends", "শেষ না হওয়া আলিঙ্গন"],
+];
+
+const ADULT_DATES = [
+  ["a rooftop dinner", "ছাদে ডিনার"], ["a midnight movie", "মাঝরাতের সিনেমা"],
+  ["a sunset beach walk", "সূর্যাস্তে সৈকতে হাঁটা"], ["a candlelit dinner", "মোমবাতির আলোয় ডিনার"],
+  ["a long night drive", "রাতে লম্বা ড্রাইভ"], ["a picnic at dusk", "সন্ধ্যায় পিকনিক"],
+];
+
+const ADULT_RATE = [
+  ["your flirting skills", "তোমার ফ্লার্ট করার দক্ষতা"],
+  ["your romantic side", "তোমার রোমান্টিক দিক"],
+  ["your kissing skills", "তোমার চুমু খাওয়ার দক্ষতা"],
+  ["your charm on a first date", "প্রথম ডেটে তোমার আকর্ষণ"],
+  ["your slow-dance confidence", "ধীরে নাচার আত্মবিশ্বাস"],
+];
+
+const ADULT_FAMILIES = [
+  {
+    id: "adult-truths", kind: "truth", cats: ["romantic", "relationship", "personal"], levels: ["easy", "medium", "hard"], modes: ["adult"],
+    make: () => {
+      const q = pick(ADULT_TRUTHS);
+      return T(en(q), bn(q));
+    },
+  },
+  {
+    id: "adult-wyr", kind: "truth", cats: ["romantic", "relationship"], levels: ["easy", "medium"], modes: ["adult"],
+    make: () => {
+      const [a, b] = two(ADULT_WYR);
+      return T(
+        `Would you rather ${en(a)} or ${en(b)}?`,
+        `কোনটা চাও — ${bn(a)}, নাকি ${bn(b)}?`
+      );
+    },
+  },
+  {
+    id: "adult-date-pick", kind: "truth", cats: ["romantic"], levels: ["easy", "medium"], modes: ["adult"],
+    make: () => {
+      const items = pickN(ADULT_DATES, 3);
+      return T(
+        `Most romantic date: ${items.map(en).join(", ")}?`,
+        `সবচেয়ে রোমান্টিক ডেট: ${items.map(bn).join(", ")}?`
+      );
+    },
+  },
+  {
+    id: "adult-rate-self", kind: "truth", cats: ["romantic", "personal"], levels: ["easy", "medium"], modes: ["adult"],
+    make: () => {
+      const x = pick(ADULT_RATE);
+      return T(
+        `Rate ${en(x)} out of 10. Be honest.`,
+        `১০-এর মধ্যে ${bn(x)}-এ কত দেবে? সত্যি বলো।`
+      );
+    },
+  },
+  {
+    id: "adult-dare-voice-other", kind: "dare", cats: ["romantic", "relationship"], levels: ["easy", "medium"], modes: ["adult"], proof: "voice", needsOther: true, twist: true,
+    make: (lv, ctx) => pick([
+      T(`Deliver your best pickup line to ${ctx.other}.`,
+        `${ctx.other}-কে তোমার সেরা পিকআপ লাইনটা শোনাও।`),
+      T(`Give ${ctx.other} a compliment that could make them blush.`,
+        `${ctx.other}-কে এমন প্রশংসা করো যাতে সে লজ্জা পায়।`),
+      T(`Sing one line of a love song, looking at ${ctx.other}.`,
+        `${ctx.other}-এর দিকে তাকিয়ে প্রেমের গানের এক লাইন গাও।`),
+      T(`Describe ${ctx.other} like a romance-novel hero in 2 lines.`,
+        `${ctx.other}-কে প্রেমের উপন্যাসের নায়কের মতো ২ লাইনে বর্ণনা করো।`),
+      T(`Record a whispered compliment for ${ctx.other}.`,
+        `${ctx.other}-এর জন্য ফিসফিস করে একটা প্রশংসা রেকর্ড করো।`),
+    ]),
+  },
+  {
+    id: "adult-dare-voice", kind: "dare", cats: ["romantic", "personal"], levels: ["easy", "medium"], modes: ["adult"], proof: "voice", twist: true,
+    make: () => pick([
+      T(`Read a 2-line love note to your crush, out loud.`,
+        `ক্রাশের জন্য ২ লাইনের প্রেমের চিঠি জোরে পড়ো।`),
+      T(`Say "I love you" in 3 different romantic styles.`,
+        `৩টি আলাদা রোমান্টিক ভঙ্গিতে "আই লাভ ইউ" বলো।`),
+      T(`Record your most charming goodnight message.`,
+        `তোমার সবচেয়ে মিষ্টি গুডনাইট মেসেজটা রেকর্ড করো।`),
+    ]),
+  },
+  {
+    id: "adult-dare-video", kind: "dare", cats: ["romantic"], levels: ["easy", "medium"], modes: ["adult"], proof: "video", twist: true,
+    make: () => pick([
+      T(`Blow a kiss to the camera, as dramatically as you can.`,
+        `যতটা নাটকীয় পারো, ক্যামেরার দিকে চুমু ছুঁড়ে দাও।`),
+      T(`Slow-dance alone for 20s like it is a romantic film.`,
+        `রোমান্টিক সিনেমার মতো একা একা ২০ সেকেন্ড ধীরে নাচো।`),
+      T(`Act out a dramatic film proposal scene for 20s.`,
+        `২০ সেকেন্ড নাটকীয়ভাবে সিনেমার প্রপোজ দৃশ্যের অভিনয় করো।`),
+      T(`Wink and smile at the camera like a movie star.`,
+        `সিনেমার তারকার মতো ক্যামেরার দিকে চোখ টিপে হাসো।`),
+      T(`Pretend your pillow is your crush. Say goodnight to it.`,
+        `বালিশটাকে ক্রাশ ভেবে তাকে গুডনাইট বলো।`),
+    ]),
+  },
+  {
+    id: "adult-dare-photo", kind: "dare", cats: ["romantic", "creative"], levels: ["easy", "medium"], modes: ["adult"], proof: "photo",
+    make: () => pick([
+      T(`Take a selfie with your most charming smile.`,
+        `সবচেয়ে আকর্ষণীয় হাসি দিয়ে একটা সেলফি তোলো।`),
+      T(`Photo: make a heart with your hands, cheesiest pose.`,
+        `হাত দিয়ে হার্ট বানিয়ে সবচেয়ে মিষ্টি পোজে ছবি তোলো।`),
+      T(`Take a photo blowing a kiss.`,
+        `চুমু ছোঁড়ার ভঙ্গিতে ছবি তোলো।`),
+    ]),
   },
 ];
 
@@ -631,7 +781,12 @@ function hashId(text) {
 /**
  * Generate one card.
  * opts: { kind, categories, difficulty ("easy"|"medium"|"hard"), player, other,
- *         excludeIds (Set), twistChance }
+ *         excludeIds (Set), twistChance, mode, adult }
+ * `mode` is the room mode: families tagged with it in their `modes` list
+ * are preferred (affinity weighting, ~75% of draws when any match).
+ * `adult: true` switches the source to ADULT_FAMILIES — used ONLY for
+ * rooms in the "adult" mode; the regular list is used otherwise, so the
+ * two content sets can never mix.
  * Returns { id, kind, category, difficulty, proofType, textEn, textBn, twist,
  *           twistBonus, family } or null if nothing matches / nothing fits
  *           the length cap.
@@ -639,22 +794,26 @@ function hashId(text) {
 function generateCard(opts) {
   const {
     kind, categories, difficulty = "medium", player = "", other = "",
-    excludeIds = new Set(), twistChance = 0.18,
+    excludeIds = new Set(), twistChance = 0.18, mode = "", adult = false,
   } = opts;
   const hasOther = Boolean(other);
-  let fams = FAMILIES.filter(
+  const source = adult ? ADULT_FAMILIES : FAMILIES;
+  let fams = source.filter(
     (f) => f.kind === kind && (!f.needsOther || hasOther) && f.cats.some((c) => categories.includes(c))
   );
   const atLevel = fams.filter((f) => f.levels.includes(difficulty));
   if (atLevel.length) fams = atLevel;
   if (!fams.length) return null;
+  // Mode affinity: families that declare this room mode are drawn ~3x as
+  // often as untagged ones, so the mode is felt in the cards themselves.
+  const affinity = mode ? fams.filter((f) => (f.modes || []).includes(mode)) : [];
 
   const cap = MAX_LEN[kind] || MAX_LEN.dare;
   const fits = (e, b) => e.length <= cap.en && b.length <= cap.bn;
   let dupFallback = null; // within cap but already-seen id (last resort)
 
   for (let attempt = 0; attempt < 16; attempt++) {
-    const fam = pick(fams);
+    const fam = affinity.length && Math.random() < 0.75 ? pick(affinity) : pick(fams);
     const level = fam.levels.includes(difficulty) ? difficulty : pick(fam.levels);
     const body = fam.make(level, { player, other, hasOther });
     let textEn = body.en;
@@ -700,4 +859,4 @@ function estimateVariety() {
   );
 }
 
-module.exports = { generateCard, estimateVariety, FAMILIES, TWIST_BONUS, MAX_LEN };
+module.exports = { generateCard, estimateVariety, FAMILIES, ADULT_FAMILIES, TWIST_BONUS, MAX_LEN };

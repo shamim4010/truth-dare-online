@@ -2454,3 +2454,15 @@ body:has(.room-shell)::before { content: none; }
    shell is deliberately excluded: its form content is unpositioned
    and the dots would paint over the inputs.) */
 
+
+/* ── 18+ badge (Adult mode) ──────────────────────────────────────────
+   Shown wherever a room's mode is displayed: create modal mode pills,
+   the room header/lobby, and Watch + dashboard room cards. */
+.badge-18 {
+  display: inline-flex; align-items: center; border-radius: 999px;
+  padding: 2px 8px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em;
+  color: #ffd7de; background: rgba(225, 29, 72, .22);
+  border: 1px solid rgba(251, 113, 133, .55);
+  box-shadow: 0 0 10px rgba(225, 29, 72, .35);
+  vertical-align: middle; white-space: nowrap;
+}

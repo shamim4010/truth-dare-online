@@ -129,10 +129,14 @@ router.get("/reports", async (req, res) => {
   for (const r of reports) {
     const reporter = await db.getAccount(r.reporterId);
     const target = r.targetUserId ? await db.getAccount(r.targetUserId) : null;
+    const dealer = r.dealerId ? await db.getAccount(r.dealerId) : null;
     out.push({
       ...r,
-      reporterName: reporter ? reporter.username : "",
-      targetName: target ? target.username : "",
+      // Stored names (captured at report time) win; account lookups are
+      // the fallback for older records.
+      reporterName: r.reporterName || (reporter ? reporter.username : ""),
+      targetName: r.targetName || (target ? target.username : ""),
+      dealerName: r.dealerName || (dealer ? dealer.username : ""),
     });
   }
   res.json({ reports: out });

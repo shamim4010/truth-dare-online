@@ -168,6 +168,9 @@ function roomView(room) {
                 twist: Boolean(g.card.twist),
                 twistBonus: g.card.twistBonus || 0,
                 answerMedium: g.card.answerMedium || "",
+                // Identifies this dealt card for the Report action
+                // (game:report-card); empty for legacy cards.
+                reportKey: g.card.reportKey || "",
               }
             : null,
           submission: g.submission
