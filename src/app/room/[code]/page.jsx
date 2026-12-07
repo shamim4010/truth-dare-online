@@ -773,6 +773,17 @@ export default function RoomPage() {
   const phase = g?.phase;
   const reviewer = g?.reviewerId ? players.find((p) => p.userId === g.reviewerId) : null;
   const isReviewer = Boolean(g?.reviewerId) && g.reviewerId === me.id;
+  // Answer voting: while the ballot is open ("voting") every seated
+  // active player except the answerer votes 👍/👎; the dealer's final
+  // call (the review panel below) unlocks at the "dealer" stage. The
+  // vote state rides room state, so a reconnect restores the tally and
+  // my own cast ballot (highlighted on the buttons).
+  const vote = g?.vote || null;
+  const voteStage = vote?.stage || null;
+  const myVote = vote && me ? (vote.votes || {})[me.id] : undefined;
+  const iCanVote = Boolean(vote) && voteStage === "voting" && Boolean(mePlayer)
+    && !mePlayer.spectator && !mePlayer.waiting && !isMyTurn
+    && Array.isArray(vote.eligible) && vote.eligible.includes(me.id);
   // Bottle-back dealer: the player the bottle's back selected at spin
   // time. Only they see the dealing panel; everyone else waits on them.
   const dealer = g?.dealerId ? players.find((p) => p.userId === g.dealerId) : null;
@@ -1393,7 +1404,7 @@ export default function RoomPage() {
               <div>
                 <div className="mb-2 flex items-center justify-between text-sm">
                   <span className="text-muted">{t("room.turn", { n: g.turnNumber })}</span>
-                  {secondsLeft !== null && phase === "answering" && (
+                  {secondsLeft !== null && (phase === "answering" || (phase === "review" && voteStage === "voting")) && (
                     <span className={`tnum rounded-md px-2 py-0.5 font-mono ${secondsLeft <= 10 ? "bg-red-500/25 text-red-200" : "bg-white/5"}`}>
                       <FiClock size={12} className="inline align-[-2px]" /> {secondsLeft}s
                     </span>
@@ -1406,7 +1417,9 @@ export default function RoomPage() {
                     {phase === "answering" && (g.card?.type === "truth"
                       ? t("room.onTruth", { name: nameOf(current) })
                       : t("room.onDare", { name: nameOf(current) }))}
-                    {phase === "review" && t("room.reviewPhase", { name: nameOf(current) })}
+                    {phase === "review" && (voteStage === "voting"
+                      ? t("room.votePhase", { name: nameOf(current) })
+                      : t("room.reviewPhase", { name: nameOf(current) }))}
                     {phase === "roundEnd" && t("room.roundComplete")}
                   </span>
                 </div>
@@ -1780,30 +1793,77 @@ export default function RoomPage() {
                           <ProofGallery items={g.submission.items} data={g.submission.data} mediaType={g.submission.mediaType || "photo"} />
                         )}
                       </div>
-                      {isReviewer ? (
+                      {vote && voteStage === "voting" ? (
                         <div className="mt-5">
-                          <p className="mb-3 text-center text-sm text-muted">{t("room.reviewPrompt")}</p>
-                          <div className="flex gap-3">
-                            <button
-                              onClick={() => socket.emit("game:review", { accept: true })}
-                              className="btn-primary flex-1 py-3"
-                            >
-                              {t("room.accept")}
-                            </button>
-                            <button
-                              onClick={() => socket.emit("game:review", { accept: false })}
-                              className="btn-accent flex-1 py-3"
-                            >
-                              {t("room.reject")}
-                            </button>
-                          </div>
+                          <p className="mb-3 text-center text-sm text-muted">{t("room.votePrompt")}</p>
+                          <p className="tnum text-center text-2xl font-extrabold tracking-wide">
+                            👍 {vote.yes || 0}
+                            <span className="mx-2 text-base text-muted">·</span>
+                            👎 {vote.no || 0}
+                          </p>
+                          {(vote.pendingCount || 0) > 0 && (
+                            <p className="mt-1 text-center text-xs text-muted">
+                              {t("room.voteStillWaiting", { count: vote.pendingCount })}
+                            </p>
+                          )}
+                          {iCanVote ? (
+                            <div className="mt-4 flex gap-3">
+                              <button
+                                onClick={() => socket.emit("game:vote", { accept: true })}
+                                className={`flex-1 py-3 text-lg ${myVote === "yes" ? "btn-primary" : "btn-ghost"}`}
+                              >
+                                {t("room.voteYes")}
+                              </button>
+                              <button
+                                onClick={() => socket.emit("game:vote", { accept: false })}
+                                className={`flex-1 py-3 text-lg ${myVote === "no" ? "btn-accent" : "btn-ghost"}`}
+                              >
+                                {t("room.voteNo")}
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="mt-4 text-center text-sm text-muted">
+                              {isMyTurn ? t("room.voteWaitingYours") : t("room.voteWaiting")}
+                            </p>
+                          )}
                         </div>
                       ) : (
-                        <p className="mt-5 text-center text-sm text-muted">
-                          {isMyTurn
-                            ? t("room.reviewYouWaiting")
-                            : t("room.reviewWaiting", { name: nameOf(reviewer) })}
-                        </p>
+                        <>
+                          {vote && vote.outcome && (
+                            <p className={`mt-5 text-center text-sm font-semibold ${vote.outcome === "majority-yes" ? "text-emerald-300" : "text-amber-300"}`}>
+                              {vote.outcome === "majority-yes"
+                                ? t("room.voteAccepted", { name: nameOf(reviewer) })
+                                : t("room.voteTied", { name: nameOf(reviewer) })}
+                            </p>
+                          )}
+                          {isReviewer ? (
+                            <div className="mt-5">
+                              <p className="mb-3 text-center text-sm text-muted">{t("room.reviewPrompt")}</p>
+                              <div className="flex gap-3">
+                                <button
+                                  onClick={() => socket.emit("game:review", { accept: true })}
+                                  className="btn-primary flex-1 py-3"
+                                >
+                                  {t("room.accept")}
+                                </button>
+                                <button
+                                  onClick={() => socket.emit("game:review", { accept: false })}
+                                  className="btn-accent flex-1 py-3"
+                                >
+                                  {t("room.reject")}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="mt-5 text-center text-sm text-muted">
+                              {isMyTurn
+                                ? t("room.reviewYouWaiting")
+                                : vote
+                                  ? t("room.voteFinalWaiting", { name: nameOf(reviewer) })
+                                  : t("room.reviewWaiting", { name: nameOf(reviewer) })}
+                            </p>
+                          )}
+                        </>
                       )}
                       {cardReportAction}
                     </div>

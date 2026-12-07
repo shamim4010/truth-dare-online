@@ -207,6 +207,28 @@ function roomView(room) {
           reviewerId: g.card
             ? (room.players.has(g.card.dealtById) ? g.card.dealtById : room.hostId)
             : null,
+          // Answer voting (see game.js beginVote): the ballot stage,
+          // every cast ballot (clients render the live tally and their
+          // own vote from it), who may vote, how many present voters
+          // are still outstanding, and the outcome once resolved. It
+          // rides the shared view, so room:sync restores the full vote
+          // state for a reconnecting voter.
+          vote: g.vote
+            ? {
+                stage: g.vote.stage,
+                votes: { ...g.vote.votes },
+                eligible: [...g.vote.eligible],
+                yes: Object.values(g.vote.votes).filter((v) => v === "yes").length,
+                no: Object.values(g.vote.votes).filter((v) => v === "no").length,
+                pendingCount: g.vote.stage === "voting"
+                  ? g.vote.eligible.filter((id) => {
+                      const p = room.players.get(id);
+                      return p && !p.spectator && !p.waiting && p.connected && !(id in g.vote.votes);
+                    }).length
+                  : 0,
+                outcome: g.vote.outcome || null,
+              }
+            : null,
           lastAward: g.lastAward || null,
           lastAnswer: g.lastAnswer || null,
           lastProof: g.lastProof

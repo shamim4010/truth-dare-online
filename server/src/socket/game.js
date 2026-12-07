@@ -89,9 +89,12 @@ function reviewerId(room) {
  *   everyone else's preview expires). When sending, the dealer also picks
  *   the answer medium (text / photo / video / voice / any) the answerer
  *   must respond with -> selected player sees a loading card meanwhile ->
- *   the answerer submits in that medium -> the submission goes to a REVIEW
- *   board: the dealer (host as fallback) Accepts or Rejects (বাতিল —
- *   submission cleared, same card must be answered again).
+ *   the answerer submits in that medium -> the submission goes to a
+ *   VOTE: every other seated active player votes 👍/👎 on it (see
+ *   beginVote). A majority YES (or a tie) hands the final call to the
+ *   dealer (host as fallback), whose Accept closes the turn and whose
+ *   Reject (বাতিল) sends the same card back to be answered again; a
+ *   majority NO rejects it automatically, with no dealer step.
  *   POINTS (currently OFF — see POINTS_ENABLED above): with points on,
  *   Accept scores via services/scoring.js, Skip = -2 first / -5 later
  *   (configurable limit), first to winScore wins. With points off an
@@ -359,6 +362,7 @@ async function startGame(io, room, byUser, socket) {
     cardReports: new Map(), // reportKey -> { snapshot, reporters:Set } for card reports (see reportCard)
     previewSeen: { truth: new Set(), dare: new Set() }, // pool ids previewed this dealing phase
     submission: null,
+    vote: null, // answer-voting state while a submission is under review (see beginVote)
     lastAnswer: null,
     lastProof: null,
     turnNumber: 0,
@@ -409,6 +413,7 @@ function doSpin(io, room) {
   if (g.previews) g.previews.clear();
   g.previewSeen = { truth: new Set(), dare: new Set() };
   g.submission = null;
+  g.vote = null;
   g.lastAward = null;
   g.deadline = null;
   emitRoom(io, room);
@@ -913,6 +918,7 @@ async function completeTurn(io, room, { outcome, points = 0, award = null, answe
     }
   }
   g.submission = null;
+  g.vote = null;
   await recordTurn(room, { playerId: g.currentPlayerId, outcome, points: finalPoints, breakdown, answer, proof });
   if (player && finalPoints) {
     player.score = Math.max(0, (player.score || 0) + finalPoints);
@@ -955,7 +961,149 @@ function enterReview(io, room, submission) {
   g.deadline = null;
   g.submission = submission;
   g.phase = "review";
+  beginVote(io, room);
   emitRoom(io, room);
+}
+
+// ---------------- answer voting ----------------
+
+/**
+ * ANSWER VOTING (user rule, 2026-12-07): a submission is no longer
+ * reviewed by the dealer alone. Every OTHER seated active player votes
+ * 👍 Accept / 👎 Reject on it — the answerer never votes on their own
+ * answer, the dealer votes too, and WAITING players, spectators and
+ * (at close time) offline players neither vote nor block. The state
+ * lives on g.vote and travels in the room view, so room:sync shows a
+ * reconnecting voter the live tally and their own cast ballot.
+ *
+ * Stages: "voting" (ballots open) -> "dealer" (the dealer — host as
+ * fallback, the existing reviewerId pattern — makes the final call via
+ * game:review). The ballot closes when every still-present eligible
+ * voter has voted, or when the vote window expires with the votes
+ * cast. The window reuses the room's turn timer (the same clock the
+ * answering phase runs on): with a timer set, the deadline shows on
+ * every client; with none, presence changes re-check completion, so an
+ * absent voter can never deadlock the turn — and the host force-skip
+ * remains the final escape hatch, exactly as before voting existed.
+ *
+ * Resolution, exactly once (resolveVote guards on the stage):
+ *   YES > NO  -> dealer stage: dealer Accept closes the turn (scoring
+ *                runs there iff POINTS_ENABLED), dealer Reject = redo;
+ *   NO  > YES -> automatic reject: the same card is redone at once;
+ *   TIE       -> dealer stage, the dealer decides directly.
+ */
+function beginVote(io, room) {
+  const g = room.game;
+  const eligible = rotationPlayers(room)
+    .filter((p) => p.userId !== g.currentPlayerId)
+    .map((p) => p.userId);
+  g.vote = { stage: "voting", votes: {}, eligible, outcome: null };
+  const timer = room.settings.turnTimerSec || 0;
+  if (timer > 0) {
+    g.deadline = Date.now() + timer * 1000;
+    const turnNo = g.turnNumber;
+    schedule(room, () => {
+      if (!room.game || room.game.phase !== "review" || room.game.turnNumber !== turnNo) return;
+      resolveVote(io, room);
+    }, timer * 1000 + 250);
+  }
+  // Nobody else can vote (e.g. everyone else already left): resolve the
+  // 0-0 tie straight into the dealer step instead of waiting forever.
+  checkVoteComplete(io, room);
+}
+
+function voteCounts(vote) {
+  let yes = 0;
+  let no = 0;
+  for (const v of Object.values(vote ? vote.votes : {})) {
+    if (v === "yes") yes += 1;
+    else if (v === "no") no += 1;
+  }
+  return { yes, no };
+}
+
+/**
+ * Eligible voters who could still cast a ballot right now: still
+ * seated, active (not spectator / waiting) and connected, and not yet
+ * voted. Offline or departed voters never block the close; if they
+ * return while the ballot is open they may still vote (they are in
+ * `eligible`), and a ballot cast before dropping stays counted.
+ */
+function votePending(room) {
+  const g = room.game;
+  if (!g || !g.vote) return [];
+  return g.vote.eligible.filter((id) => {
+    const p = room.players.get(id);
+    return p && !p.spectator && !p.waiting && p.connected && !(id in g.vote.votes);
+  });
+}
+
+/** Close the ballot as soon as nobody present is left to vote. */
+function checkVoteComplete(io, room) {
+  const g = room.game;
+  if (!g || g.paused) return;
+  if (g.phase !== "review" || !g.vote || g.vote.stage !== "voting") return;
+  if (votePending(room).length === 0) resolveVote(io, room);
+}
+
+function resolveVote(io, room) {
+  const g = room.game;
+  if (!g || g.phase !== "review" || !g.vote || g.vote.stage !== "voting") return;
+  clearTimeout(g.timerHandle);
+  g.deadline = null;
+  const { yes, no } = voteCounts(g.vote);
+  const answerer = room.players.get(g.currentPlayerId);
+  const answererName = answerer ? answerer.username : "The player";
+  if (no > yes) {
+    // Automatic reject: the same card goes straight back to the
+    // answerer (the existing redo path — no dealer step).
+    g.vote = null;
+    g.submission = null;
+    g.phase = "answering";
+    armAnswerTimer(io, room);
+    emitRoom(io, room);
+    void feed(io, room, `👎 Players rejected ${answererName}'s answer (${yes} 👍 · ${no} 👎) — do it again!`);
+    return;
+  }
+  const reviewer = room.players.get(reviewerId(room));
+  const reviewerName = reviewer ? reviewer.username : "The dealer";
+  g.vote.stage = "dealer";
+  g.vote.outcome = yes > no ? "majority-yes" : "tie";
+  emitRoom(io, room);
+  if (yes > no) {
+    void feed(io, room, `👍 Players accepted ${answererName}'s answer (${yes} 👍 · ${no} 👎)! ${reviewerName} makes the final call.`);
+  } else {
+    void feed(io, room, `⚖️ The vote on ${answererName}'s answer is tied (${yes} 👍 · ${no} 👎) — ${reviewerName} decides.`);
+  }
+}
+
+/**
+ * Cast (or change) a ballot on the live submission. Ballots are held
+ * server-side, one per player: re-sending the SAME choice is a
+ * duplicate and is rejected; sending the opposite choice changes the
+ * ballot while voting is open. The answerer, spectators, waiting
+ * players and anyone not on the eligible list cannot vote.
+ */
+function castVote(io, room, user, socket, accept) {
+  const g = room.game;
+  if (!g || g.paused) return;
+  if (g.phase !== "review" || !g.submission || !g.card || !g.vote) {
+    return fail(socket, "There is no answer to vote on right now.");
+  }
+  if (g.vote.stage !== "voting") return fail(socket, "Voting has closed for this answer.");
+  const me = room.players.get(user.id);
+  if (!me) return fail(socket, "You are not in this room.");
+  if (me.spectator) return fail(socket, "Spectators cannot vote.");
+  if (me.waiting) return fail(socket, "You're in — you'll vote from the next spin.");
+  if (user.id === g.currentPlayerId) return fail(socket, "You cannot vote on your own answer.");
+  if (!g.vote.eligible.includes(user.id)) return fail(socket, "You are not a voter on this answer.");
+  const choice = accept ? "yes" : "no";
+  if (g.vote.votes[user.id] === choice) {
+    return fail(socket, choice === "yes" ? "You already voted 👍 Accept." : "You already voted 👎 Reject.");
+  }
+  g.vote.votes[user.id] = choice;
+  emitRoom(io, room);
+  checkVoteComplete(io, room);
 }
 
 async function submitAnswer(io, room, user, socket, text) {
@@ -1044,8 +1192,11 @@ async function submitProof(io, room, user, socket, payload) {
 }
 
 /**
- * Dealer review of a submission (host is the fallback reviewer).
- * Accept -> +5 and the turn closes. Reject (বাতিল) -> the submission is
+ * Dealer's FINAL call on a submission (host is the fallback reviewer).
+ * Since answer voting, this only unlocks once the ballot has closed
+ * into the "dealer" stage (majority YES or a tie — a majority NO
+ * already auto-rejected in resolveVote). Accept closes the turn
+ * (scoring iff POINTS_ENABLED). Reject (বাতিল) -> the submission is
  * cleared and the SAME card goes back to the answering phase.
  */
 async function reviewSubmission(io, room, user, socket, accept) {
@@ -1053,6 +1204,9 @@ async function reviewSubmission(io, room, user, socket, accept) {
   if (!g || g.paused) return;
   if (g.phase !== "review" || !g.submission || !g.card) {
     return fail(socket, "Nothing is waiting for review.");
+  }
+  if (g.vote && g.vote.stage === "voting") {
+    return fail(socket, "Voting is still open — the final call comes after the vote.");
   }
   if (!room.players.has(user.id)) return fail(socket, "You are not in this room.");
   if (room.players.get(user.id).spectator) return fail(socket, "Spectators cannot review submissions.");
@@ -1067,6 +1221,7 @@ async function reviewSubmission(io, room, user, socket, accept) {
 
   if (!accept) {
     g.submission = null;
+    g.vote = null;
     g.phase = "answering";
     armAnswerTimer(io, room);
     emitRoom(io, room);
@@ -1243,7 +1398,7 @@ module.exports = {
   ALL_CATEGORIES, MODE_CATEGORIES, emitRoom, activePlayers, rotationPlayers,
   startGame, doSpin, requestSpin, chooseType,
   previewRandom, sendCard, dealCustom, submitAnswer, submitProof,
-  reviewSubmission, reviewerId, skipTurn, endGame, endGameByHost, reportCard, REPORT_REASONS,
+  reviewSubmission, reviewerId, castVote, checkVoteComplete, skipTurn, endGame, endGameByHost, reportCard, REPORT_REASONS,
   backToLobby, setPaused, onCurrentPlayerGone, onDealerGone,
   seatAngleDeg, dealerSeatIndex, dealerCandidates, selectDealerId,
   fail,

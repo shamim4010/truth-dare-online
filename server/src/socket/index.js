@@ -238,6 +238,8 @@ async function removePlayer(io, room, userId, { explicit = false } = {}) {
     const top = [...room.players.values()].sort((a, b) => (b.score || 0) - (a.score || 0))[0];
     await game.endGame(io, room, top ? top.userId : null, "finished");
   }
+  // A departed voter no longer blocks an open ballot either.
+  if (room.status === "playing") game.checkVoteComplete(io, room);
   game.emitRoom(io, room);
   void persistRoomRecord(room);
   void explicit;
@@ -917,6 +919,7 @@ function registerSocketHandlers(io) {
     });
     socket.on("game:answer", ({ text } = {}) => { const r = inRoom(); if (r) void game.submitAnswer(io, r, user, socket, text); });
     socket.on("game:proof", (payload = {}) => { const r = inRoom(); if (r) void game.submitProof(io, r, user, socket, payload); });
+    socket.on("game:vote", ({ accept } = {}) => { const r = inRoom(); if (r) game.castVote(io, r, user, socket, Boolean(accept)); });
     socket.on("game:review", ({ accept } = {}) => { const r = inRoom(); if (r) void game.reviewSubmission(io, r, user, socket, Boolean(accept)); });
     socket.on("game:skip", () => { const r = inRoom(); if (r) void game.skipTurn(io, r, user, socket); });
     socket.on("game:force-skip", () => {
@@ -998,6 +1001,9 @@ function registerSocketHandlers(io) {
       // waiting out the reconnect grace here would deadlock the turn.
       // (Their seat itself is still reserved by the grace below.)
       await game.onDealerGone(io, room);
+      // An offline voter no longer blocks an open ballot: if everyone
+      // still present has voted, the vote closes with the ballots cast.
+      game.checkVoteComplete(io, room);
       scheduleSeatRelease(io, room, user.id);
     });
   });
