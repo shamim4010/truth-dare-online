@@ -10,6 +10,7 @@ import CustomSelect from "@/components/CustomSelect";
 import { CrownMark } from "@/components/Logo";
 import NumberField from "@/components/NumberField";
 import { getSocket } from "@/lib/socket";
+import { POINTS_ENABLED } from "@/lib/features";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 
@@ -251,11 +252,16 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
             <label className="label">{t("dash.skipLimit")}</label>
             <NumberField min={0} max={10} value={form.skipLimit} onCommit={(n) => setForm((f) => ({ ...f, skipLimit: n }))} />
           </div>
-          <div>
-            <label className="label">{t("dash.pointsToWin")}</label>
-            <CustomSelect value={form.winScore} onChange={(v) => setForm((f) => ({ ...f, winScore: v }))}
-              options={[25, 50, 75, 100].map((n) => ({ value: n, label: String(n) }))} />
-          </div>
+          {/* Points-to-win exists only while the points system is on;
+              with it off a game has no target and no winner. The stored
+              default (50) is still sent, so re-enabling needs no change. */}
+          {POINTS_ENABLED && (
+            <div>
+              <label className="label">{t("dash.pointsToWin")}</label>
+              <CustomSelect value={form.winScore} onChange={(v) => setForm((f) => ({ ...f, winScore: v }))}
+                options={[25, 50, 75, 100].map((n) => ({ value: n, label: String(n) }))} />
+            </div>
+          )}
         </div>
         {form.mode === "custom" && (
           <div className="mt-4">

@@ -38,6 +38,14 @@ const config = {
   redisUrl: process.env.REDIS_URL || "",
   useRedisAdapter: process.env.USE_REDIS_ADAPTER === "true",
   winScore: parseInt(process.env.WIN_SCORE || "50", 10),
+  // Points / leaderboard system master switch. OFF by default (user's
+  // order 2026-12-07 — temporary): no points are awarded or deducted, no
+  // game ends by reaching winScore, no winner is declared, and no XP /
+  // coins / win stats accrue. All stored data and fields stay in place,
+  // so setting POINTS_ENABLED=true in the environment (plus flipping
+  // POINTS_ENABLED in src/lib/features.js on the client) restores the
+  // full V3 scoring system with no migration.
+  pointsEnabled: String(process.env.POINTS_ENABLED || "").toLowerCase() === "true",
   defaultSkipLimit: parseInt(process.env.DEFAULT_SKIP_LIMIT || "3", 10),
 };
 

@@ -926,6 +926,7 @@ function registerSocketHandlers(io) {
     socket.on("game:pause", () => { const r = inRoom(); if (r) game.setPaused(io, r, user, socket, true); });
     socket.on("game:resume", () => { const r = inRoom(); if (r) game.setPaused(io, r, user, socket, false); });
     socket.on("game:back-to-lobby", () => { const r = inRoom(); if (r) game.backToLobby(io, r, user, socket); });
+    socket.on("game:end", () => { const r = inRoom(); if (r) void game.endGameByHost(io, r, user, socket); });
     socket.on("game:report-card", (payload = {}, ack) => {
       const r = inRoom();
       if (r) void game.reportCard(io, r, user, socket, payload, typeof ack === "function" ? ack : null);

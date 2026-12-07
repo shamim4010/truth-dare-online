@@ -1,6 +1,7 @@
 const { db } = require("../data");
 const { newId, filterProfanity } = require("../utils");
 const runtime = require("./runtime");
+const config = require("../config");
 
 /**
  * Room chat + DMs over Socket.IO.
@@ -69,11 +70,16 @@ function handleCommand(io, socket, room, text) {
   } else if (cmd === "/players") {
     reply = "Players: " + players.map((p) => `${p.username}${p.connected ? "" : " (offline)"}`).join(", ");
   } else if (cmd === "/rules") {
-    reply = `Rules: Spin picks a player. They choose Truth or Dare. Others deal a Random or Custom card. Truth = written answer (+5). Dare = photo proof (+5). Skip = -5 (limit ${room.settings.skipLimit}). First to ${room.settings.winScore} wins!`;
+    // Copy follows the points master switch (config.pointsEnabled).
+    reply = config.pointsEnabled
+      ? `Rules: Spin picks a player. They choose Truth or Dare. Others deal a Random or Custom card. Truth = written answer (+5). Dare = photo proof (+5). Skip = -5 (limit ${room.settings.skipLimit}). First to ${room.settings.winScore} wins!`
+      : `Rules: The host spins the bottle — its mouth picks who answers, its back picks who asks the question. The answerer chooses Truth or Dare, the questioner deals a Random or Custom card. Truth = written answer. Dare = photo, video or voice proof. The dealer accepts or rejects the answer. Skip limit ${room.settings.skipLimit}. No points — just play for fun!`;
   } else if (cmd === "/score") {
-    reply = players.length
-      ? "Scores: " + [...players].sort((a, b) => (b.score || 0) - (a.score || 0)).map((p) => `${p.username}: ${p.score || 0}`).join(" · ")
-      : "No scores yet.";
+    reply = !config.pointsEnabled
+      ? "Points are off in this game — it's just for fun. 🎉"
+      : players.length
+        ? "Scores: " + [...players].sort((a, b) => (b.score || 0) - (a.score || 0)).map((p) => `${p.username}: ${p.score || 0}`).join(" · ")
+        : "No scores yet.";
   }
   if (reply) {
     socket.emit("chat:message", {

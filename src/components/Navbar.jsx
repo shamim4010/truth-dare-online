@@ -10,6 +10,7 @@ import {
 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
+import { POINTS_ENABLED } from "@/lib/features";
 import { api } from "@/lib/api";
 import Avatar, { displayNameOf } from "./Avatar";
 import Logo from "./Logo";
@@ -17,7 +18,8 @@ import Logo from "./Logo";
 const LINKS = [
   { href: "/", labelKey: "nav.dashboard", icon: FiHome },
   { href: "/watch", labelKey: "nav.watch", icon: FiEye },
-  { href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar },
+  // Leaderboard nav entry exists only while the points system is on.
+  ...(POINTS_ENABLED ? [{ href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar }] : []),
   { href: "/rules", labelKey: "nav.rules", icon: FiBookOpen },
   { href: "/friends", labelKey: "nav.friends", icon: FiUsers },
   { href: "/tournaments", labelKey: "nav.tournaments", icon: FiAward },

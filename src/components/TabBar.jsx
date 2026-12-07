@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FiEye, FiHome, FiStar, FiUser, FiUsers } from "react-icons/fi";
+import { FiClock, FiEye, FiHome, FiStar, FiUser, FiUsers } from "react-icons/fi";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
+import { POINTS_ENABLED } from "@/lib/features";
 
 /**
  * Mobile bottom tab bar in the concept's style: five icon + label tabs
@@ -17,7 +18,12 @@ import { useT } from "@/lib/i18n";
 const TABS = [
   { href: "/", labelKey: "nav.dashboard", icon: FiHome },
   { href: "/watch", labelKey: "nav.watch", icon: FiEye },
-  { href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar },
+  // While the points system is off, the Leaderboard tab is replaced by
+  // History (the player's own past games — no rankings). Flipping
+  // POINTS_ENABLED back on restores the Leaderboard tab.
+  ...(POINTS_ENABLED
+    ? [{ href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar }]
+    : [{ href: "/history", labelKey: "nav.history", icon: FiClock }]),
   { href: "/friends", labelKey: "nav.friends", icon: FiUsers },
   { href: "/profile", labelKey: "nav.profile", icon: FiUser },
 ];

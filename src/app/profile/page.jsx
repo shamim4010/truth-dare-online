@@ -13,6 +13,7 @@ import Avatar, { displayNameOf } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
+import { POINTS_ENABLED } from "@/lib/features";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
@@ -142,38 +143,48 @@ function ProfileView() {
         </p>
         <p className="mt-1 text-xs text-muted">@{user.username} · {user.email || "Guest account"} · Joined {new Date(user.createdAt).toLocaleDateString()}</p>
 
-        <div className="mt-4 w-full max-w-sm">
-          <div className="flex justify-between text-xs font-bold">
-            <span className="text-white">Lv.{level}</span>
-            <span className="text-[#ff8ac2] tnum">{xpIntoLevel}%</span>
+        {/* XP / level bar — points-derived, hidden while points are off.
+            The stored XP and level are untouched. */}
+        {POINTS_ENABLED && (
+          <div className="mt-4 w-full max-w-sm">
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-white">Lv.{level}</span>
+              <span className="text-[#ff8ac2] tnum">{xpIntoLevel}%</span>
+            </div>
+            <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-black/40 border border-purple-400/20">
+              <div className="xp-fill h-full rounded-full transition-all duration-500" style={{ width: `${xpIntoLevel}%` }} />
+            </div>
+            <p className="mt-1 text-[11px] text-muted">{xpIntoLevel}/100 XP to level {level + 1}</p>
           </div>
-          <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-black/40 border border-purple-400/20">
-            <div className="xp-fill h-full rounded-full transition-all duration-500" style={{ width: `${xpIntoLevel}%` }} />
-          </div>
-          <p className="mt-1 text-[11px] text-muted">{xpIntoLevel}/100 XP to level {level + 1}</p>
-        </div>
+        )}
 
-        <div className="mt-5 grid w-full max-w-md grid-cols-3 gap-2.5">
-          <div className="home-stat home-stat--sm" data-accent="gold">
-            <span className="hs-ic" aria-hidden><FiAward size={15} /></span>
-            <span className="hs-value tnum">{stats.gamesWon || 0}</span>
-            <span className="hs-label">Wins</span>
-          </div>
+        <div className={`mt-5 grid w-full max-w-md gap-2.5 ${POINTS_ENABLED ? "grid-cols-3" : "grid-cols-1"}`}>
+          {POINTS_ENABLED && (
+            <div className="home-stat home-stat--sm" data-accent="gold">
+              <span className="hs-ic" aria-hidden><FiAward size={15} /></span>
+              <span className="hs-value tnum">{stats.gamesWon || 0}</span>
+              <span className="hs-label">Wins</span>
+            </div>
+          )}
           <div className="home-stat home-stat--sm" data-accent="cyan">
             <span className="hs-ic" aria-hidden><FiPlay size={15} /></span>
             <span className="hs-value tnum">{stats.gamesPlayed || 0}</span>
             <span className="hs-label">Games</span>
           </div>
-          <div className="home-stat home-stat--sm" data-accent="violet">
-            <span className="hs-ic" aria-hidden><FiStar size={15} /></span>
-            <span className="hs-value tnum">{xp}</span>
-            <span className="hs-label">XP</span>
-          </div>
+          {POINTS_ENABLED && (
+            <div className="home-stat home-stat--sm" data-accent="violet">
+              <span className="hs-ic" aria-hidden><FiStar size={15} /></span>
+              <span className="hs-value tnum">{xp}</span>
+              <span className="hs-label">XP</span>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {STAT_ROWS.map(([key, label, Icon]) => (
+        {/* Wins / Total Points / Coins rows are points-derived and hidden
+            while the points system is off; the rest stay. */}
+        {STAT_ROWS.filter(([key]) => POINTS_ENABLED || !["gamesWon", "totalScore", "coins"].includes(key)).map(([key, label, Icon]) => (
           <div key={key} className="card p-4">
             <p className="text-primary"><Icon size={20} /></p>
             <p className="tnum mt-2 text-xl font-bold text-white">{stats[key] || 0}</p>

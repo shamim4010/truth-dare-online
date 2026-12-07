@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   FiAward, FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiGlobe, FiLock, FiLogOut,
   FiHome, FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSettings, FiSkipForward, FiStar,
-  FiTarget, FiTrendingUp, FiUpload, FiUserPlus, FiUsers, FiVideo, FiX, FiXCircle, FiZap,
+  FiStopCircle, FiTarget, FiTrendingUp, FiUpload, FiUserPlus, FiUsers, FiVideo, FiX, FiXCircle, FiZap,
 } from "react-icons/fi";
 import { FaCrown } from "react-icons/fa";
 import AuthGuard from "@/components/AuthGuard";
@@ -18,7 +18,7 @@ import Bottle from "@/components/Bottle";
 import PlayingCard from "@/components/PlayingCard";
 import Confetti from "@/components/Confetti";
 import AwardPanel from "@/components/AwardPanel";
-import { TrophyIcon } from "@/app/leaderboard/page";
+import TrophyIcon from "@/components/TrophyIcon";
 import CardMeta from "@/components/CardMeta";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { playFx } from "@/lib/fx";
@@ -29,6 +29,7 @@ import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api";
+import { POINTS_ENABLED } from "@/lib/features";
 
 const REACTIONS = ["❤️", "😂", "😮", "👏", "🔥", "🎉"];
 
@@ -1090,8 +1091,9 @@ export default function RoomPage() {
             <p className="mt-1.5 text-sm text-muted">
               Room <span className="font-mono font-bold text-fuchsia-300">{room.code}</span> · {t(`mode.${room.settings.mode}`)}
               {room.settings.mode === "adult" && <span className="badge-18 ml-1.5 align-middle">18+</span>} ·{" "}
-              {room.settings.language === "bn" ? "বাংলা" : room.settings.language === "en" ? "English" : "BN + EN"} ·{" "}
-              {t("room.firstTo", { n: room.settings.winScore })}
+              {room.settings.language === "bn" ? "বাংলা" : room.settings.language === "en" ? "English" : "BN + EN"}
+              {/* The "first to N" target only exists while points are on. */}
+              {POINTS_ENABLED && <> · {t("room.firstTo", { n: room.settings.winScore })}</>}
               {(room.spectatorCount || 0) > 0 && <> · <FiEye size={13} className="inline align-[-2px]" /> {t("room.watchingCount", { n: room.spectatorCount })}</>}
             </p>
           </div>
@@ -1102,6 +1104,11 @@ export default function RoomPage() {
             g?.paused
               ? <button onClick={() => socket.emit("game:resume")} className="btn-invite flex-1 basis-24 px-2 text-[.82rem]"><FiPlay /> {t("room.resume")}</button>
               : <button onClick={() => socket.emit("game:pause")} className="btn-close-dark flex-1 basis-24 px-2 text-[.82rem]"><FiPause /> {t("room.pause")}</button>
+          )}
+          {/* Host ends the game manually — with points off this (or
+              closing the room) is how a game ends; there is no target. */}
+          {isHost && room.status === "playing" && (
+            <button onClick={() => socket.emit("game:end")} className="btn-close-dark flex-1 basis-24 px-2 text-[.82rem]"><FiStopCircle size={15} aria-hidden /> {t("room.endGame")}</button>
           )}
           {isHost && (
             <button onClick={() => setShowCloseConfirm(true)} className="btn-close-dark flex-1 basis-24 px-2 text-[.82rem]"><FiXCircle size={15} aria-hidden /> {t("room.closeRoom")}</button>
@@ -1198,8 +1205,8 @@ export default function RoomPage() {
                     max: room.settings.maxPlayers,
                     skip: room.settings.skipLimit,
                     timer: room.settings.turnTimerSec > 0 ? t("room.timerFrag", { sec: room.settings.turnTimerSec }) : "",
-                    win: room.settings.winScore,
                   })}
+                  {POINTS_ENABLED && t("room.lobbyWin", { win: room.settings.winScore })}
                 </p>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {players.map((p) => (
@@ -1349,11 +1356,14 @@ export default function RoomPage() {
                         <label className="label">{t("dash.skipLimit")}</label>
                         <NumberField min={0} max={10} value={settingsForm.skipLimit} onCommit={(n) => setSettingsForm((f) => ({ ...f, skipLimit: n }))} />
                       </div>
-                      <div>
-                        <label className="label">{t("dash.pointsToWin")}</label>
-                        <CustomSelect value={settingsForm.winScore} onChange={(v) => setSettingsForm((f) => ({ ...f, winScore: v }))}
-                          options={[25, 50, 75, 100].map((n) => ({ value: n, label: String(n) }))} />
-                      </div>
+                      {/* Points-to-win only exists while points are on. */}
+                      {POINTS_ENABLED && (
+                        <div>
+                          <label className="label">{t("dash.pointsToWin")}</label>
+                          <CustomSelect value={settingsForm.winScore} onChange={(v) => setSettingsForm((f) => ({ ...f, winScore: v }))}
+                            options={[25, 50, 75, 100].map((n) => ({ value: n, label: String(n) }))} />
+                        </div>
+                      )}
                     </div>
                     {settingsForm.mode === "custom" && (
                       <div className="mt-4">
@@ -1802,7 +1812,17 @@ export default function RoomPage() {
 
                 {phase === "roundEnd" && (
                   <div className="mx-auto max-w-lg text-center">
-                    <AwardPanel award={g.lastAward} />
+                    {/* Points on: the award breakdown panel. Points off: a
+                        plain friendly result line — no numbers at all. */}
+                    {POINTS_ENABLED ? (
+                      <AwardPanel award={g.lastAward} />
+                    ) : g.lastAward ? (
+                      <p className="mb-3 text-lg font-bold">
+                        {g.lastAward.outcome === "completed"
+                          ? t("room.roundAccepted", { name: displayNameOf(g.lastAward) })
+                          : t("room.roundSkipped", { name: displayNameOf(g.lastAward) })}
+                      </p>
+                    ) : null}
                     {g.lastAnswer && (
                       <div className="rounded-2xl bg-secondary/10 p-4">
                         <p className="text-sm text-muted">{t("room.answeredLabel", { name: displayNameOf(g.lastAnswer) })}</p>
@@ -1827,17 +1847,22 @@ export default function RoomPage() {
               <div className="text-center">
                 <Confetti />
                 <div className="winner-panel">
-                  <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="winner-trophy">
-                    <TrophyIcon size={52} />
-                  </motion.div>
+                  {POINTS_ENABLED && (
+                    <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="winner-trophy">
+                      <TrophyIcon size={52} />
+                    </motion.div>
+                  )}
                   <h2 className="winner-title">
-                    {summary?.winnerId
-                      ? (iWon
-                        ? t("room.youWin")
-                        : t("room.wins", { name: nameOf(players.find((p) => p.userId === summary.winnerId)) || "Someone" }))
-                      : t("room.gameOver")}
+                    {/* Points off: no winner — just a friendly goodbye. */}
+                    {!POINTS_ENABLED
+                      ? t("room.gameOverThanks")
+                      : summary?.winnerId
+                        ? (iWon
+                          ? t("room.youWin")
+                          : t("room.wins", { name: nameOf(players.find((p) => p.userId === summary.winnerId)) || "Someone" }))
+                        : t("room.gameOver")}
                   </h2>
-                  {winnerRow && (
+                  {POINTS_ENABLED && winnerRow && (
                     <div className="winner-bonuses">
                       <span className="winner-bonus"><FiStar size={14} aria-hidden /> {winnerRow.score} {t("room.pts")}</span>
                       <span className="winner-bonus"><FiMessageCircle size={14} aria-hidden /> {winnerRow.truths} {t("room.truth")}</span>
@@ -1846,12 +1871,12 @@ export default function RoomPage() {
                   )}
                 </div>
                 <div className="mx-auto mt-5 max-w-md space-y-2 text-left">
-                  {(summary?.summary || [...active].sort((a, b) => b.score - a.score)).map((s, i) => (
+                  {(summary?.summary || (POINTS_ENABLED ? [...active].sort((a, b) => b.score - a.score) : active)).map((s, i) => (
                     <div key={s.userId} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-2">
-                      <span className="w-6 font-bold text-muted">#{i + 1}</span>
+                      {POINTS_ENABLED && <span className="w-6 font-bold text-muted">#{i + 1}</span>}
                       <span className="font-semibold">{displayNameOf(s)}</span>
                       <span className="tnum ml-auto text-sm text-muted">
-                        <FiMessageCircle size={12} className="inline align-[-2px]" /> {s.truths} · <FiZap size={12} className="inline align-[-2px]" /> {s.dares} · <FiSkipForward size={12} className="inline align-[-2px]" /> {s.skips} · <b className="text-white">{s.score} {t("room.pts")}</b>
+                        <FiMessageCircle size={12} className="inline align-[-2px]" /> {s.truths} · <FiZap size={12} className="inline align-[-2px]" /> {s.dares} · <FiSkipForward size={12} className="inline align-[-2px]" /> {s.skips}{POINTS_ENABLED && <> · <b className="text-white">{s.score} {t("room.pts")}</b></>}
                       </span>
                     </div>
                   ))}
@@ -1931,16 +1956,21 @@ export default function RoomPage() {
               </div>
             )}
             <motion.div layout className="mt-4 space-y-2">
-              {[...active].sort((a, b) => b.score - a.score).map((p, rank) => (
+              {/* Points on: ranked by score. Points off: plain player
+                  list in seat order — names, status and turn/dealer
+                  markers only, no ranks, bars or numbers. */}
+              {(POINTS_ENABLED ? [...active].sort((a, b) => b.score - a.score) : active).map((p, rank) => (
                 <motion.div
                   layout
                   transition={{ type: "spring", stiffness: 380, damping: 34 }}
                   key={p.userId}
-                  className={`score-row ${rank === 0 && p.score > 0 ? "is-leader" : ""} ${p.userId === g?.currentPlayerId ? "is-turn" : ""}`}
+                  className={`score-row ${POINTS_ENABLED && rank === 0 && p.score > 0 ? "is-leader" : ""} ${p.userId === g?.currentPlayerId ? "is-turn" : ""}`}
                 >
-                  <span className={`tnum w-5 text-center text-xs font-bold ${rank === 0 && p.score > 0 ? "text-primary" : "text-muted"}`}>
-                    {rank + 1}
-                  </span>
+                  {POINTS_ENABLED && (
+                    <span className={`tnum w-5 text-center text-xs font-bold ${rank === 0 && p.score > 0 ? "text-primary" : "text-muted"}`}>
+                      {rank + 1}
+                    </span>
+                  )}
                   <span className="relative shrink-0">
                     <Avatar user={p} size={30} />
                     {p.connected && (
@@ -1955,15 +1985,18 @@ export default function RoomPage() {
                   {p.waiting && (
                     <span className="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">{t("room.waitingTag")}</span>
                   )}
-                  <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
-                    <motion.div
-                      className="h-full rounded-full bg-primary"
-                      initial={false}
-                      animate={{ width: `${Math.min(100, (p.score / room.settings.winScore) * 100)}%` }}
-                      transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                    />
-                  </div>
-                  {(p.streak || 0) >= 2 && (
+                  {!POINTS_ENABLED && <span className="flex-1" aria-hidden />}
+                  {POINTS_ENABLED && (
+                    <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                      <motion.div
+                        className="h-full rounded-full bg-primary"
+                        initial={false}
+                        animate={{ width: `${Math.min(100, (p.score / room.settings.winScore) * 100)}%` }}
+                        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                      />
+                    </div>
+                  )}
+                  {POINTS_ENABLED && (p.streak || 0) >= 2 && (
                     <motion.span
                       key={p.streak}
                       initial={{ scale: 0.6, opacity: 0 }}
@@ -1974,9 +2007,11 @@ export default function RoomPage() {
                       <FiZap size={11} />{p.streak}
                     </motion.span>
                   )}
-                  <span className="w-[4.5rem] text-right text-sm font-bold">
-                    <AnimatedNumber value={p.score} /> <span className="text-xs font-medium text-muted">{t("room.pts")}</span> <span aria-hidden>⭐</span>
-                  </span>
+                  {POINTS_ENABLED && (
+                    <span className="w-[4.5rem] text-right text-sm font-bold">
+                      <AnimatedNumber value={p.score} /> <span className="text-xs font-medium text-muted">{t("room.pts")}</span> <span aria-hidden>⭐</span>
+                    </span>
+                  )}
                   {isHost && p.userId !== me.id && (
                     <button className="btn-ghost px-2 py-1 text-xs" title={t("room.makeHost")}
                       onClick={() => socket.emit("room:transfer-host", { userId: p.userId })}>

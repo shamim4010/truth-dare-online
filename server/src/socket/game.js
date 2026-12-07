@@ -6,6 +6,14 @@ const { recordGameResults } = require("../services/progression");
 const { saveRoomMessage } = require("./chat");
 const { generateCard } = require("../services/generator");
 const { awardForAccept, awardForSkip, computeTitles } = require("../services/scoring");
+const config = require("../config");
+
+// Points master switch (config.pointsEnabled, env POINTS_ENABLED). While
+// OFF: accepts award nothing, skips deduct nothing, no score ever reaches
+// winScore (games never end by points and have no winner), and no XP /
+// coins / win stats accrue at game end. The scoring module itself is
+// untouched — flipping the env var restores V3 scoring exactly.
+const POINTS_ENABLED = config.pointsEnabled;
 
 const PROOF_TYPES = ["photo", "video", "voice"];
 // Max base64 data-URL lengths per proof type (chars ≈ bytes of payload).
@@ -82,9 +90,13 @@ function reviewerId(room) {
  *   the answer medium (text / photo / video / voice / any) the answerer
  *   must respond with -> selected player sees a loading card meanwhile ->
  *   the answerer submits in that medium -> the submission goes to a REVIEW
- *   board: the dealer (host as fallback) Accepts (points: see services/scoring.js) or Rejects (বাতিল —
- *   submission cleared, same card must be answered again)
- *   -> Skip = -2 first / -5 later (configurable limit) -> first to winScore wins.
+ *   board: the dealer (host as fallback) Accepts or Rejects (বাতিল —
+ *   submission cleared, same card must be answered again).
+ *   POINTS (currently OFF — see POINTS_ENABLED above): with points on,
+ *   Accept scores via services/scoring.js, Skip = -2 first / -5 later
+ *   (configurable limit), first to winScore wins. With points off an
+ *   Accept simply closes the turn, skips cost nothing, and the game
+ *   runs until the host ends it, closes the room, or returns to lobby.
  *
  * Every transition is validated here on the server; clients only send
  * intents. Scores/turns are never trusted from the client.
@@ -876,8 +888,11 @@ async function completeTurn(io, room, { outcome, points = 0, award = null, answe
   clearTimeout(g.timerHandle);
   if (g.previews) g.previews.clear();
   const player = room.players.get(g.currentPlayerId);
-  const finalPoints = award ? award.points : points;
-  const breakdown = award ? award.breakdown : [];
+  // Points off: every award collapses to zero with an empty breakdown —
+  // the turn still closes, streaks/truths/dares bookkeeping below is
+  // unchanged, but no score moves and nothing is shown as points.
+  const finalPoints = POINTS_ENABLED && award ? award.points : 0;
+  const breakdown = POINTS_ENABLED && award ? award.breakdown : [];
   if (player) {
     if (outcome === "completed") {
       if (g.card?.type === "truth") player.truths = (player.truths || 0) + 1;
@@ -913,7 +928,10 @@ async function completeTurn(io, room, { outcome, points = 0, award = null, answe
   // the updated scores + lastAward, so a second full room:update in the same
   // tick would only make every client render twice per completed turn.
 
-  if (player && (player.score || 0) >= room.settings.winScore) {
+  // Win-by-points only exists while the points system is on. With it off
+  // a game has no winner and never ends by score — it runs until the
+  // host ends it (game:end), closes the room, or returns to the lobby.
+  if (POINTS_ENABLED && player && (player.score || 0) >= room.settings.winScore) {
     return endGame(io, room, player.userId, "finished");
   }
   g.phase = "roundEnd";
@@ -1056,16 +1074,24 @@ async function reviewSubmission(io, room, user, socket, accept) {
     return;
   }
   const sub = g.submission;
-  const award = awardForAccept({
-    card: g.card,
-    player: answerer || { score: 0, streak: 0 },
-    players: rotationPlayers(room),
-    turnTimerSec: room.settings.turnTimerSec || 0,
-    answerStartedAt: g.answerStartedAt,
-    submittedAt: sub.at || Date.now(),
-  });
-  const bonusNote = award.breakdown.length > 1 ? " with bonuses" : "";
-  void feed(io, room, `✅ ${reviewerName} accepted ${answererName}'s ${sub.kind === "answer" ? "answer" : "proof"} (+${award.points} points${bonusNote}).`);
+  // Points off: the dealer's Accept simply accepts — no award is computed
+  // and the feed line carries no points.
+  const award = POINTS_ENABLED
+    ? awardForAccept({
+        card: g.card,
+        player: answerer || { score: 0, streak: 0 },
+        players: rotationPlayers(room),
+        turnTimerSec: room.settings.turnTimerSec || 0,
+        answerStartedAt: g.answerStartedAt,
+        submittedAt: sub.at || Date.now(),
+      })
+    : null;
+  if (POINTS_ENABLED && award) {
+    const bonusNote = award.breakdown.length > 1 ? " with bonuses" : "";
+    void feed(io, room, `✅ ${reviewerName} accepted ${answererName}'s ${sub.kind === "answer" ? "answer" : "proof"} (+${award.points} points${bonusNote}).`);
+  } else {
+    void feed(io, room, `✅ ${reviewerName} accepted ${answererName}'s ${sub.kind === "answer" ? "answer" : "proof"}.`);
+  }
   if (sub.kind === "answer") {
     await completeTurn(io, room, { outcome: "completed", award, answer: sub.text });
   } else {
@@ -1095,7 +1121,8 @@ async function skipTurn(io, room, user, socket, { forced = false } = {}) {
     }
     player.skipsUsed = (player.skipsUsed || 0) + 1;
   }
-  await completeTurn(io, room, { outcome: "skipped", award: awardForSkip({ player, forced }) });
+  // Points off: a skip costs nothing (the skip LIMIT still applies).
+  await completeTurn(io, room, { outcome: "skipped", award: POINTS_ENABLED ? awardForSkip({ player, forced }) : null });
 }
 
 // ---------------- end / pause ----------------
@@ -1106,13 +1133,15 @@ async function endGame(io, room, winnerId, status = "finished") {
   clearTimeout(g.timerHandle);
   // The match is over — nobody stays in the waiting state.
   for (const p of room.players.values()) p.waiting = false;
-  g.winnerId = winnerId;
+  // Points off: there is never a winner, whatever path ended the game.
+  const effectiveWinnerId = POINTS_ENABLED ? winnerId : null;
+  g.winnerId = effectiveWinnerId;
   g.phase = "summary";
   room.status = "finished";
   const players = activePlayers(room);
   try {
     await db.collections.sessions.update(g.sessionId, {
-      status, winnerId: winnerId || "", endedAt: Date.now(),
+      status, winnerId: effectiveWinnerId || "", endedAt: Date.now(),
     });
     for (const p of players) {
       await db.collections.scores.create({
@@ -1123,10 +1152,13 @@ async function endGame(io, room, winnerId, status = "finished") {
         truths: p.truths || 0,
         dares: p.dares || 0,
         skips: p.skipsUsed || 0,
-        won: p.userId === winnerId,
+        won: p.userId === effectiveWinnerId,
       });
     }
-    if (status === "finished") {
+    // Progression (XP / coins / wins / achievements) only accrues while
+    // the points system is on; the session + per-player rows above are
+    // still written either way, so history keeps working.
+    if (POINTS_ENABLED && status === "finished") {
       await recordGameResults(
         players.map((p) => ({
           userId: p.userId,
@@ -1134,7 +1166,7 @@ async function endGame(io, room, winnerId, status = "finished") {
           truths: p.truths || 0,
           dares: p.dares || 0,
           skips: p.skipsUsed || 0,
-          won: p.userId === winnerId,
+          won: p.userId === effectiveWinnerId,
           playerCount: players.length,
         }))
       );
@@ -1144,7 +1176,7 @@ async function endGame(io, room, winnerId, status = "finished") {
   }
   emitRoom(io, room);
   io.to(room.code).emit("game:ended", {
-    winnerId,
+    winnerId: effectiveWinnerId,
     summary: players
       .map((p) => ({
         userId: p.userId, username: p.username, displayName: p.displayName || "", score: p.score || 0,
@@ -1152,9 +1184,29 @@ async function endGame(io, room, winnerId, status = "finished") {
         bestStreak: p.bestStreak || 0,
       }))
       .sort((a, b) => b.score - a.score),
-    titles: computeTitles(players),
+    titles: POINTS_ENABLED ? computeTitles(players) : [],
     history: g.history,
   });
+}
+
+/**
+ * Host ends the game manually (game:end). With points ON the current top
+ * scorer is crowned, exactly like a points finish; with points OFF the
+ * game simply ends — no winner — and everyone lands on the friendly
+ * summary screen. This is the normal way a points-off game ends, besides
+ * the host closing the room or returning to the lobby.
+ */
+async function endGameByHost(io, room, user, socket) {
+  const g = room.game;
+  if (!g || room.status !== "playing") return fail(socket, "No game is running.");
+  if (room.hostId !== user.id) return fail(socket, "Only the host can end the game.");
+  let winnerId = null;
+  if (POINTS_ENABLED) {
+    const top = activePlayers(room).slice().sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+    winnerId = top ? top.userId : null;
+  }
+  void feed(io, room, "🏁 The host ended the game. Thanks for playing!");
+  await endGame(io, room, winnerId, "finished");
 }
 
 function backToLobby(io, room, user, socket) {
@@ -1191,7 +1243,7 @@ module.exports = {
   ALL_CATEGORIES, MODE_CATEGORIES, emitRoom, activePlayers, rotationPlayers,
   startGame, doSpin, requestSpin, chooseType,
   previewRandom, sendCard, dealCustom, submitAnswer, submitProof,
-  reviewSubmission, reviewerId, skipTurn, endGame, reportCard, REPORT_REASONS,
+  reviewSubmission, reviewerId, skipTurn, endGame, endGameByHost, reportCard, REPORT_REASONS,
   backToLobby, setPaused, onCurrentPlayerGone, onDealerGone,
   seatAngleDeg, dealerSeatIndex, dealerCandidates, selectDealerId,
   fail,
