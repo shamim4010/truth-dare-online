@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const { db } = require("../data");
-const { newId, filterProfanity } = require("../utils");
+const { newId, filterProfanity, ackFn } = require("../utils");
 const runtime = require("./runtime");
 const { recordGameResults } = require("../services/progression");
 const { saveRoomMessage } = require("./chat");
@@ -868,7 +868,7 @@ function registerReportable(room) {
  * reported it, and a snapshot of the room's configuration.
  */
 async function reportCard(io, room, user, socket, payload = {}, ack) {
-  const reply = typeof ack === "function" ? ack : () => {};
+  const reply = ackFn(ack);
   const g = room.game;
   if (!g || !g.cardReports) {
     fail(socket, "There is no card to report.");
@@ -945,7 +945,7 @@ async function reportCard(io, room, user, socket, payload = {}, ack) {
  * reports, minus the card context.
  */
 async function reportPlayer(io, room, user, socket, payload = {}, ack) {
-  const reply = typeof ack === "function" ? ack : () => {};
+  const reply = ackFn(ack);
   const me = room.players.get(user.id);
   if (!me || me.spectator) {
     fail(socket, "Only players in the room can report.");

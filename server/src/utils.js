@@ -50,6 +50,34 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * Normalise a Socket.IO acknowledgement callback: handlers can always call
+ * the result, whether or not the client actually passed an ack. (Socket
+ * handlers used to inline `typeof ack === "function" ? ack : () => {}`
+ * at every call site.)
+ */
+function ackFn(ack) {
+  return typeof ack === "function" ? ack : () => {};
+}
+
+/**
+ * Fixed-window rate limiter factory. Each limiter instance keeps its own
+ * per-user timestamp buckets (the chat limiter and the room-join limiter
+ * used to be two hand-copied implementations of this same algorithm).
+ * The returned function records the hit and reports whether the user is
+ * now OVER the limit.
+ */
+function makeRateLimiter(limit, windowMs) {
+  const buckets = new Map(); // userId -> number[] timestamps
+  return function rateLimited(userId) {
+    const now = Date.now();
+    const arr = (buckets.get(userId) || []).filter((t) => now - t < windowMs);
+    arr.push(now);
+    buckets.set(userId, arr);
+    return arr.length > limit;
+  };
+}
+
 function getField(doc, key) {
   if (!key.includes(".")) return doc[key];
   return key.split(".").reduce((acc, part) => (acc == null ? acc : acc[part]), doc);
@@ -182,4 +210,5 @@ function wrapRouter(router) {
 module.exports = {
   newId, roomCode, randomColor, filterProfanity, containsProfanity, escapeRegex,
   matches, sortDocs, publicUser, privateUser, getField, asyncHandler, wrapRouter,
+  ackFn, makeRateLimiter,
 };

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  FiAward, FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiGlobe, FiLock, FiLogOut,
+  FiCamera, FiCheck, FiClock, FiCopy, FiEye, FiFlag, FiGlobe, FiLock, FiLogOut,
   FiHome, FiMessageCircle, FiMic, FiPause, FiPlay, FiRotateCw, FiSend, FiSettings, FiSkipForward, FiStar,
   FiStopCircle, FiTarget, FiTrendingUp, FiUpload, FiUserPlus, FiUsers, FiVideo, FiX, FiXCircle, FiZap,
 } from "react-icons/fi";

@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 const config = require("../config");
 const { db } = require("../data");
-const { newId, roomCode, filterProfanity } = require("../utils");
+const { newId, roomCode, filterProfanity, ackFn, makeRateLimiter } = require("../utils");
 const runtime = require("./runtime");
 const game = require("./game");
 const { registerChat, roomHistory, saveRoomMessage } = require("./chat");
@@ -15,8 +15,7 @@ const { notify } = require("../services/progression");
  * expires is the seat released through the normal leave path. The env
  * override exists so tests can shorten the window; production uses 3 min.
  */
-const RECONNECT_GRACE_MS =
-  parseInt(process.env.RECONNECT_GRACE_MS || "", 10) || 3 * 60 * 1000;
+const RECONNECT_GRACE_MS = config.reconnectGraceMs;
 
 /**
  * ROOM PRESENCE (flapping fix): presence is tracked per (room, user) as
@@ -36,8 +35,7 @@ const RECONNECT_GRACE_MS =
  * on it. Only a confirmed offline runs the transition, and the
  * 3-minute seat grace above starts from there, unchanged.
  */
-const PRESENCE_DEBOUNCE_MS =
-  parseInt(process.env.PRESENCE_OFFLINE_DEBOUNCE_MS || "", 10) || 3000;
+const PRESENCE_DEBOUNCE_MS = config.presenceOfflineDebounceMs;
 
 const roomSockets = new Map(); // `${code}:${userId}` -> Set<socketId>
 const offlineTimers = new Map(); // `${code}:${userId}` -> timeout handle
@@ -199,14 +197,9 @@ function applyReconnectState(room, userId, wasOffline) {
   // their review as the dealer) is still live — restore normally.
 }
 
-const joinRateBuckets = new Map();
-function roomJoinRateLimited(userId, limit = 8, windowMs = 60_000) {
-  const now = Date.now();
-  const recent = (joinRateBuckets.get(userId) || []).filter((time) => now - time < windowMs);
-  recent.push(now);
-  joinRateBuckets.set(userId, recent);
-  return recent.length > limit;
-}
+// Room create/join limit: 8 per minute per user (shared limiter factory
+// in utils.js — the chat limiter in chat.js uses the same one).
+const roomJoinRateLimited = makeRateLimiter(8, 60_000);
 
 const DEFAULT_SETTINGS = {
   maxPlayers: 8,
@@ -240,7 +233,7 @@ function sanitizeSettings(input = {}) {
   // unparseable value gets the configured default.
   const skipLimitRaw = parseInt(s.skipLimit, 10);
   s.skipLimit = Math.min(10, Math.max(0, Number.isNaN(skipLimitRaw) ? config.defaultSkipLimit : skipLimitRaw));
-  s.winScore = [25, 50, 75, 100].includes(parseInt(s.winScore, 10)) ? parseInt(s.winScore, 10) : 50;
+  s.winScore = [25, 50, 75, 100].includes(parseInt(s.winScore, 10)) ? parseInt(s.winScore, 10) : config.winScore;
   s.isPublic = s.isPublic !== false;
   return s;
 }
@@ -489,7 +482,7 @@ function registerSocketHandlers(io) {
 
     // ---------- rooms ----------
     socket.on("room:create", async ({ name, password, settings } = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       if (password && Buffer.byteLength(String(password), "utf8") > 72) {
         return reply({ ok: false, error: "Room password must be 72 bytes or fewer." });
       }
@@ -596,7 +589,7 @@ function registerSocketHandlers(io) {
     });
 
     socket.on("room:join", async ({ code, password } = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       if (roomJoinRateLimited(user.id)) {
         return reply({ ok: false, error: "Too many room join attempts. Please wait a minute." });
       }
@@ -773,7 +766,7 @@ function registerSocketHandlers(io) {
 
     // ---------- host closes the whole room for everyone ----------
     socket.on("room:close", async (_payload, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       const room = runtime.getRoom(socket.data.roomCode);
       if (!room) return reply({ ok: false, error: "Room not found." });
       if (room.hostId !== user.id) {
@@ -785,7 +778,7 @@ function registerSocketHandlers(io) {
 
     // ---------- watch a room as a spectator (no player seat) ----------
     socket.on("room:watch", async ({ code, password } = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       if (roomJoinRateLimited(user.id)) {
         return reply({ ok: false, error: "Too many room join attempts. Please wait a minute." });
       }
@@ -886,7 +879,7 @@ function registerSocketHandlers(io) {
     // involved in this flow (a password still gates direct room:join
     // entries, as before).
     socket.on("room:request-join", async (_payload, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       if (roomJoinRateLimited(user.id)) {
         return reply({ ok: false, error: "Too many room join attempts. Please wait a minute." });
       }
@@ -942,7 +935,7 @@ function registerSocketHandlers(io) {
 
     // ---------- host accepts / declines a spectator's join request ----------
     socket.on("room:join-decision", async ({ userId: targetId, accept } = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       const room = runtime.getRoom(socket.data.roomCode);
       if (!room) return reply({ ok: false, error: "Room not found." });
       if (room.hostId !== user.id) {
@@ -1119,7 +1112,7 @@ function registerSocketHandlers(io) {
     // string = set a new one; "" = clear it (Public rooms only — the
     // private check below rejects a password-less private room).
     socket.on("room:update-settings", async (payload = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       const room = runtime.getRoom(socket.data.roomCode);
       if (!room) return reply({ ok: false, error: "Room not found." });
       if (room.hostId !== user.id) {
@@ -1196,7 +1189,7 @@ function registerSocketHandlers(io) {
     // it); a user with a pending mid-game join request gets their
     // pending state back so their waiting UI survives a reload too.
     socket.on("room:sync", async ({ code } = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       const room = runtime.getRoom(code || socket.data.roomCode);
       if (!room) return reply({ ok: false, error: "Room not found." });
       const me = room.players.get(user.id);
@@ -1284,7 +1277,7 @@ function registerSocketHandlers(io) {
     // not actually friends). The ack lets the client report honestly;
     // older clients that pass no ack are unaffected.
     socket.on("friend:invite", async ({ toUserId, roomCode: code } = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       const room = runtime.getRoom(code || socket.data.roomCode);
       if (!room || !room.players.has(user.id)) {
         return reply({ ok: false, error: "You are not in a room right now." });
@@ -1348,7 +1341,7 @@ function registerSocketHandlers(io) {
   rtc.on("connection", (socket) => {
     shieldSocketHandlers(socket, "rtc");
     socket.on("rtc:join", ({ roomCode } = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       const room = runtime.getRoom(roomCode);
       const member = room ? room.players.get(socket.user.id) : null;
       if (!room || !member || member.spectator) {
@@ -1364,7 +1357,7 @@ function registerSocketHandlers(io) {
     });
 
     socket.on("rtc:signal", async ({ toUserId, data } = {}, ack) => {
-      const reply = typeof ack === "function" ? ack : () => {};
+      const reply = ackFn(ack);
       const code = socket.data.roomCode;
       const room = code ? runtime.getRoom(code) : null;
       const recipientId = String(toUserId || "");

@@ -1,5 +1,5 @@
 const { db } = require("../data");
-const { newId, filterProfanity } = require("../utils");
+const { newId, filterProfanity, makeRateLimiter } = require("../utils");
 const runtime = require("./runtime");
 const config = require("../config");
 
@@ -11,16 +11,11 @@ const config = require("../config");
  * - emoji reactions on messages, typing indicators, timestamps
  */
 
-const rateBuckets = new Map(); // userId -> number[] timestamps
 const typingStates = new Map(); // `${roomCode}:${userId}` -> boolean (last relayed typing state)
 
-function rateLimited(userId, limit = 6, windowMs = 5000) {
-  const now = Date.now();
-  const arr = (rateBuckets.get(userId) || []).filter((t) => now - t < windowMs);
-  arr.push(now);
-  rateBuckets.set(userId, arr);
-  return arr.length > limit;
-}
+// Chat send limit: 6 messages per 5 s per user (shared limiter factory in
+// utils.js — the room-join limiter in socket/index.js uses the same one).
+const rateLimited = makeRateLimiter(6, 5000);
 
 function messageView(m) {
   return {

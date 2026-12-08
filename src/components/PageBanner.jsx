@@ -1,16 +1,7 @@
-/**
- * PageBanner — the per-screen anime artwork strip.
- * Renders the screen's anime art (from anime-art.css variables) as a
- * rounded, neon-bordered banner at the top of a page. Purely decorative:
- * the page keeps its own title and content below/overlapping it.
- * `art` picks the scene: watch | leaderboard | friends | profile | cozy | hero.
- * `overlap` pulls the following content up over the banner's lower edge.
- */
-export default function PageBanner({ art, overlap = false }) {
-  return (
-    <div
-      aria-hidden
-      className={`page-banner page-banner--${art}${overlap ? " page-banner--overlap" : ""}`}
-    />
-  );
-}
+// REMOVED (2026-12-08): the per-screen anime banner was retired together
+// with the per-screen anime artwork (user's order, 2026-12-07) — no page
+// imports this component and its .page-banner classes exist in no
+// stylesheet. This file remains as an inert stub only because the deploy
+// pipeline ships text files and cannot delete files; it is imported
+// nowhere and can be deleted in any binary-capable sync.
+export default function RemovedPageBannerStub() { return null; }

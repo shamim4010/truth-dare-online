@@ -47,6 +47,11 @@ const config = {
   // full V3 scoring system with no migration.
   pointsEnabled: String(process.env.POINTS_ENABLED || "").toLowerCase() === "true",
   defaultSkipLimit: parseInt(process.env.DEFAULT_SKIP_LIMIT || "3", 10),
+  // Socket presence tuning (socket/index.js): how long a dropped player's
+  // seat is held for a reconnect, and how long the last-socket-gone signal
+  // is debounced before the player is treated as offline.
+  reconnectGraceMs: parseInt(process.env.RECONNECT_GRACE_MS || "", 10) || 3 * 60 * 1000,
+  presenceOfflineDebounceMs: parseInt(process.env.PRESENCE_OFFLINE_DEBOUNCE_MS || "", 10) || 3000,
 };
 
 config.googleEnabled = Boolean(config.google.clientId && config.google.clientSecret);

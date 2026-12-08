@@ -32,7 +32,6 @@ const COLLECTIONS = {
   roomRecords: models.RoomRecord,
   roomMembers: models.RoomMember,
   messages: models.Message,
-  conversations: models.Conversation,
   sessions: models.GameSession,
   turns: models.GameTurn,
   truthQuestions: models.TruthQuestion,

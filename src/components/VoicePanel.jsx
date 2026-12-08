@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { FiMic, FiMicOff, FiPhoneOff, FiVideo, FiVideoOff } from "react-icons/fi";
 import { getToken } from "@/lib/api";
+import { SOCKET_URL } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 
 /**
@@ -14,7 +15,7 @@ import { useStore } from "@/lib/store";
  * Joining is explicit and permission-gated: nothing is captured until the
  * user clicks "Join Voice" and grants browser permission.
  */
-const RTC_URL = (process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000") + "/rtc";
+const RTC_URL = SOCKET_URL + "/rtc";
 const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
 // Memoised: props are primitives, so room-page re-renders no longer

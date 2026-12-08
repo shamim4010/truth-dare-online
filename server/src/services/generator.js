@@ -860,20 +860,4 @@ function generateCard(opts) {
   return dupFallback;
 }
 
-/** Rough count of distinct cards the generator can produce (for docs/admin). */
-function estimateVariety() {
-  const n = (a) => a.length;
-  const c2 = (k) => (k * (k - 1)) / 2;
-  const c3 = (k) => (k * (k - 1) * (k - 2)) / 6;
-  return Math.round(
-    c2(n(WYR)) +
-    RANK_THEMES.reduce((s, t) => s + c3(n(t.items)), 0) +
-    n(RATE_TRAITS) * 3 + n(SCENARIOS) + n(SUPERLATIVE_TRUTHS) + 6 + n(MOST_LIKELY) + n(HOT_TAKES) +
-    c3(n(DATE_IDEAS)) + c3(n(RELATIONSHIP_VALUES)) + n(STORY_ADJ) * n(STORY_SETTINGS) +
-    n(SCENES) * 3 + n(SENTENCES) * n(CHARACTERS) + n(PRODUCTS) * 2 + n(LIST_THINGS) +
-    n(DRAW_THINGS) + n(TWISTERS) * 2 + 4 + n(MIMICS) + c3(n(STORY_WORDS)) * 2 +
-    n(NONSENSE_WORDS) + n(PHOTO_PROMPTS) + n(BELOVED) + n(DEEP_TRUTHS) + n(MEAL_STYLES) + 12
-  );
-}
-
-module.exports = { generateCard, estimateVariety, FAMILIES, ADULT_FAMILIES, TWIST_BONUS, MAX_LEN };
+module.exports = { generateCard, FAMILIES, ADULT_FAMILIES, TWIST_BONUS, MAX_LEN };

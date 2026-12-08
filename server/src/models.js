@@ -136,11 +136,6 @@ const Message = define("Message", {
   deleted: { type: Boolean, default: false },
 }, [{ roomCode: 1, createdAt: 1 }, { conversationId: 1, createdAt: 1 }]);
 
-const Conversation = define("Conversation", {
-  participantIds: { type: [String], default: [] },
-  lastMessageAt: { type: Number, default: 0 },
-}, [{ participantIds: 1 }]);
-
 const GameSession = define("GameSession", {
   roomCode: { type: String, required: true },
   mode: { type: String, default: "classic" },
@@ -288,7 +283,7 @@ const TournamentParticipant = define("TournamentParticipant", {
 
 module.exports = {
   User, Guest, Profile, Friendship, Block, RoomRecord, RoomMember, Message,
-  Conversation, GameSession, GameTurn, TruthQuestion, DareChallenge,
+  GameSession, GameTurn, TruthQuestion, DareChallenge,
   CommunityCard,
   PlayerScore, AchievementDef, UserAchievement, Notification, Report,
   Tournament, TournamentParticipant,

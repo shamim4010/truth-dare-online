@@ -8,11 +8,18 @@ dashboard.
 
 > **Plain JavaScript throughout** (no TypeScript), by design.
 
+> **Current state:** the points / leaderboard system described below is
+> implemented but **temporarily OFF** (since 2026-12-07) — no points are
+> awarded, no game ends by score, and the host ends the game with
+> End Game. It is switched by `POINTS_ENABLED` on the server plus
+> `POINTS_ENABLED` in the client's `src/lib/features.js`; all stored
+> scores/XP/coins are untouched while it is off.
+
 ---
 
 ## 1. Gameplay (server-authoritative)
 
-1. The host creates a room (public/private, optional password, 2–20 players)
+1. The host creates a room (public/private, optional password, 2–12 players)
    and shares the 6-letter code or invite link.
 2. Players join, tap **Ready**, and the host starts the game.
 3. A **bottle spin** picks a player — the *server* picks; clients animate.
