@@ -215,6 +215,7 @@ export const bn = {
   "auth.emailOrUsername": "ইমেইল অথবা ইউজারনেম",
   "auth.emailOrUsernamePlaceholder": "you@example.com অথবা cool_player",
   "auth.emailTaken": "এই ইমেইল দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট আছে।",
+  "auth.emailNotRegistered": "এই ইমেইলটি রেজিস্টার করা নেই।",
   "auth.invalidCredentials": "ইমেইল, ইউজারনেম অথবা পাসওয়ার্ড ভুল।",
   "auth.password": "পাসওয়ার্ড",
   "auth.loginBtn": "লগ ইন",

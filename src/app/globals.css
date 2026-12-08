@@ -86,6 +86,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .input option { background: #241432; color: #fff; }
 .label { @apply mb-2 block text-sm font-semibold; color: #d8cbe6; }
 
+/* Inline form error state (e.g. unregistered email on forgot-password) */
+.input.input-error { border-color: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.16); }
+.input.input-error:focus { border-color: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.24); }
+
+/* Short shake used to flag a rejected form (forgot-password 404) */
+@keyframes td-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+.shake { animation: td-shake .4s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .shake { animation: none; }
+}
+
 .text-muted { color: var(--muted); }
 .eyebrow { color: var(--amber); font-size: .8rem; font-weight: 600; letter-spacing: .01em; }
 .tnum, .stat-tile, .score-row, .award-panel { font-variant-numeric: tabular-nums; }

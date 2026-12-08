@@ -14,21 +14,31 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  // Set when the server answers 404 EMAIL_NOT_REGISTERED: the form stays
+  // put, the input turns red, the card shakes and the inline error below
+  // the input explains — instead of advancing to "Check your email".
+  const [notRegistered, setNotRegistered] = useState(false);
+  const [shaking, setShaking] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
+    setNotRegistered(false);
     try {
-      // The server always answers the same generic success (no account
-      // enumeration), so a resolved request simply moves to the
-      // confirmation state.
       await api("/api/auth/forgot-password", {
         method: "POST",
         body: { email: email.trim() },
       });
       setSent(true);
     } catch (err) {
-      toast(err.message, "error");
+      if (err.code === "EMAIL_NOT_REGISTERED") {
+        setNotRegistered(true);
+        setShaking(true);
+        if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(200);
+        setTimeout(() => setShaking(false), 450);
+      } else {
+        toast(err.message, "error");
+      }
     } finally {
       setBusy(false);
     }
@@ -36,7 +46,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="mx-auto max-w-md py-7 sm:py-12">
-      <div className="auth-shell p-6 sm:p-8">
+      <div className={`auth-shell p-6 sm:p-8 ${shaking ? "shake" : ""}`}>
         <div className="mb-4 flex justify-center"><LogoMark size={48} /></div>
         <h1 className="text-center text-2xl font-extrabold text-paper">{t("auth.forgotTitle")}</h1>
         <div className="mt-3 flex justify-center"><LangToggle /></div>
@@ -53,8 +63,15 @@ export default function ForgotPasswordPage() {
             <form onSubmit={submit} className="mt-6 space-y-4">
               <div>
                 <label className="label" htmlFor="email">{t("auth.email")}</label>
-                <input id="email" type="email" required autoComplete="email" className="input" value={email}
-                  onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+                <input id="email" type="email" required autoComplete="email"
+                  className={`input ${notRegistered ? "input-error" : ""}`}
+                  aria-invalid={notRegistered || undefined}
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); if (notRegistered) setNotRegistered(false); }}
+                  placeholder="you@example.com" />
+                {notRegistered && (
+                  <p className="mt-2 text-sm font-medium text-red-400">{t("auth.emailNotRegistered")}</p>
+                )}
               </div>
               <button type="submit" disabled={busy} className="btn-primary w-full">{t("auth.forgotSubmit")}</button>
             </form>

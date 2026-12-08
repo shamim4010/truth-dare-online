@@ -217,6 +217,7 @@ export const en = {
   "auth.emailOrUsername": "Email or username",
   "auth.emailOrUsernamePlaceholder": "you@example.com or cool_player",
   "auth.emailTaken": "An account with this email already exists.",
+  "auth.emailNotRegistered": "This email is not registered.",
   "auth.invalidCredentials": "Invalid email, username or password.",
   "auth.password": "Password",
   "auth.loginBtn": "Log In",

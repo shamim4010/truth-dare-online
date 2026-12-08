@@ -193,14 +193,18 @@ router.get("/me", requireAuth, async (req, res) => {
 /** ------------------------------------------------------------------ */
 /** Password reset — email flow (registered accounts only).            */
 /**                                                                    */
-/** POST /forgot-password always answers the SAME generic success —   */
-/** malformed input, unknown emails and rate-limited requests are     */
-/** indistinguishable from a real send, so the endpoint cannot be     */
-/** used to enumerate accounts. Both endpoints are rate-limited per   */
-/** IP; the request endpoint is additionally limited per email. The   */
-/** old development helper that returned a full login token in the    */
-/** response is gone — in development the mailer logs the reset link  */
-/** to the server console instead (see services/mailer.js).           */
+/** POST /forgot-password answers honestly (product-owner decision,   */
+/** 2026-12-08): a well-formed email with NO registered account gets  */
+/** 404 EMAIL_NOT_REGISTERED so the form can flag the typo'd address  */
+/** inline; a registered email gets the generic 200 below and a real  */
+/** reset mail. Malformed input is a plain 400 validation error.      */
+/** Per-email rate-limited requests stay silent (generic 200, no      */
+/** mail) so the limiter itself leaks nothing. Both endpoints are     */
+/** rate-limited per IP; the request endpoint is additionally         */
+/** limited per email. The old development helper that returned a     */
+/** full login token in the response is gone — in development the     */
+/** mailer logs the reset link to the server console instead (see     */
+/** services/mailer.js).                                              */
 /** ------------------------------------------------------------------ */
 
 const GENERIC_RESET_MESSAGE = "If an account exists for that email, a reset link has been sent.";
@@ -223,13 +227,28 @@ const resetTokenSchema = z.object({ password: registerSchema.shape.password });
 
 router.post("/forgot-password", forgotIpLimiter, async (req, res) => {
   const parsed = forgotSchema.safeParse(req.body);
-  if (!parsed.success) return res.json({ message: GENERIC_RESET_MESSAGE });
+  if (!parsed.success) {
+    return res.status(400).json({
+      ok: false,
+      error: "Please enter a valid email address.",
+      code: "INVALID_EMAIL",
+      errorCode: "INVALID_EMAIL",
+    });
+  }
   const email = parsed.data.email.toLowerCase();
   if (forgotEmailLimited(email)) return res.json({ message: GENERIC_RESET_MESSAGE });
+  // Registered accounts live ONLY in `users` (guests are in `guests`
+  // and have no email), so a miss here means "not registered".
   const user = await C().users.findOne({ email, isGuest: false });
-  if (user && user.email) {
-    await requestPasswordReset(user);
+  if (!user || !user.email) {
+    return res.status(404).json({
+      ok: false,
+      error: "This email is not registered.",
+      code: "EMAIL_NOT_REGISTERED",
+      errorCode: "EMAIL_NOT_REGISTERED",
+    });
   }
+  await requestPasswordReset(user);
   return res.json({ message: GENERIC_RESET_MESSAGE });
 });
 
