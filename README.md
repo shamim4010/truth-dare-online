@@ -193,8 +193,9 @@ Admin access: set `ADMIN_EMAILS=you@example.com` in `server/.env`
 | `GOOGLE_CALLBACK_URL` | OAuth callback, e.g. `https://api.example.com/api/auth/google/callback` |
 | `REDIS_URL` / `USE_REDIS_ADAPTER` | Optional Socket.IO Redis adapter for scaling |
 | `WIN_SCORE` / `DEFAULT_SKIP_LIMIT` | Game defaults (50 / 3) |
-| `BREVO_API_KEY` | **Recommended mail transport for password-reset emails** — Brevo HTTPS API. Works on Render, whose outbound SMTP ports are blocked. The sender (`MAIL_FROM`) must be a Brevo-verified sender address |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | Fallback SMTP mail (only used when `BREVO_API_KEY` is unset), for hosts that allow outbound SMTP. Unset in development (with no Brevo key) = the reset link is logged to the server console; **production needs one of the two transports set** or reset emails cannot be delivered |
+| `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REFRESH_TOKEN` / `GMAIL_SENDER` | **Chosen mail transport for password-reset emails** — the Gmail API over HTTPS (works on Render, whose outbound SMTP ports are blocked). All three credential vars must be set to enable it. `GMAIL_SENDER` is the authorised Gmail account mail is sent from (defaults to `MAIL_FROM` \|\| `SMTP_USER`) |
+| `BREVO_API_KEY` | Alternative mail transport — Brevo HTTPS API, used when the Gmail API vars are not all set. The sender (`MAIL_FROM`) must be a Brevo-verified sender address |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | Last-fallback SMTP mail (only used when neither the Gmail API nor Brevo is configured), for hosts that allow outbound SMTP. Unset in development (with no transport configured) = the reset link is logged to the server console; **production needs one of the transports set** or reset emails cannot be delivered |
 
 ### Password reset (email flow)
 
@@ -209,15 +210,26 @@ are rate-limited. A completed reset signs out all existing sessions.
 Guest accounts have no email/password and cannot use this flow. The
 same `/reset-password` endpoint also serves the authenticated
 change-password form in Settings (current-password proof required).
-**Production step:** set `BREVO_API_KEY` in the Render dashboard (free
-Brevo account → verify the sender address under Senders & IPs → create
-an API key under Settings → SMTP & API) and set `MAIL_FROM` to that
-verified sender. Mail is sent over Brevo's HTTPS API because **Render
-blocks outbound SMTP ports (25/465/587)** — the older Gmail App Password
-SMTP setup (`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, …) can never
-connect from Render and every send times out. The SMTP variables remain
-as a fallback transport for hosts that do allow outbound SMTP, and are
-only used when `BREVO_API_KEY` is unset.
+**Production step (owner's chosen path — Gmail API):** in the Render
+dashboard set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`,
+`GMAIL_REFRESH_TOKEN` and `GMAIL_SENDER`. To obtain them: create a
+Google Cloud project → enable the **Gmail API** → create an OAuth
+client (APIs & Services → Credentials) → run an authorised flow with
+the `https://www.googleapis.com/auth/gmail.send` scope (e.g. the OAuth
+2.0 Playground with your own client credentials) to get a refresh
+token for the Gmail account that will send the mail. **Warning:**
+while the OAuth consent screen is in "Testing" publishing status,
+Google expires refresh tokens after 7 days — publish the consent
+screen to "In Production" so the token keeps working (Google may
+request verification for sensitive scopes such as `gmail.send`; for a
+personal-use app treat that as a caveat, not a blocker). Mail goes
+over HTTPS APIs because **Render blocks outbound SMTP ports
+(25/465/587)** — the older Gmail App Password SMTP setup
+(`SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, …) can never connect
+from Render and every send times out. If the Gmail vars are not all
+set, the Brevo HTTPS API (`BREVO_API_KEY`, with `MAIL_FROM` as a
+Brevo-verified sender) is used instead; the SMTP variables remain as
+a last fallback for hosts that do allow outbound SMTP.
 
 ### Accounts the owner must create for production
 1. **MongoDB Atlas** (free M0 cluster) → `MONGODB_URI`.
@@ -227,8 +239,12 @@ only used when `BREVO_API_KEY` is unset.
    `NEXT_PUBLIC_*` variables to the backend URL.
 4. **Google Cloud Console** (optional) → OAuth client ID/secret for
    Google login; authorized redirect URI = `GOOGLE_CALLBACK_URL`.
-5. **Brevo** (free account) → `BREVO_API_KEY` for password-reset email
-   delivery; verify the `MAIL_FROM` sender address in the Brevo account.
+5. **Google Cloud** (Gmail API) → `GMAIL_CLIENT_ID` /
+   `GMAIL_CLIENT_SECRET` / `GMAIL_REFRESH_TOKEN` for password-reset
+   email delivery from the owner's own Gmail account (see the
+   production step above). **Brevo** (free account) is the alternative
+   transport → `BREVO_API_KEY`; verify the `MAIL_FROM` sender address
+   in the Brevo account.
 6. **Redis Cloud** (optional) → `REDIS_URL` for multi-instance scaling.
 7. **TURN server** (optional, Phase 2 voice/video) → coturn or a hosted
    TURN service; STUN alone is preconfigured in the client.
