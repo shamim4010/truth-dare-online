@@ -53,7 +53,7 @@ function SettingsView() {
   const forgot = async () => {
     try {
       const d = await api("/api/auth/forgot-password", { method: "POST", body: { email: forgotEmail } });
-      toast(d.resetToken ? `Dev reset token: ${d.resetToken.slice(0, 24)}…` : d.message, d.resetToken ? "info" : "success");
+      toast(d.message, "success");
     } catch (e) { toast(e.message, "error"); }
   };
 
@@ -113,7 +113,7 @@ function SettingsView() {
                 onChange={(e) => setForgotEmail(e.target.value)} />
               <button className="btn-ghost shrink-0" onClick={forgot}>Send Reset</button>
             </div>
-            <p className="mt-1 text-xs text-muted">In production the reset link is emailed; in development a token is returned directly.</p>
+            <p className="mt-1 text-xs text-muted">A single-use reset link is emailed to the account address (in development it is logged to the server console instead).</p>
           </div>
         </div>
       )}

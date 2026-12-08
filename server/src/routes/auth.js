@@ -1,11 +1,13 @@
 const express = require("express");
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
+const rateLimit = require("express-rate-limit");
 const { z } = require("zod");
 const config = require("../config");
 const { db } = require("../data");
-const { newId, randomColor, privateUser, escapeRegex, wrapRouter } = require("../utils");
-const { signToken, requireAuth } = require("../middleware/auth");
+const { newId, randomColor, privateUser, escapeRegex, wrapRouter, makeRateLimiter } = require("../utils");
+const { signToken, requireAuth, userFromToken } = require("../middleware/auth");
+const { requestPasswordReset, findValidResetToken, consumeResetTokens } = require("../services/passwordReset");
 
 const router = express.Router();
 const C = () => db.collections;
@@ -188,24 +190,85 @@ router.get("/me", requireAuth, async (req, res) => {
   return res.json({ user: privateUser(req.user), achievements });
 });
 
-/** Password reset — request. In production this emails a signed link; the
- * token is returned in the response only in development for local testing. */
-router.post("/forgot-password", async (req, res) => {
-  // Do not pretend that a reset email was sent: no email delivery provider is
-  // configured in this project yet. Keep the development-only helper intact.
-  if (config.nodeEnv === "production") {
-    return res.status(503).json({ error: "Password reset email delivery is not configured yet. Please contact support." });
+/** ------------------------------------------------------------------ */
+/** Password reset — email flow (registered accounts only).            */
+/**                                                                    */
+/** POST /forgot-password always answers the SAME generic success —   */
+/** malformed input, unknown emails and rate-limited requests are     */
+/** indistinguishable from a real send, so the endpoint cannot be     */
+/** used to enumerate accounts. Both endpoints are rate-limited per   */
+/** IP; the request endpoint is additionally limited per email. The   */
+/** old development helper that returned a full login token in the    */
+/** response is gone — in development the mailer logs the reset link  */
+/** to the server console instead (see services/mailer.js).           */
+/** ------------------------------------------------------------------ */
+
+const GENERIC_RESET_MESSAGE = "If an account exists for that email, a reset link has been sent.";
+
+const forgotIpLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
+  message: { error: "Too many requests. Please try again later." },
+});
+const resetIpLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
+  message: { error: "Too many requests. Please try again later." },
+});
+// Per-email: at most 3 reset emails per address per hour (silent — the
+// response stays the generic success either way).
+const forgotEmailLimited = makeRateLimiter(3, 60 * 60 * 1000);
+
+const forgotSchema = z.object({ email: z.string().trim().email().max(254) });
+// The new password obeys exactly the registration rules.
+const resetTokenSchema = z.object({ password: registerSchema.shape.password });
+
+router.post("/forgot-password", forgotIpLimiter, async (req, res) => {
+  const parsed = forgotSchema.safeParse(req.body);
+  if (!parsed.success) return res.json({ message: GENERIC_RESET_MESSAGE });
+  const email = parsed.data.email.toLowerCase();
+  if (forgotEmailLimited(email)) return res.json({ message: GENERIC_RESET_MESSAGE });
+  const user = await C().users.findOne({ email, isGuest: false });
+  if (user && user.email) {
+    await requestPasswordReset(user);
   }
-  const email = String(req.body?.email || "").trim().toLowerCase();
-  const user = email ? await C().users.findOne({ email, isGuest: false }) : null;
-  if (user) {
-    const token = signToken(user);
-    return res.json({ message: "Password reset token generated (dev mode).", resetToken: token });
-  }
-  return res.json({ message: "If an account exists for that email, a reset link has been sent." });
+  return res.json({ message: GENERIC_RESET_MESSAGE });
 });
 
-router.post("/reset-password", requireAuth, async (req, res) => {
+router.post("/reset-password", resetIpLimiter, async (req, res) => {
+  const rawToken = typeof (req.body && req.body.token) === "string" ? req.body.token : "";
+  if (rawToken) {
+    // ---- email-link flow: unauthenticated, single-use token ----
+    const parsed = resetTokenSchema.safeParse({ password: req.body && req.body.password });
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    const invalid = {
+      error: "This reset link is invalid or has expired. Please request a new one.",
+      code: "RESET_TOKEN_INVALID",
+    };
+    const row = await findValidResetToken(rawToken);
+    if (!row) return res.status(400).json(invalid);
+    const user = await C().users.get(row.userId);
+    if (!user || user.isGuest) {
+      await consumeResetTokens(row.userId);
+      return res.status(400).json(invalid);
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    // passwordChangedAt signs out every existing session (see
+    // middleware/auth.js); consuming the tokens makes the link
+    // single-use and kills any other outstanding link.
+    await C().users.update(user.id, { passwordHash, passwordChangedAt: Date.now() });
+    await consumeResetTokens(user.id);
+    return res.json({ message: "Password updated. You can now log in with your new password." });
+  }
+
+  // ---- in-settings change password (authenticated) ----
+  // Unchanged behaviour: the caller must be logged in and, when the
+  // account already has a password, prove the current one. Sessions
+  // stay valid on this path (no passwordChangedAt stamp).
+  const header = req.headers.authorization || "";
+  const authToken = header.startsWith("Bearer ") ? header.slice(7) : "";
+  req.user = await userFromToken(authToken);
+  if (!req.user) return res.status(401).json({ error: "Unauthorized. Please log in." });
   const password = String(req.body?.password || "");
   if (password.length < 8 || password.length > 72 || Buffer.byteLength(password, "utf8") > 72) {
     return res.status(400).json({ error: "Password must be at least 8 characters and no more than 72 bytes." });

@@ -21,6 +21,13 @@ async function userFromToken(token) {
     // Accounts live in `users` (registered) or `guests` (guests).
     const user = await db.getAccount(payload.sub);
     if (!user || user.banned) return null;
+    // A completed email password reset stamps passwordChangedAt; every
+    // session token issued before it is dead (second granularity —
+    // JWT iat is in seconds — so a token minted in the very same second
+    // as the reset, e.g. the immediate re-login, is not a false kill).
+    if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt / 1000)) {
+      return null;
+    }
     // Attach the profile's custom display name so every REST and socket
     // consumer renders it without a second lookup. Returns a copy — the
     // stored account document is never mutated.

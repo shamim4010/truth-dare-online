@@ -193,6 +193,25 @@ Admin access: set `ADMIN_EMAILS=you@example.com` in `server/.env`
 | `GOOGLE_CALLBACK_URL` | OAuth callback, e.g. `https://api.example.com/api/auth/google/callback` |
 | `REDIS_URL` / `USE_REDIS_ADAPTER` | Optional Socket.IO Redis adapter for scaling |
 | `WIN_SCORE` / `DEFAULT_SKIP_LIMIT` | Game defaults (50 / 3) |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | SMTP mail for password-reset emails. Unset in development = the reset link is logged to the server console; **production needs these set** (e.g. a Gmail App Password) or reset emails cannot be delivered |
+
+### Password reset (email flow)
+
+Registered accounts can reset a forgotten password from the login page
+("Forgot password?"): `POST /api/auth/forgot-password` emails a
+single-use link (30-minute expiry; only the token's SHA-256 hash is
+stored, and requesting a new link invalidates the old one) to the
+frontend `/reset-password` page, which posts the token + new password
+to `POST /api/auth/reset-password`. The request endpoint always returns
+the same generic success (no account enumeration) and both endpoints
+are rate-limited. A completed reset signs out all existing sessions.
+Guest accounts have no email/password and cannot use this flow. The
+same `/reset-password` endpoint also serves the authenticated
+change-password form in Settings (current-password proof required).
+**Production step:** set the `SMTP_*` variables in the Render dashboard
+— a Gmail App Password (Google Account → Security → App passwords) as
+`SMTP_PASS` with `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`,
+`SMTP_USER`/`MAIL_FROM` = the Gmail address is all it takes.
 
 ### Accounts the owner must create for production
 1. **MongoDB Atlas** (free M0 cluster) → `MONGODB_URI`.

@@ -44,6 +44,7 @@ const COLLECTIONS = {
   reports: models.Report,
   tournaments: models.Tournament,
   participants: models.TournamentParticipant,
+  passwordResetTokens: models.PasswordResetToken,
 };
 
 // ---------------- In-memory implementation ----------------

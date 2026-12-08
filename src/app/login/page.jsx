@@ -123,6 +123,11 @@ function LoginForm() {
                 {showPw ? <FiEyeOff /> : <FiEye />}
               </button>
             </div>
+            <div className="mt-1.5 text-right">
+              <Link href="/forgot-password" className="text-xs font-semibold text-primary hover:underline">
+                {t("auth.forgotLink")}
+              </Link>
+            </div>
           </div>
           <button type="submit" disabled={busy} className="btn-primary w-full">{t("auth.loginBtn")}</button>
         </form>

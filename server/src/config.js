@@ -52,7 +52,27 @@ const config = {
   // is debounced before the player is treated as offline.
   reconnectGraceMs: parseInt(process.env.RECONNECT_GRACE_MS || "", 10) || 3 * 60 * 1000,
   presenceOfflineDebounceMs: parseInt(process.env.PRESENCE_OFFLINE_DEBOUNCE_MS || "", 10) || 3000,
+  // Outgoing mail (password-reset emails). Provider-agnostic SMTP via
+  // nodemailer: any SMTP account works (a Gmail App Password is the
+  // simplest free option). When SMTP_HOST is unset, no real mail can be
+  // sent: in development the mailer logs the message (including the reset
+  // link) to the server console instead; in production the forgot-password
+  // endpoint fails soft (logs + the usual generic response, no crash).
+  smtp: {
+    host: process.env.SMTP_HOST || "",
+    port: parseInt(process.env.SMTP_PORT || "587", 10),
+    // Implicit TLS (port 465 style). STARTTLS on 587 stays secure=false.
+    secure: String(process.env.SMTP_SECURE || "").toLowerCase() === "true",
+    user: process.env.SMTP_USER || "",
+    pass: process.env.SMTP_PASS || "",
+    from: process.env.MAIL_FROM || "",
+  },
+  // Password-reset token lifetime (single-use, hashed at rest — see
+  // services/passwordReset.js).
+  passwordResetTtlMs: 30 * 60 * 1000,
 };
+
+config.mailEnabled = Boolean(config.smtp.host);
 
 config.googleEnabled = Boolean(config.google.clientId && config.google.clientSecret);
 module.exports = config;

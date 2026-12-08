@@ -57,6 +57,10 @@ const User = define("User", {
   isAdmin: { type: Boolean, default: false },
   banned: { type: Boolean, default: false },
   lastSeenAt: { type: Number, default: () => Date.now() },
+  // Set when the password is changed through the email reset flow.
+  // userFromToken rejects any JWT issued (second granularity) before
+  // this instant, so a completed reset signs out every existing session.
+  passwordChangedAt: { type: Number, default: 0 },
   stats: { type: Object, default: () => ({ ...Object.fromEntries(Object.entries(statsShape).map(([k, v]) => [k, v.default])) }) },
 }, [
   { key: { usernameLower: 1 }, options: { unique: true } },
@@ -263,6 +267,16 @@ const Report = define("Report", {
   roomMaxPlayers: { type: Number, default: 0 },
 }, [{ status: 1, createdAt: -1 }]);
 
+// Password-reset tokens (email flow). Only the SHA-256 HASH of the token
+// is stored — the raw token exists solely in the emailed link. One live
+// token per user: requesting a new one deletes the previous rows, and a
+// successful reset deletes all of them (single-use).
+const PasswordResetToken = define("PasswordResetToken", {
+  userId: { type: String, required: true },
+  tokenHash: { type: String, required: true },
+  expiresAt: { type: Number, required: true },
+}, [{ userId: 1 }, { tokenHash: 1 }]);
+
 const Tournament = define("Tournament", {
   name: { type: String, required: true, maxlength: 80 },
   hostId: { type: String, required: true },
@@ -286,5 +300,5 @@ module.exports = {
   GameSession, GameTurn, TruthQuestion, DareChallenge,
   CommunityCard,
   PlayerScore, AchievementDef, UserAchievement, Notification, Report,
-  Tournament, TournamentParticipant,
+  Tournament, TournamentParticipant, PasswordResetToken,
 };

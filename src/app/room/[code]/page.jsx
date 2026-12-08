@@ -1,5 +1,4 @@
 "use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -32,272 +31,24 @@ import { useT } from "@/lib/i18n";
 import { POINTS_ENABLED } from "@/lib/features";
 import NumberField from "@/components/NumberField";
 import { MODE_IDS } from "@/lib/modes";
+import { saveLastRoom, clearLastRoom } from "@/components/room/lastRoom";
+import RoomArtTile, { TypeIcon } from "@/components/room/RoomArtTile";
+import { MEDIA_MAX, PROOF_PHOTO_MAX_ITEMS, processImageFile, validateVideoFile, readAsDataUrl } from "@/components/room/mediaFiles";
+import ProofGallery from "@/components/room/ProofGallery";
+import LoadingCard from "@/components/room/LoadingCard";
+import MediumSelector, { MEDIUM_OPTIONS, TRUTH_MEDIUM_OPTIONS } from "@/components/room/MediumSelector";
+import TurnCountdown from "@/components/room/TurnCountdown";
 
 const REACTIONS = ["❤️", "😂", "😮", "👏", "🔥", "🎉"];
 // Preset report reasons — mirrors REPORT_REASONS in the server's
 // game.js (the server validates against its own copy; no free text).
 const REPORT_REASON_KEYS = ["bad-behaviour", "abusive-language", "chat-abuse", "cheating", "other"];
 
-// Last-room persistence for the reconnect feature: while a player is in
-// a room we remember which one, so if the app is reopened or the socket
-// reconnects elsewhere (e.g. the dashboard), the client can re-enter the
-// SAME room automatically instead of asking for the code again. The
-// server reserves the seat for a grace window, so the re-entry lands
-// back in the seat. Cleared on explicit Leave / room closed / kicked.
-const LAST_ROOM_KEY = "td:lastRoom";
-function saveLastRoom(code) {
-  try { localStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ code, at: Date.now() })); } catch { /* storage unavailable */ }
-}
-function clearLastRoom() {
-  try { localStorage.removeItem(LAST_ROOM_KEY); } catch { /* storage unavailable */ }
-}
-
-/**
- * Room header art tile: two neon dice with the gold crown on top,
- * drawn as inline SVG (no external image) to match the reference.
- */
-function RoomArtTile() {
-  const die = (x, y, size, rotate, pips, fill, pip) => (
-    <g transform={`translate(${x} ${y}) rotate(${rotate} ${size / 2} ${size / 2})`}>
-      <rect width={size} height={size} rx={size * 0.22} fill={fill} stroke="rgba(240,171,252,.75)" strokeWidth="1.6" />
-      {pips.map(([cx, cy], i) => (
-        <circle key={i} cx={size * cx} cy={size * cy} r={size * 0.085} fill={pip} />
-      ))}
-    </g>
-  );
-  return (
-    <div className="room-art-tile" aria-hidden>
-      <CrownMark size={34} className="room-art-crown" />
-      <svg viewBox="0 0 100 100" className="h-[78%] w-[78%]" aria-hidden focusable="false">
-        <defs>
-          <linearGradient id="dieA" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#4c1d95" />
-            <stop offset="1" stopColor="#1e0745" />
-          </linearGradient>
-          <linearGradient id="dieB" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#6d28d9" />
-            <stop offset="1" stopColor="#2a0a56" />
-          </linearGradient>
-        </defs>
-        {die(6, 34, 52, -10, [[0.28, 0.28], [0.72, 0.28], [0.5, 0.5], [0.28, 0.72], [0.72, 0.72]], "url(#dieA)", "#f0abfc")}
-        {die(48, 14, 46, 12, [[0.3, 0.3], [0.7, 0.7]], "url(#dieB)", "#e9d5ff")}
-      </svg>
-    </div>
-  );
-}
-
-/** Small line icon for a card type: ice message for Truth, flare bolt for Dare. */
-function TypeIcon({ type, size = 14 }) {
-  const Icon = type === "truth" ? FiMessageCircle : FiZap;
-  return <Icon size={size} className="inline-block align-[-2px]" aria-hidden />;
-}
-
-/** Max photos in one multi-image proof (server enforces the same cap). */
-const PROOF_PHOTO_MAX_ITEMS = 4;
-/** Server per-photo data-URL cap in chars (PROOF_LIMITS.photo in game.js). */
-const PROOF_PHOTO_CHAR_LIMIT = 2_200_000;
-
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("unsupported"));
-    img.src = src;
-  });
-}
-
-/**
- * Turn a picked gallery image into a submit-ready JPEG data URL.
- *
- * The old pipeline drew the image on a bare canvas and encoded JPEG —
- * JPEG has no alpha channel, so every transparent pixel of a PNG/WebP
- * (screenshots, downloaded or edited gallery photos) came out PURE BLACK
- * and a mostly-transparent photo rendered as a solid black box. Here the
- * image is flattened onto a WHITE background (how gallery apps show
- * transparency), the decode is validated (HEIC and other formats the
- * browser cannot decode are rejected with an "unsupported" error instead
- * of a black/broken preview), and the encode retries smaller until it
- * fits the server's per-photo cap.
- */
-async function processImageFile(file) {
-  const raw = await readAsDataUrl(file);
-  const img = await loadImage(raw);
-  if (!img.naturalWidth || !img.naturalHeight) throw new Error("unsupported");
-  for (const [max, quality] of [[1200, 0.82], [900, 0.68], [720, 0.55]]) {
-    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const out = canvas.toDataURL("image/jpeg", quality);
-    if (out.length <= PROOF_PHOTO_CHAR_LIMIT) return out;
-  }
-  throw new Error("toobig");
-}
-
-/**
- * Reject videos the browser cannot actually play (e.g. HEVC .mov files)
- * BEFORE they are accepted — an unplayable video would otherwise show
- * the dealer a black video box. Resolves when metadata loads.
- */
-function validateVideoFile(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const video = document.createElement("video");
-    const done = (ok) => { URL.revokeObjectURL(url); ok ? resolve() : reject(new Error("unsupported")); };
-    video.onloadedmetadata = () => done(video.videoWidth > 0);
-    video.onerror = () => done(false);
-    video.preload = "metadata";
-    video.src = url;
-  });
-}
-
-const MEDIA_MAX = { photo: 8 * 1024 * 1024, video: 20 * 1024 * 1024, voice: 8 * 1024 * 1024 };
-
 // Numeric settings fields use the shared @/components/NumberField
 // (steppers + clamp-on-commit) — the room page used to carry a private
 // copy without the steppers; it now renders the same component as the
 // create-room form.
 const SETTING_CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
-
-function readAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-/** Renders a proof payload with the right element for its media type. */
-function ProofMedia({ data, mediaType, className = "" }) {
-  if (!data) return null;
-  if (mediaType === "video") {
-    return <video src={data} controls className={`mx-auto max-h-80 w-full rounded-xl ${className}`} />;
-  }
-  if (mediaType === "voice") {
-    return <audio src={data} controls className={`mx-auto w-full max-w-md ${className}`} />;
-  }
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={data} alt="Dare proof" className={`mx-auto max-h-80 rounded-xl ${className}`} />;
-}
-
-/**
- * Renders a whole proof submission: a multi-item gallery when the
- * submission carries `items` (multi-image proofs), otherwise the
- * legacy single payload (`data` + `mediaType`, or lastProof's `image`).
- */
-function ProofGallery({ items, data, mediaType }) {
-  const list = Array.isArray(items) && items.length
-    ? items
-    : (data ? [{ data, mediaType: mediaType || "photo" }] : []);
-  if (!list.length) return null;
-  if (list.length === 1) {
-    return <ProofMedia data={list[0].data} mediaType={list[0].mediaType || mediaType || "photo"} />;
-  }
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {list.map((item, i) => (
-        <ProofMedia
-          key={i}
-          data={item.data}
-          mediaType={item.mediaType || "photo"}
-          className="h-40 w-full object-cover"
-        />
-      ))}
-    </div>
-  );
-}
-
-function LoadingCard({ type }) {
-  const t = useT();
-  return (
-    <motion.div
-      initial={{ rotateY: 90, opacity: 0 }}
-      animate={{ rotateY: 0, opacity: 1 }}
-      className="mx-auto w-full max-w-sm"
-      style={{ perspective: 800 }}
-    >
-      <div className="challenge-card relative overflow-hidden p-7 text-center sm:p-9">
-        <motion.div
-          animate={{ rotateY: [0, 180, 360] }}
-          transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
-          className={`flex justify-center ${type === "truth" ? "text-secondary" : "text-accent"}`}
-        >
-          {type === "truth" ? <FiMessageCircle size={44} /> : <FiZap size={44} />}
-        </motion.div>
-        <p className="mt-4 font-semibold">
-          {type === "truth" ? t("room.loadingTruth") : t("room.loadingDare")}
-        </p>
-        <p className="mt-1 text-sm text-muted">{t("room.preparingCard")}</p>
-        <div className="mt-5 flex justify-center gap-1.5">
-          {[0, 1, 2].map((i) => (
-            <motion.span
-              key={i}
-              className="h-2 w-2 rounded-full bg-white/70"
-              animate={{ y: [0, -6, 0] }}
-              transition={{ repeat: Infinity, duration: 0.9, delay: i * 0.15 }}
-            />
-          ))}
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-const MEDIUM_OPTIONS = ["text", "photo", "video", "voice", "any"];
-// Truth answers are TEXT ONLY — its format picker offers nothing else.
-const TRUTH_MEDIUM_OPTIONS = ["text"];
-
-/**
- * Pill selector for an answer medium (text / photo / video / voice / any).
- * Pass options={TRUTH_MEDIUM_OPTIONS} for Truth contexts.
- */
-function MediumSelector({ value, onChange, options = MEDIUM_OPTIONS }) {
-  const t = useT();
-  return (
-    <div className="flex flex-wrap items-center justify-center gap-1.5">
-      {options.map((m) => (
-        <button
-          key={m}
-          type="button"
-          onClick={() => onChange(m)}
-          className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 ease-out active:scale-95 ${
-            value === m ? "bg-primary font-bold text-[#2A1500] shadow-pop" : "bg-white/5 text-muted hover:bg-white/10 hover:text-white"
-          }`}
-        >
-          {t(`medium.${m}`)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Turn countdown chip. The 500ms tick lives HERE, in this tiny
- * component, instead of in RoomPage state: previously every tick
- * re-rendered the entire room page (bottle board, chat, voice panel)
- * twice a second for the whole duration of every timed turn.
- */
-function TurnCountdown({ deadline }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!deadline) return undefined;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(id);
-  }, [deadline]);
-  if (!deadline) return null;
-  const secondsLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
-  return (
-    <span className={`tnum rounded-md px-2 py-0.5 font-mono ${secondsLeft <= 10 ? "bg-red-500/25 text-red-200" : "bg-white/5"}`}>
-      <FiClock size={12} className="inline align-[-2px]" /> {secondsLeft}s
-    </span>
-  );
-}
 
 export default function RoomPage() {
   const { code } = useParams();
