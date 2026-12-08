@@ -2792,18 +2792,17 @@ body:has(.room-shell)::before { content: none; }
   -webkit-backdrop-filter: blur(18px);
 }
 
-/* ─────────────── EMERALD & GOLD PLAYING CARD ───────────────
-   The floating overlay panel IS the card now (user's order: the old
-   purple panel + bordered Answer Board inside read as a weird DOUBLE
-   card). One surface: deep emerald felt, gold hairline frame, ivory
-   text, a type ribbon on the top edge and a T/D corner index like a
-   real playing card. Every inner surface (dealt PlayingCard, loading
-   card, dealer preview, answer well) is frameless on the felt — the
-   wells are darker insets of the same card, never a second box.
-   Appended last so it wins; removing this block restores the purple
-   glass panel look. */
+/* ─────────────── PURPLE NEON PLAYING CARD ───────────────
+   The floating overlay panel IS the card (single frame — the double
+   card was rejected), with the type ribbon, T/D corner index, crown
+   watermark and inset wells from the redesign — recoloured back to
+   the game's own identity at the user's order (2026-12-08): deep
+   violet neon glass, pink/purple glow frame, ivory text. Every inner
+   surface (dealt PlayingCard, loading card, dealer preview, answer
+   well) stays frameless on the violet — the wells are darker insets
+   of the same card, never a second box. Appended last so it wins. */
 .card-overlay {
-  background: rgba(2, 16, 10, .55);
+  background: rgba(12, 3, 28, .55);
 }
 .card-overlay-wrap {
   position: relative;
@@ -2815,16 +2814,16 @@ body:has(.room-shell)::before { content: none; }
   flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; max-height: none;
   overflow-y: auto; overscroll-behavior: contain;
   border-radius: 28px; padding: 30px 22px 24px;
-  color: #f5efdc;
+  color: #fdfaff;
   background:
-    radial-gradient(ellipse 90% 55% at 50% 0%, rgba(52, 178, 118, .20), transparent 62%),
-    linear-gradient(165deg, #0f4d33, #07301f 55%, #052416);
-  border: 1.5px solid rgba(233, 199, 102, .8);
+    radial-gradient(ellipse 90% 55% at 50% 0%, rgba(217, 70, 239, .22), transparent 62%),
+    linear-gradient(165deg, #37136e, #1d0745 55%, #130330);
+  border: 1.5px solid rgba(240, 171, 252, .8);
   /* the negative-offset outline is the card's inner hairline frame —
      one design with the border, and it never scrolls with content */
-  outline: 1px solid rgba(233, 199, 102, .32);
+  outline: 1px solid rgba(240, 171, 252, .32);
   outline-offset: -10px;
-  box-shadow: 0 34px 80px rgba(0, 0, 0, .72), 0 0 44px rgba(10, 94, 58, .45), inset 0 1px rgba(255, 255, 255, .10);
+  box-shadow: 0 34px 80px rgba(0, 0, 0, .72), 0 0 44px rgba(168, 85, 247, .5), inset 0 1px rgba(255, 255, 255, .12);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -2854,15 +2853,15 @@ body:has(.room-shell)::before { content: none; }
   transform: rotate(8deg);
 }
 
-/* darker felt well — an inset of the card, not a second card */
+/* darker violet well — an inset of the card, not a second card */
 .card-well {
   border-radius: 18px; padding: 16px;
-  background: rgba(2, 24, 15, .55);
-  border: 1px solid rgba(233, 199, 102, .22);
+  background: rgba(15, 2, 36, .55);
+  border: 1px solid rgba(196, 141, 255, .25);
   box-shadow: inset 0 2px 12px rgba(0, 0, 0, .5);
 }
 
-/* inner card surfaces lose their own frames on the felt */
+/* inner card surfaces lose their own frames on the violet */
 .card-overlay-panel .playing-card {
   background: transparent; border: none; border-radius: 0;
   box-shadow: none; padding: 10px 6px 4px;
@@ -2871,62 +2870,62 @@ body:has(.room-shell)::before { content: none; }
 .card-overlay-panel .playing-card.is-truth,
 .card-overlay-panel .playing-card.is-dare { border-top: none; }
 .card-overlay-panel .playing-card-corner { display: none; }
-.card-overlay-panel .playing-card > p { color: #f5efdc; }
-.card-overlay-panel .playing-card > p:first-of-type { color: rgba(238, 230, 205, .62); }
+.card-overlay-panel .playing-card > p { color: #fdfaff; }
+.card-overlay-panel .playing-card > p:first-of-type { color: rgba(240, 230, 255, .62); }
 .card-overlay-panel .challenge-card {
   background: transparent; border: none; box-shadow: none;
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 
-/* ivory / gold remapping for the room chrome inside the card */
-.card-overlay-panel .text-muted { color: rgba(238, 230, 205, .64); }
-.card-overlay-panel .text-primary { color: #e9c766 !important; }
-.card-overlay-panel .text-primary\/90 { color: rgba(233, 199, 102, .88); }
+/* pink / violet remapping for the room chrome inside the card */
+.card-overlay-panel .text-muted { color: rgba(236, 224, 255, .64); }
+.card-overlay-panel .text-primary { color: #ff2e88 !important; }
+.card-overlay-panel .text-primary\/90 { color: rgba(255, 46, 136, .88); }
 .card-overlay-panel .btn-primary {
-  background: linear-gradient(120deg, #f3d27a, #d9a62e);
-  color: #231803; border: 1px solid rgba(255, 240, 200, .65);
-  box-shadow: 0 12px 28px rgba(217, 166, 46, .32), inset 0 1px rgba(255, 255, 255, .55);
+  background: linear-gradient(110deg, #ff2e88, #a855f7 60%, #7c3aed);
+  color: #fff; border: 1px solid rgba(255, 255, 255, .35);
+  box-shadow: 0 12px 28px rgba(255, 46, 136, .32), 0 8px 22px rgba(124, 58, 237, .3), inset 0 1px rgba(255, 255, 255, .35);
 }
 .card-overlay-panel .btn-primary:hover:not(:disabled) {
-  box-shadow: 0 14px 32px rgba(217, 166, 46, .42), inset 0 1px rgba(255, 255, 255, .55);
-  filter: brightness(1.05);
+  box-shadow: 0 14px 32px rgba(255, 46, 136, .42), 0 10px 26px rgba(124, 58, 237, .38), inset 0 1px rgba(255, 255, 255, .35);
+  filter: brightness(1.06);
 }
 .card-overlay-panel .btn-accent {
-  background: linear-gradient(120deg, #c22e4a, #8e1e38);
-  color: #fdf3ec; border: 1px solid rgba(255, 190, 200, .4);
-  box-shadow: 0 12px 28px rgba(142, 30, 56, .4), inset 0 1px rgba(255, 255, 255, .25);
+  background: linear-gradient(120deg, #fb7185, #e11d48);
+  color: #fff; border: 1px solid rgba(255, 190, 200, .45);
+  box-shadow: 0 12px 28px rgba(225, 29, 72, .38), inset 0 1px rgba(255, 255, 255, .25);
 }
 .card-overlay-panel .btn-ghost {
-  color: #f1ead2; background: rgba(255, 255, 255, .05);
-  border: 1px solid rgba(233, 199, 102, .35);
+  color: #f3edff; background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(196, 141, 255, .38);
   box-shadow: none;
 }
 .card-overlay-panel .btn-ghost:hover:not(:disabled) {
-  color: #fff; background: rgba(233, 199, 102, .12); border-color: rgba(233, 199, 102, .6);
+  color: #fff; background: rgba(168, 85, 247, .14); border-color: rgba(240, 171, 252, .6);
 }
 .card-overlay-panel .btn-secondary {
-  background: rgba(233, 199, 102, .14); color: #f5efdc;
-  border: 1px solid rgba(233, 199, 102, .4);
+  background: rgba(168, 85, 247, .16); color: #fdfaff;
+  border: 1px solid rgba(196, 141, 255, .42);
 }
-.card-overlay-panel .btn-secondary:hover:not(:disabled) { background: rgba(233, 199, 102, .22); }
+.card-overlay-panel .btn-secondary:hover:not(:disabled) { background: rgba(168, 85, 247, .26); }
 .card-overlay-panel .bg-primary {
-  background: linear-gradient(120deg, #f3d27a, #d9a62e) !important;
-  color: #231803;
+  background: linear-gradient(110deg, #ff2e88, #a855f7 60%, #7c3aed) !important;
+  color: #fff;
 }
 .card-overlay-panel .input {
-  background: rgba(2, 24, 15, .55); color: #f7f1de;
-  border-color: rgba(233, 199, 102, .3);
+  background: rgba(15, 2, 36, .55); color: #fdfaff;
+  border-color: rgba(196, 141, 255, .32);
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, .4);
 }
-.card-overlay-panel .input::placeholder { color: rgba(238, 230, 205, .4); }
+.card-overlay-panel .input::placeholder { color: rgba(236, 224, 255, .4); }
 .card-overlay-panel .input:focus {
-  border-color: rgba(233, 199, 102, .7);
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .4), 0 0 0 3px rgba(233, 199, 102, .18);
+  border-color: rgba(240, 171, 252, .7);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .4), 0 0 0 3px rgba(217, 70, 239, .18);
 }
-.card-overlay-panel .input option { background: #07301f; }
+.card-overlay-panel .input option { background: #1c0742; }
 .card-overlay-panel .meta-pill {
-  color: #efe6c8; background: rgba(233, 199, 102, .10); border-color: rgba(233, 199, 102, .28);
+  color: #efe6ff; background: rgba(168, 85, 247, .12); border-color: rgba(196, 141, 255, .3);
 }
 .card-overlay-panel .meta-pill-twist {
-  color: #ffd97a; background: rgba(233, 199, 102, .12); border-color: rgba(233, 199, 102, .35);
+  color: #f0abfc; background: rgba(217, 70, 239, .14); border-color: rgba(240, 171, 252, .38);
 }

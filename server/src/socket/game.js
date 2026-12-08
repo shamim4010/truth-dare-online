@@ -352,6 +352,9 @@ async function startGame(io, room, byUser, socket) {
     p.streak = 0; p.bestStreak = 0; p.quickAnswers = 0;
     p.waiting = false;
   }
+  // Direct player reports are limited to one per reporter→target PER
+  // GAME (see reportPlayer) — a fresh game resets the pairs.
+  if (room.playerReportPairs) room.playerReportPairs.clear();
   // Claim the room SYNCHRONOUSLY, before the first await: two host
   // sockets (two tabs) emitting game:start in the same tick must not
   // both pass the status guard above and create duplicate sessions /
@@ -804,10 +807,16 @@ function beginAnswering(io, room) {
   emitRoom(io, room);
 }
 
-// ---------------- card reports (safety) ----------------
+// ---------------- reports (safety): cards & players ----------------
 
-/** Preset report reasons (client sends one of these keys; no free text). */
-const REPORT_REASONS = ["abusive", "minor-safety", "spam", "other"];
+/**
+ * Preset report reasons (client sends one of these keys; no free text).
+ * Behaviour-focused since reports became REPORT PLAYER (2026-12-08): the
+ * in-card report and the direct player report share this one list. Older
+ * records carry the retired keys ("abusive", "minor-safety", "spam") —
+ * the admin panel keeps labels for those so history still renders.
+ */
+const REPORT_REASONS = ["bad-behaviour", "abusive-language", "chat-abuse", "cheating", "other"];
 
 /**
  * Register the just-dealt card as reportable: a snapshot (text, type,
@@ -869,6 +878,10 @@ async function reportCard(io, room, user, socket, payload = {}, ack) {
     fail(socket, "You are not in this room.");
     return reply({ ok: false, error: "not-in-room" });
   }
+  if (me.spectator) {
+    fail(socket, "Spectators cannot report.");
+    return reply({ ok: false, error: "spectator" });
+  }
   const snap = entry.snapshot;
   if (snap.dealerId === user.id) {
     fail(socket, "You cannot report your own card.");
@@ -911,6 +924,67 @@ async function reportCard(io, room, user, socket, payload = {}, ack) {
     return reply({ ok: false, error: "save-failed" });
   }
   socket.emit("game:report-done", { reportKey: String(payload.reportKey || "") });
+  return reply({ ok: true });
+}
+
+/**
+ * Report a PLAYER directly (players panel, any time — not tied to a
+ * card). Any SEATED player may report any other seated player in the
+ * room; spectators cannot report and cannot be reported, self-reports
+ * are rejected, and each reporter→target pair is limited to one report
+ * per game (the pair set lives on the room and startGame clears it).
+ * The Report record (kind "user") carries the reported player, the
+ * reporter, the preset reason and a snapshot of the room's
+ * configuration — the same fields the admin panel shows for card
+ * reports, minus the card context.
+ */
+async function reportPlayer(io, room, user, socket, payload = {}, ack) {
+  const reply = typeof ack === "function" ? ack : () => {};
+  const me = room.players.get(user.id);
+  if (!me || me.spectator) {
+    fail(socket, "Only players in the room can report.");
+    return reply({ ok: false, error: "not-a-player" });
+  }
+  const targetId = String(payload.targetId || "");
+  if (targetId === user.id) {
+    fail(socket, "You cannot report yourself.");
+    return reply({ ok: false, error: "self-report" });
+  }
+  const target = room.players.get(targetId);
+  if (!target || target.spectator) {
+    fail(socket, "That player is not in this room.");
+    return reply({ ok: false, error: "no-target" });
+  }
+  if (!room.playerReportPairs) room.playerReportPairs = new Set();
+  const pair = `${user.id}->${targetId}`;
+  if (room.playerReportPairs.has(pair)) {
+    fail(socket, "You already reported this player.");
+    return reply({ ok: false, error: "duplicate" });
+  }
+  const reason = REPORT_REASONS.includes(payload.reason) ? payload.reason : "other";
+  room.playerReportPairs.add(pair);
+  try {
+    await db.collections.reports.create({
+      _id: newId(),
+      kind: "user",
+      reporterId: user.id,
+      reporterName: me.username,
+      targetUserId: targetId,
+      targetName: target.username,
+      roomCode: room.code,
+      reason,
+      status: "open",
+      roomMode: room.settings.mode,
+      roomLanguage: room.settings.language,
+      roomType: room.isPublic ? "public" : "private",
+      roomMaxPlayers: room.settings.maxPlayers,
+    });
+  } catch {
+    room.playerReportPairs.delete(pair);
+    fail(socket, "Could not save the report. Please try again.");
+    return reply({ ok: false, error: "save-failed" });
+  }
+  socket.emit("game:report-done", { targetId });
   return reply({ ok: true });
 }
 
@@ -1478,7 +1552,7 @@ module.exports = {
   ALL_CATEGORIES, MODE_CATEGORIES, emitRoom, activePlayers, rotationPlayers,
   startGame, doSpin, requestSpin, chooseType,
   previewRandom, sendCard, dealCustom, submitAnswer, submitProof,
-  reviewSubmission, reviewerId, castVote, checkVoteComplete, skipTurn, endGame, endGameByHost, reportCard, REPORT_REASONS,
+  reviewSubmission, reviewerId, castVote, checkVoteComplete, skipTurn, endGame, endGameByHost, reportCard, reportPlayer, REPORT_REASONS,
   backToLobby, setPaused, onCurrentPlayerGone, onDealerGone,
   seatAngleDeg, dealerSeatIndex, dealerCandidates, selectDealerId,
   fail,

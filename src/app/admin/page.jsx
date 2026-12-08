@@ -11,6 +11,18 @@ import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 
 const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
+// Report reason labels: the current behaviour-focused preset plus the
+// retired keys older reports were filed under, so history renders too.
+const REPORT_REASON_LABELS = {
+  "bad-behaviour": "Bad behaviour",
+  "abusive-language": "Abusive language",
+  "chat-abuse": "Chat abuse / spam",
+  cheating: "Cheating",
+  abusive: "Abusive or hateful",
+  "minor-safety": "Sexual content / minor safety concern",
+  spam: "Spam or nonsense",
+  other: "Other",
+};
 
 function CardManager({ kind }) {
   const toast = useStore((s) => s.toast);
@@ -175,15 +187,15 @@ function AdminView() {
                 {r.kind === "card" ? (
                   <>
                     <p className="text-sm">
-                      <span className="mr-1.5 rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-fuchsia-200">Card report</span>
-                      <b>{r.reporterName || "?"}</b> reported a {r.cardType || "card"} card
+                      <span className="mr-1.5 rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-fuchsia-200">Player report · card</span>
+                      <b>{r.reporterName || "?"}</b> reported <b>{r.targetName || "—"}</b> over a {r.cardType || "card"} card
                       {r.roomCode ? ` in room ${r.roomCode}` : ""}
                     </p>
                     <p className="mt-1.5 rounded-lg bg-black/25 px-3 py-2 text-sm font-semibold leading-snug text-white">
                       “{r.cardText || "—"}”
                     </p>
                     <p className="mt-1.5 text-xs leading-5 text-muted">
-                      Reason: <b className="text-zinc-200">{({ abusive: "Abusive or hateful", "minor-safety": "Sexual content / minor safety concern", spam: "Spam or nonsense", other: "Other" })[r.reason] || r.reason || "—"}</b>
+                      Reason: <b className="text-zinc-200">{REPORT_REASON_LABELS[r.reason] || r.reason || "—"}</b>
                       {" · "}Source: {r.cardSource || "—"}
                       {r.cardDifficulty ? ` · Difficulty: ${r.cardDifficulty}` : ""}
                       {r.cardCategory ? ` · Category: ${r.cardCategory}` : ""}
@@ -205,7 +217,14 @@ function AdminView() {
                 ) : (
                   <>
                     <p className="text-sm"><b>{r.reporterName || "?"}</b> reported <b>{r.targetName || "—"}</b>{r.roomCode ? ` in room ${r.roomCode}` : ""}</p>
-                    <p className="truncate text-xs text-muted">{r.reason}</p>
+                    <p className="mt-1 text-xs leading-5 text-muted">
+                      Reason: <b className="text-zinc-200">{REPORT_REASON_LABELS[r.reason] || r.reason || "—"}</b>
+                      {r.targetUserId ? ` · Player ID: ${r.targetUserId}` : ""}
+                      {r.roomMode ? ` · Mode: ${r.roomMode}` : ""}
+                      {r.roomLanguage ? ` · Language: ${r.roomLanguage}` : ""}
+                      {r.roomType ? ` · Type: ${r.roomType}` : ""}
+                      {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}
+                    </p>
                   </>
                 )}
               </div>

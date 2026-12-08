@@ -1189,6 +1189,10 @@ function registerSocketHandlers(io) {
       const r = inRoom();
       if (r) void game.reportCard(io, r, user, socket, payload, typeof ack === "function" ? ack : null);
     });
+    socket.on("game:report-player", (payload = {}, ack) => {
+      const r = inRoom();
+      if (r) void game.reportPlayer(io, r, user, socket, payload, typeof ack === "function" ? ack : null);
+    });
 
     const reactBuckets = new Map();
     socket.on("game:react", ({ emoji } = {}) => {

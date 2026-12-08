@@ -29,10 +29,12 @@ import FloatingReactions from "@/components/FloatingReactions";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { api } from "@/lib/api";
 import { POINTS_ENABLED } from "@/lib/features";
 
 const REACTIONS = ["❤️", "😂", "😮", "👏", "🔥", "🎉"];
+// Preset report reasons — mirrors REPORT_REASONS in the server's
+// game.js (the server validates against its own copy; no free text).
+const REPORT_REASON_KEYS = ["bad-behaviour", "abusive-language", "chat-abuse", "cheating", "other"];
 
 // Last-room persistence for the reconnect feature: while a player is in
 // a room we remember which one, so if the app is reopened or the socket
@@ -370,12 +372,16 @@ export default function RoomPage() {
   const recStreamRef = useRef(null);
   const [summary, setSummary] = useState(null);
   const [reportTarget, setReportTarget] = useState(null);
-  const [reportReason, setReportReason] = useState("");
+  const [reportReason, setReportReason] = useState("bad-behaviour");
+  // Players this client has already reported this game (the server
+  // enforces one report per reporter→target per game; this just keeps
+  // the button state honest).
+  const [reportedPlayers, setReportedPlayers] = useState([]);
   // Card report (safety): the reportKey captured when the modal opens
   // (the live card could change while it is up), the chosen preset
   // reason, and the keys this client has already reported this session.
   const [cardReportKey, setCardReportKey] = useState(null);
-  const [cardReportReason, setCardReportReason] = useState("abusive");
+  const [cardReportReason, setCardReportReason] = useState("bad-behaviour");
   const [reportedKeys, setReportedKeys] = useState([]);
   // Set only by the explicit Leave button: a plain unmount (navigation,
   // tab close, app kill) must NOT free the seat — the reconnect grace
@@ -830,6 +836,7 @@ export default function RoomPage() {
   // Card reporting: any seated player except the dealer can report the
   // dealt card (the server re-validates membership, dealer and the
   // one-report-per-user rule). Spectators only watch, so no button.
+  const reportTargetPlayer = reportTarget ? players.find((p) => p.userId === reportTarget) : null;
   const canReportCard = Boolean(g?.card?.reportKey) && Boolean(mePlayer) && !mePlayer.spectator && g.card.dealtById !== me.id;
   const cardReported = Boolean(g?.card?.reportKey) && reportedKeys.includes(g.card.reportKey);
   // The medium the sender required for the live card; the answerer's
@@ -1049,24 +1056,31 @@ export default function RoomPage() {
   const removeProofImage = (index) =>
     updateProofImages(proofImagesRef.current.filter((_, i) => i !== index));
 
-  const submitReport = async () => {
-    try {
-      await api("/api/users/report", {
-        method: "POST",
-        body: { targetUserId: reportTarget, roomCode: room.code, reason: reportReason },
-      });
-      toast(t("room.reportDone"), "success");
-      setReportTarget(null);
-      setReportReason("");
-    } catch (err) {
-      toast(err.message, "error");
-    }
+  // Direct player report (players panel): preset reasons only, filed
+  // over the socket so the server can validate room membership, the
+  // spectator ban and the one-per-pair-per-game limit.
+  const openPlayerReport = (userId) => {
+    setReportTarget(userId);
+    setReportReason("bad-behaviour");
+  };
+
+  const submitReport = () => {
+    if (!socket || !reportTarget) return;
+    const targetId = reportTarget;
+    socket.emit("game:report-player", { targetId, reason: reportReason }, (res) => {
+      if (res?.ok) {
+        setReportedPlayers((list) => (list.includes(targetId) ? list : [...list, targetId]));
+        setReportTarget(null);
+        toast(t("room.reportPlayerDone"), "success");
+      }
+      // Failures also arrive as an error:toast from the server.
+    });
   };
 
   const openCardReport = () => {
     if (!g?.card?.reportKey) return;
     setCardReportKey(g.card.reportKey);
-    setCardReportReason("abusive");
+    setCardReportReason("bad-behaviour");
   };
 
   const submitCardReport = () => {
@@ -1857,7 +1871,12 @@ export default function RoomPage() {
                     <span className="spin-orbit spin-orbit--1" aria-hidden><i /></span>
                     <span className="spin-orbit spin-orbit--2" aria-hidden><i /></span>
                     <div className="bottle-pedestal spin-board-stage">
-                      <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={g.currentPlayerId || g.spinTargetId} dealerId={g.dealerId || null} />
+                      {/* During "spinning" the target/dealer ids are withheld
+                          from the board entirely: the seat marks are the
+                          reveal, and they land only when the spin ends
+                          (the phase flips to chooseType). Bottle2D also
+                          suppresses the marks while its animation runs. */}
+                      <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={phase === "spinning" ? null : (g.currentPlayerId || g.spinTargetId)} dealerId={phase === "spinning" ? null : (g.dealerId || null)} />
                     </div>
                     {phase === "chooseType" && current && (
                       <div className="spin-callout" role="status">
@@ -2111,11 +2130,17 @@ export default function RoomPage() {
                       {t("room.makeHost")}
                     </button>
                   )}
-                  {p.userId !== me.id && (
-                    <button className="-m-1.5 rounded-full p-2.5 text-muted transition-colors hover:bg-white/5 hover:text-red-400" title="Report player" aria-label="Report player"
-                      onClick={() => setReportTarget(p.userId)}>
-                      <FiFlag size={14} />
-                    </button>
+                  {p.userId !== me.id && !iAmSpectator && (
+                    reportedPlayers.includes(p.userId) ? (
+                      <span className="shrink-0 px-1 text-[10px] font-semibold text-muted">
+                        <FiFlag size={10} className="inline align-[-1px]" aria-hidden /> {t("room.reportedTag")}
+                      </span>
+                    ) : (
+                      <button className="-m-1.5 rounded-full p-2.5 text-muted transition-colors hover:bg-white/5 hover:text-red-400" title={t("room.report")} aria-label={t("room.report")}
+                        onClick={() => openPlayerReport(p.userId)}>
+                        <FiFlag size={14} />
+                      </button>
+                    )
                   )}
                 </motion.div>
               ))}
@@ -2136,6 +2161,12 @@ export default function RoomPage() {
                         <span className="min-w-0 truncate text-sm font-medium">{displayNameOf(p)}</span>
                         <span className="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">{t("room.waitingTag")}</span>
                         {!p.connected && <span className="shrink-0 text-xs text-red-400">{t("room.offlineTag")}</span>}
+                        {p.userId !== me.id && !iAmSpectator && !reportedPlayers.includes(p.userId) && (
+                          <button className="shrink-0 rounded-full p-1.5 text-muted transition-colors hover:bg-white/5 hover:text-red-400" title={t("room.report")} aria-label={t("room.report")}
+                            onClick={() => openPlayerReport(p.userId)}>
+                            <FiFlag size={12} />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -2245,10 +2276,30 @@ export default function RoomPage() {
             aria-label={t("room.report")}
           >
             <h3 className="font-bold">{t("room.report")}</h3>
-            <textarea className="input mt-3" rows={3} maxLength={500} placeholder={t("room.reportPh")}
-              value={reportReason} onChange={(e) => setReportReason(e.target.value)} />
+            <p className="mt-1.5 text-xs leading-5 text-muted">
+              {t("room.reportPlayerNote", { name: reportTargetPlayer ? nameOf(reportTargetPlayer) : "" })}
+            </p>
+            <div className="mt-3 space-y-2" role="radiogroup" aria-label={t("room.report")}>
+              {REPORT_REASON_KEYS.map((r) => (
+                <label
+                  key={r}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
+                    reportReason === r ? "border-primary/60 bg-primary/10 text-white" : "border-white/10 bg-white/[0.03] text-muted hover:text-white"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="player-report-reason"
+                    className="accent-fuchsia-500"
+                    checked={reportReason === r}
+                    onChange={() => setReportReason(r)}
+                  />
+                  {t(`room.reportReason.${r}`)}
+                </label>
+              ))}
+            </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button className="btn-accent flex-1" disabled={reportReason.trim().length < 3} onClick={submitReport}>{t("room.submitReport")}</button>
+              <button className="btn-accent flex-1" onClick={submitReport}>{t("room.submitReport")}</button>
               <button className="btn-ghost" onClick={() => setReportTarget(null)}>{t("room.cancel")}</button>
             </div>
           </motion.div>
@@ -2276,7 +2327,7 @@ export default function RoomPage() {
             <h3 className="font-bold">{t("room.reportCardTitle")}</h3>
             <p className="mt-1.5 text-xs leading-5 text-muted">{t("room.reportCardNote")}</p>
             <div className="mt-3 space-y-2" role="radiogroup" aria-label={t("room.reportCardTitle")}>
-              {["abusive", "minor-safety", "spam", "other"].map((r) => (
+              {REPORT_REASON_KEYS.map((r) => (
                 <label
                   key={r}
                   className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${

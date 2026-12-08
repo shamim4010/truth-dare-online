@@ -30,7 +30,9 @@ const STAGE_PAD = 4;
 function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
   const quality = useStore((s) => s.quality);
   const [rotation, setRotation] = useState(0);
+  const [spinAnim, setSpinAnim] = useState(null);
   const [isSpinning, setIsSpinning] = useState(false);
+  const rotationRef = useRef(0);
   const lastSpinRef = useRef(null);
   const stageRef = useRef(null);
   const [stageSize, setStageSize] = useState(340);
@@ -61,12 +63,37 @@ function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
     }
     const per = 360 / players.length;
     const target = idx * per;
-    setRotation((prev) => {
-      const base = prev - (prev % 360);
-      let next = base + 360 * 4 + target;
-      if (next <= prev) next += 360;
-      return next;
-    });
+    const from = rotationRef.current;
+    const base = from - (from % 360);
+    // Randomised full turns (4-6): a fixed turn count lets watchers
+    // count rotations and call the seat early.
+    const turns = 4 + Math.floor(Math.random() * 3);
+    let final = base + 360 * turns + target;
+    if (final <= from) final += 360;
+    rotationRef.current = final;
+    setRotation(final);
+    if (quality === "off") {
+      setSpinAnim(null);
+    } else {
+      // Unreadable speed profile (user order 2026-12-08: the old single
+      // ease-out decelerated monotonically, so the crawl telegraphed
+      // the stopping seat). Now: fast launch -> slow crawl -> a feint
+      // burst that speeds back up -> only the final settle decelerates,
+      // landing exactly on the target. The segment fractions are
+      // jittered per spin, and because the delta spans several full
+      // turns the intermediate keyframes point at arbitrary seats.
+      const delta = final - from;
+      const j = (v, amt) => v + (Math.random() * 2 - 1) * amt;
+      const f1 = j(0.44, 0.02);
+      const f2 = f1 + j(0.22, 0.02);
+      const f3 = f2 + j(0.22, 0.02);
+      setSpinAnim({
+        values: [from, from + f1 * delta, from + f2 * delta, from + f3 * delta, final],
+        times: [0, j(0.3, 0.03), j(0.58, 0.03), j(0.78, 0.02), 1],
+        eases: ["easeOut", "easeInOut", "easeInOut", "easeOut"],
+        duration: 3,
+      });
+    }
     return () => clearTimeout(spinTimer);
   }, [spinEvent, players, quality]);
 
@@ -101,9 +128,14 @@ function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
         const rad = (angle * Math.PI) / 180;
         const x = radius * Math.sin(rad);
         const y = -radius * Math.cos(rad);
-        const isCurrent = p.userId === currentPlayerId;
+        // REVEAL GATING: while the bottle is turning, NO seat wears the
+        // answerer/dealer marks — the room state already carries the
+        // target (the animation needs it), but painting the highlight
+        // early telegraphed the winner before the spin ended. The marks
+        // appear only once the spin has fully stopped.
+        const isCurrent = p.userId === currentPlayerId && !isSpinning;
         // The seat the bottle's BACK selected: this player deals the card.
-        const isDealer = Boolean(dealerId) && p.userId === dealerId;
+        const isDealer = Boolean(dealerId) && p.userId === dealerId && !isSpinning;
         // Top-half seats flip the stack: the name chip sits on the
         // OUTER side (away from the centre), so the side of the block
         // facing the bottle is just the avatar — the bottle's cap then
@@ -145,8 +177,10 @@ function Bottle2D({ players, spinEvent, currentPlayerId, dealerId }) {
       <motion.div
         className={`bottle-2d-wrap absolute left-1/2 top-1/2 ${isSpinning ? "is-spinning" : ""}`}
         style={{ x: "-50%", y: "-50%" }}
-        animate={{ rotate: rotation }}
-        transition={{ duration: quality === "off" ? 0.7 : 3, ease: [0.15, 0.9, 0.25, 1] }}
+        animate={spinAnim ? { rotate: spinAnim.values } : { rotate: rotation }}
+        transition={spinAnim
+          ? { duration: spinAnim.duration, times: spinAnim.times, ease: spinAnim.eases }
+          : { duration: quality === "off" ? 0.7 : 0.3, ease: "easeOut" }}
       >
         <svg width={Math.round(58 * bottleScale)} height={Math.round(156 * bottleScale)} viewBox="0 0 58 156" aria-label="Spinning bottle">
           <defs>
