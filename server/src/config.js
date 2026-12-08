@@ -52,12 +52,21 @@ const config = {
   // is debounced before the player is treated as offline.
   reconnectGraceMs: parseInt(process.env.RECONNECT_GRACE_MS || "", 10) || 3 * 60 * 1000,
   presenceOfflineDebounceMs: parseInt(process.env.PRESENCE_OFFLINE_DEBOUNCE_MS || "", 10) || 3000,
-  // Outgoing mail (password-reset emails). Provider-agnostic SMTP via
-  // nodemailer: any SMTP account works (a Gmail App Password is the
-  // simplest free option). When SMTP_HOST is unset, no real mail can be
-  // sent: in development the mailer logs the message (including the reset
-  // link) to the server console instead; in production the forgot-password
-  // endpoint fails soft (logs + the usual generic response, no crash).
+  // Outgoing mail (password-reset emails). PREFERRED transport: the
+  // Brevo HTTPS API (BREVO_API_KEY) — plain HTTPS, so it works on hosts
+  // like Render that block outbound SMTP ports (25/465/587), where the
+  // Gmail/SMTP path below can never connect. FALLBACK transport:
+  // provider-agnostic SMTP via nodemailer, used only when BREVO_API_KEY
+  // is unset (fine on hosts that allow outbound SMTP). When neither is
+  // configured, no real mail can be sent: in development the mailer logs
+  // the message (including the reset link) to the server console
+  // instead; in production the forgot-password endpoint fails soft
+  // (logs + the usual generic response, no crash).
+  brevo: {
+    apiKey: process.env.BREVO_API_KEY || "",
+    // Overridable mainly so tests can point at a local stub server.
+    apiUrl: process.env.BREVO_API_URL || "https://api.brevo.com/v3/smtp/email",
+  },
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: parseInt(process.env.SMTP_PORT || "587", 10),
