@@ -23,8 +23,14 @@ const PROOF_LIMITS = { photo: 2_200_000, video: 28_000_000, voice: 12_000_000 };
 // once (multi-image proof); video/voice proofs stay single-file.
 const PROOF_MAX_ITEMS = { photo: 4, video: 1, voice: 1 };
 // Cap on the summed data-URL length of one submission (chars), so a
-// multi-image proof can never crowd out the socket buffer.
-const PROOF_TOTAL_LIMIT = 12_000_000;
+// proof can never crowd out the socket buffer. This must NEVER be lower
+// than what the per-type limits above allow for a single submission:
+// video/voice proofs are single-file, so their total IS their per-item
+// length — when this cap sat at 12M, every video over ~9 MB was rejected
+// here even though the client (20 MB) and PROOF_LIMITS.video (28M) both
+// allowed it, and the socket buffer (30 MB in index.js) was sized for it.
+// Multi-photo sums stay far below this (4 × 2.2M ≈ 8.8M by construction).
+const PROOF_TOTAL_LIMIT = 28_000_000;
 const PROOF_PREFIX = { photo: "data:image/", video: "data:video/", voice: "data:audio/" };
 // Answer mediums a dealer can require when sending a card. "text" is a
 // written answer, photo/video/voice are media submissions, "any" lets the

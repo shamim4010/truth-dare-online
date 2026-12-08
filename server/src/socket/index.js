@@ -431,6 +431,24 @@ function shieldSocketHandlers(socket, label) {
   });
 }
 
+/**
+ * Guard for the fire-and-forget game-engine calls below: those handlers
+ * are synchronous dispatchers that `void` an async engine function, so
+ * the per-socket shield above never sees its rejection — the process net
+ * in server/src/index.js kept the process alive, but the player got NO
+ * feedback at all (a dead-feeling button: e.g. a dealer's random preview
+ * silently never arriving after a transient data-layer error). Route
+ * every such call through here so a failure is logged AND surfaced to
+ * the acting player as the same generic toast the shield uses.
+ */
+function guardGameCall(socket, promise) {
+  if (!promise || typeof promise.catch !== "function") return;
+  promise.catch((err) => {
+    console.error("[socket:game] async handler error:", err && err.message);
+    try { socket.emit("error:toast", { message: "Something went wrong. Please try again." }); } catch { /* socket gone */ }
+  });
+}
+
 const roomCreatesInFlight = new Set(); // userIds with a room:create between its guard check and the record write
 
 function registerSocketHandlers(io) {
@@ -1161,10 +1179,10 @@ function registerSocketHandlers(io) {
 
     // ---------- game actions (server-validated in game.js) ----------
     const inRoom = () => runtime.getRoom(socket.data.roomCode);
-    socket.on("game:start", () => { const r = inRoom(); if (r) void game.startGame(io, r, user, socket); });
+    socket.on("game:start", () => { const r = inRoom(); if (r) guardGameCall(socket, game.startGame(io, r, user, socket)); });
     socket.on("game:spin", () => { const r = inRoom(); if (r) game.requestSpin(io, r, user, socket); });
     socket.on("game:choose-type", ({ type } = {}) => { const r = inRoom(); if (r) game.chooseType(io, r, user, socket, type); });
-    socket.on("game:preview-random", () => { const r = inRoom(); if (r) void game.previewRandom(io, r, user, socket); });
+    socket.on("game:preview-random", () => { const r = inRoom(); if (r) guardGameCall(socket, game.previewRandom(io, r, user, socket)); });
     socket.on("game:send-card", ({ medium } = {}) => { const r = inRoom(); if (r) game.sendCard(io, r, user, socket, medium); });
     socket.on("game:deal-custom", ({ text, medium, proofType } = {}) => {
       const r = inRoom();
@@ -1172,26 +1190,26 @@ function registerSocketHandlers(io) {
       // accepted as a legacy alias from older clients.
       if (r) game.dealCustom(io, r, user, socket, text, medium || proofType);
     });
-    socket.on("game:answer", ({ text } = {}) => { const r = inRoom(); if (r) void game.submitAnswer(io, r, user, socket, text); });
-    socket.on("game:proof", (payload = {}) => { const r = inRoom(); if (r) void game.submitProof(io, r, user, socket, payload); });
+    socket.on("game:answer", ({ text } = {}) => { const r = inRoom(); if (r) guardGameCall(socket, game.submitAnswer(io, r, user, socket, text)); });
+    socket.on("game:proof", (payload = {}) => { const r = inRoom(); if (r) guardGameCall(socket, game.submitProof(io, r, user, socket, payload)); });
     socket.on("game:vote", ({ accept } = {}) => { const r = inRoom(); if (r) game.castVote(io, r, user, socket, Boolean(accept)); });
-    socket.on("game:review", ({ accept } = {}) => { const r = inRoom(); if (r) void game.reviewSubmission(io, r, user, socket, Boolean(accept)); });
-    socket.on("game:skip", () => { const r = inRoom(); if (r) void game.skipTurn(io, r, user, socket); });
+    socket.on("game:review", ({ accept } = {}) => { const r = inRoom(); if (r) guardGameCall(socket, game.reviewSubmission(io, r, user, socket, Boolean(accept))); });
+    socket.on("game:skip", () => { const r = inRoom(); if (r) guardGameCall(socket, game.skipTurn(io, r, user, socket)); });
     socket.on("game:force-skip", () => {
       const r = inRoom();
-      if (r && r.hostId === user.id) void game.skipTurn(io, r, user, socket, { forced: true });
+      if (r && r.hostId === user.id) guardGameCall(socket, game.skipTurn(io, r, user, socket, { forced: true }));
     });
     socket.on("game:pause", () => { const r = inRoom(); if (r) game.setPaused(io, r, user, socket, true); });
     socket.on("game:resume", () => { const r = inRoom(); if (r) game.setPaused(io, r, user, socket, false); });
     socket.on("game:back-to-lobby", () => { const r = inRoom(); if (r) game.backToLobby(io, r, user, socket); });
-    socket.on("game:end", () => { const r = inRoom(); if (r) void game.endGameByHost(io, r, user, socket); });
+    socket.on("game:end", () => { const r = inRoom(); if (r) guardGameCall(socket, game.endGameByHost(io, r, user, socket)); });
     socket.on("game:report-card", (payload = {}, ack) => {
       const r = inRoom();
-      if (r) void game.reportCard(io, r, user, socket, payload, typeof ack === "function" ? ack : null);
+      if (r) guardGameCall(socket, game.reportCard(io, r, user, socket, payload, typeof ack === "function" ? ack : null));
     });
     socket.on("game:report-player", (payload = {}, ack) => {
       const r = inRoom();
-      if (r) void game.reportPlayer(io, r, user, socket, payload, typeof ack === "function" ? ack : null);
+      if (r) guardGameCall(socket, game.reportPlayer(io, r, user, socket, payload, typeof ack === "function" ? ack : null));
     });
 
     const reactBuckets = new Map();

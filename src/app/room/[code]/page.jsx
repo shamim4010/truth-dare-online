@@ -357,6 +357,10 @@ export default function RoomPage() {
   const [previewMedium, setPreviewMedium] = useState("text");
   const [anyChoice, setAnyChoice] = useState(null); // answerer's own pick when the card medium is "any"
   const [answer, setAnswer] = useState("");
+  // True between emitting an answer/proof and the server moving the turn
+  // on (or rejecting it): locks the submit button against double-taps
+  // WITHOUT discarding the local answer/proof — see the submit handlers.
+  const [submitSent, setSubmitSent] = useState(false);
   const [proofData, setProofData] = useState("");
   // Photo proofs can carry several images at once (multi-image proof);
   // video/voice proofs stay single-file in proofData.
@@ -522,7 +526,15 @@ export default function RoomPage() {
       }
       setSpinEvent({ ...e, at: Date.now() });
     };
-    const onToast = ({ message }) => toast(message, "error");
+    const onToast = ({ message }) => {
+      toast(message, "error");
+      // A server rejection of a just-sent answer/proof arrives here:
+      // re-arm the submit button. The local answer/proof itself is KEPT
+      // (it is only cleared by the phase-change effect, on success), so
+      // the player can fix and resend instead of picking or recording
+      // the file all over again.
+      setSubmitSent(false);
+    };
     const onEnded = (data) => setSummary(data);
     const onKicked = () => {
       clearLastRoom();
@@ -668,6 +680,7 @@ export default function RoomPage() {
     setAnswer("");
     setProofData("");
     updateProofImages([]);
+    setSubmitSent(false);
   }, [phaseKey]);
 
   // State-derived spin trigger: the room state itself carries the spin
@@ -1274,8 +1287,8 @@ export default function RoomPage() {
                   />
                   <button
                     className="btn-primary w-full"
-                    disabled={answer.trim().length < 1}
-                    onClick={() => { socket.emit("game:answer", { text: answer }); setAnswer(""); }}
+                    disabled={answer.trim().length < 1 || submitSent}
+                    onClick={() => { socket.emit("game:answer", { text: answer }); setSubmitSent(true); }}
                   >
                     {t("room.submitAnswer")}
                   </button>
@@ -1357,18 +1370,23 @@ export default function RoomPage() {
                   )}
                   <button
                     className="btn-accent w-full"
-                    disabled={subMedium === "photo" ? proofImages.length === 0 : (!proofData || recording)}
+                    disabled={submitSent || (subMedium === "photo" ? proofImages.length === 0 : (!proofData || recording))}
                     onClick={() => {
+                      // Do NOT clear the local proof here: if the server
+                      // rejects the submission, the file must still be on
+                      // screen for a retry (the old clear-on-tap made a
+                      // rejected video vanish, looking exactly like
+                      // "submit does nothing"). On success the phase
+                      // change clears it via the phaseKey effect.
                       if (subMedium === "photo") {
                         socket.emit("game:proof", {
                           items: proofImages.map((data) => ({ data, mediaType: "photo" })),
                           mediaType: "photo",
                         });
-                        updateProofImages([]);
                       } else {
                         socket.emit("game:proof", { data: proofData, mediaType: subMedium });
-                        setProofData("");
                       }
+                      setSubmitSent(true);
                     }}
                   >
                     {t("room.submitProof")}
