@@ -1,7 +1,7 @@
 "use client";
 
-import { FiFeather, FiSmile, FiTarget, FiZap } from "react-icons/fi";
 import { useT } from "@/lib/i18n";
+import { MODE_PRESETS } from "@/lib/modes";
 
 /**
  * Visual "Modes" grid in the reference app's style: big tappable icon
@@ -10,13 +10,9 @@ import { useT } from "@/lib/i18n";
  * pair, nothing else. No new gameplay categories are introduced; the
  * classic mode/difficulty selects stay available below the grid, and a
  * preset reads as active exactly when the current pair matches it.
+ * The preset list itself lives in @/lib/modes with every other mode
+ * definition.
  */
-export const MODE_PRESETS = [
-  { id: "soft", icon: FiFeather, accent: "teal", mode: "classic", difficulty: "easy" },
-  { id: "fun", icon: FiSmile, accent: "yellow", mode: "funny", difficulty: "mixed" },
-  { id: "hard", icon: FiZap, accent: "pink", mode: "challenge", difficulty: "medium" },
-  { id: "extreme", icon: FiTarget, accent: "magenta", mode: "challenge", difficulty: "hard" },
-];
 
 export default function ModeGrid({ mode, difficulty, onPick }) {
   const t = useT();

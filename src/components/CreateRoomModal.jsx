@@ -10,25 +10,13 @@ import CustomSelect from "@/components/CustomSelect";
 import { CrownMark } from "@/components/Logo";
 import NumberField from "@/components/NumberField";
 import { getSocket } from "@/lib/socket";
+import { MODES } from "@/lib/modes";
 import { POINTS_ENABLED } from "@/lib/features";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 
-// The FULL mode list (keep in sync with SETTING_MODES in the room page
-// and MODE_CATEGORIES on the server). "adult" is the 18+ mode and is
-// badged as such.
-const MODES = [
-  { value: "classic", labelKey: "mode.classic" },
-  { value: "friends", labelKey: "mode.friends" },
-  { value: "party", labelKey: "mode.party" },
-  { value: "funny", labelKey: "mode.funny" },
-  { value: "couples", labelKey: "mode.couples" },
-  { value: "challenge", labelKey: "mode.challenge" },
-  { value: "random", labelKey: "mode.random" },
-  { value: "custom", labelKey: "mode.custom" },
-  { value: "solo", labelKey: "mode.solo" },
-  { value: "adult", labelKey: "mode.adult" },
-];
+// The FULL mode list lives in @/lib/modes (shared with the dashboard
+// cards and the room settings select).
 const CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
 
 /**

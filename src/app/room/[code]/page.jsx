@@ -30,6 +30,8 @@ import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { POINTS_ENABLED } from "@/lib/features";
+import NumberField from "@/components/NumberField";
+import { MODE_IDS } from "@/lib/modes";
 
 const REACTIONS = ["❤️", "😂", "😮", "👏", "🔥", "🎉"];
 // Preset report reasons — mirrors REPORT_REASONS in the server's
@@ -155,45 +157,10 @@ function validateVideoFile(file) {
 
 const MEDIA_MAX = { photo: 8 * 1024 * 1024, video: 20 * 1024 * 1024, voice: 8 * 1024 * 1024 };
 
-/**
- * Numeric field that only clamps on commit (blur / Enter), never per
- * keystroke — the same pattern as the dashboard's NumberField, duplicated
- * here for the lobby settings editor so typing is never fought.
- */
-function NumberField({ value, min, max, step, onCommit }) {
-  const [text, setText] = useState(String(value));
-  const [editing, setEditing] = useState(false);
-  useEffect(() => {
-    if (!editing) setText(String(value));
-  }, [value, editing]);
-  const commit = (raw) => {
-    const n = parseInt(raw, 10);
-    if (Number.isNaN(n)) {
-      setText(String(value));
-      return;
-    }
-    const clamped = Math.max(min, Math.min(max, n));
-    setText(String(clamped));
-    if (clamped !== value) onCommit(clamped);
-  };
-  return (
-    <input
-      className="input"
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      step={step}
-      value={text}
-      onFocus={() => setEditing(true)}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={(e) => { setEditing(false); commit(e.target.value); }}
-      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-    />
-  );
-}
-
-const SETTING_MODES = ["classic", "friends", "party", "funny", "couples", "challenge", "random", "custom", "solo", "adult"];
+// Numeric settings fields use the shared @/components/NumberField
+// (steppers + clamp-on-commit) — the room page used to carry a private
+// copy without the steppers; it now renders the same component as the
+// create-room form.
 const SETTING_CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
 
 function readAsDataUrl(file) {
@@ -1784,7 +1751,7 @@ export default function RoomPage() {
                       <div>
                         <label className="label">{t("dash.mode")}</label>
                         <CustomSelect value={settingsForm.mode} onChange={(v) => setSettingsForm((f) => ({ ...f, mode: v }))}
-                          options={SETTING_MODES.map((m) => ({ value: m, label: m === "adult" ? `${t("mode.adult")} · 18+` : t(`mode.${m}`) }))} />
+                          options={MODE_IDS.map((m) => ({ value: m, label: m === "adult" ? `${t("mode.adult")} · 18+` : t(`mode.${m}`) }))} />
                       </div>
                       <div>
                         <label className="label">{t("dash.maxPlayers")}</label>

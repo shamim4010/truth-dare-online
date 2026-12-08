@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   FiArrowRight, FiAward, FiLayers, FiLock, FiPlay, FiPlus,
-  FiRefreshCw, FiRotateCw, FiSmile, FiUsers, FiZap,
+  FiRefreshCw, FiRotateCw, FiUsers, FiZap,
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -14,11 +14,12 @@ import AnimatedNumber from "@/components/AnimatedNumber";
 import Avatar, { displayNameOf } from "@/components/Avatar";
 import CreateRoomModal from "@/components/CreateRoomModal";
 import { CrownMark } from "@/components/Logo";
-import { api } from "@/lib/api";
+import { api, PUBLIC_ROOMS_POLL_MS } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { POINTS_ENABLED } from "@/lib/features";
+import { HOME_MODES } from "@/lib/modes";
 
 function Landing() {
   const t = useT();
@@ -97,12 +98,6 @@ function Landing() {
   );
 }
 
-const HOME_MODES = [
-  { id: "classic", icon: FiAward, accent: "yellow", mode: "classic", difficulty: "easy", titleKey: "mode.classic", subKey: "preset.softDesc" },
-  { id: "funny", icon: FiSmile, accent: "pink", mode: "funny", difficulty: "mixed", titleKey: "mode.funny", subKey: "preset.funDesc" },
-  { id: "challenge", icon: FiZap, accent: "teal", mode: "challenge", difficulty: "hard", titleKey: "mode.challenge", subKey: "preset.extremeDesc" },
-];
-
 function Dashboard() {
   const user = useStore((s) => s.user);
   const toast = useStore((s) => s.toast);
@@ -137,7 +132,7 @@ function Dashboard() {
 
   useEffect(() => {
     loadRooms();
-    const interval = setInterval(loadRooms, 8000);
+    const interval = setInterval(loadRooms, PUBLIC_ROOMS_POLL_MS);
     api("/api/users/friends")
       .then((d) => setFriends((d.friends || []).filter((f) => f.online)))
       .catch(() => {});

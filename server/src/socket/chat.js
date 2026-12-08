@@ -16,6 +16,9 @@ const typingStates = new Map(); // `${roomCode}:${userId}` -> boolean (last rela
 // Chat send limit: 6 messages per 5 s per user (shared limiter factory in
 // utils.js — the room-join limiter in socket/index.js uses the same one).
 const rateLimited = makeRateLimiter(6, 5000);
+// DMs get their OWN bucket: a player chatting fast in a room must not have
+// their private messages silently swallowed by the room-chat limit.
+const dmRateLimited = makeRateLimiter(6, 5000);
 
 function messageView(m) {
   return {
@@ -176,7 +179,7 @@ function registerChat(io, socket) {
   socket.on("chat:dm", async ({ toUserId, text } = {}) => {
     const raw = String(text || "").trim();
     if (!raw || raw.length > 500 || !toUserId || toUserId === user.id) return;
-    if (rateLimited(user.id)) {
+    if (dmRateLimited(user.id)) {
       socket.emit("error:toast", { message: "You are sending messages too fast." });
       return;
     }

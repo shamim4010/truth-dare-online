@@ -1,5 +1,8 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
+/** How often public-room lists refresh (dashboard + Watch page share this). */
+export const PUBLIC_ROOMS_POLL_MS = 5000;
+
 export function getToken() {
   if (typeof window === "undefined") return "";
   return localStorage.getItem("td_token") || "";

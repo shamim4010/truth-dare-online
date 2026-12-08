@@ -680,16 +680,19 @@ function clearPreviews(io, room, exceptUserId = null) {
 
 function checkDealer(room, user, socket) {
   const g = room.game;
-  if (g.phase !== "dealing") { fail(socket, "No card is being dealt right now."); return false; }
-  if (g.currentPlayerId === user.id) { fail(socket, "You cannot deal your own card."); return false; }
   const me = room.players.get(user.id);
   if (!me) { fail(socket, "You are not in this room."); return false; }
   // Spectators watch only — they must never deal (their previews would also
   // leak nothing, but dealing changes the game, so it is rejected here).
   if (me.spectator) { fail(socket, "Spectators cannot deal cards."); return false; }
   // Waiting players (seated mid-game) watch this turn only — no dealing
-  // until the next spin activates them.
+  // until the next spin activates them. These membership checks run BEFORE
+  // the phase check: a waiting player who taps Deal during chooseType /
+  // answering gets the message that actually applies to them, not a
+  // misleading "no card is being dealt".
   if (me.waiting) { fail(socket, "You're in — you'll play from the next spin."); return false; }
+  if (g.phase !== "dealing") { fail(socket, "No card is being dealt right now."); return false; }
+  if (g.currentPlayerId === user.id) { fail(socket, "You cannot deal your own card."); return false; }
   // Bottle-back rule: only the player the bottle's back selected at
   // spin time may deal this turn (random preview/send and custom deal
   // alike). dealerId is null only in the degenerate solo-seat case,

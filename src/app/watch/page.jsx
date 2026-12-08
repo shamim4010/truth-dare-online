@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FiArrowLeft, FiEye, FiLock, FiPlay, FiRefreshCw, FiSearch, FiSettings, FiUsers } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
-import { api } from "@/lib/api";
+import { api, PUBLIC_ROOMS_POLL_MS } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
 const FILTERS = [
@@ -48,7 +48,7 @@ function WatchList() {
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 5000);
+    const id = setInterval(load, PUBLIC_ROOMS_POLL_MS);
     return () => clearInterval(id);
   }, [load]);
 
