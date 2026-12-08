@@ -35,8 +35,15 @@ async function deleteAllForUser(userId) {
 
 /**
  * Issue a fresh reset token for `user` and email the link. Any previous
- * tokens are invalidated first. Resolves once the mail attempt finished
- * (the mailer never throws).
+ * tokens are invalidated first.
+ *
+ * Delivery is deliberately NOT awaited: the HTTP response must never
+ * wait on an SMTP round-trip (a cold server plus a slow first Gmail
+ * connection once held /forgot-password open for 90+ seconds, which
+ * looked like a dead button on the client). The mailer never throws
+ * and logs its own failures; the extra .catch is belt-and-braces so a
+ * delivery problem can never surface as an unhandled rejection either.
+ * Resolves as soon as the token is stored and the send is queued.
  */
 async function requestPasswordReset(user) {
   await deleteAllForUser(user.id);
@@ -49,7 +56,10 @@ async function requestPasswordReset(user) {
   });
   const base = config.clientUrls[0] || "http://localhost:3000";
   const resetUrl = `${base}/reset-password?token=${raw}`;
-  return sendPasswordResetEmail(user, resetUrl);
+  void Promise.resolve(sendPasswordResetEmail(user, resetUrl)).catch((err) => {
+    console.error(`[mailer] Unexpected reset-mail failure for ${user.email}:`, err && err.message);
+  });
+  return { queued: true };
 }
 
 /**

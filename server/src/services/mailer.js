@@ -24,6 +24,14 @@ if (config.mailEnabled) {
     port: config.smtp.port,
     secure: config.smtp.secure,
     auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
+    // Explicit, bounded timeouts. Nodemailer's defaults are minutes-long
+    // (socketTimeout alone defaults to 10 min), so a stalled SMTP
+    // connection could otherwise pin a socket — and, before the
+    // forgot-password route stopped awaiting delivery, the HTTP
+    // response itself — for many minutes.
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
   });
 }
 

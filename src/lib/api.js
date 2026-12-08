@@ -12,15 +12,41 @@ export function setToken(token) {
   else localStorage.removeItem("td_token");
 }
 
-export async function api(path, { method = "GET", body, token } = {}) {
-  const res = await fetch(`${API_URL}${path}`, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token || getToken() ? { Authorization: `Bearer ${token || getToken()}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+export async function api(path, { method = "GET", body, token, timeoutMs = 30000 } = {}) {
+  // Every request is time-boxed: without a timeout a slow server (the
+  // free-tier backend can take a minute to wake) leaves the calling
+  // page stuck on a disabled button forever with no error at all.
+  // Callers can pass timeoutMs: 0 to opt out.
+  const controller = timeoutMs > 0 && typeof AbortController !== "undefined"
+    ? new AbortController()
+    : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  let res;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token || getToken() ? { Authorization: `Bearer ${token || getToken()}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller ? controller.signal : undefined,
+    });
+  } catch {
+    // Network failure or our own timeout abort — normalise both into a
+    // coded error (status 0) so pages can show a friendly localised
+    // message instead of a raw "Failed to fetch".
+    const err = new Error(
+      controller && controller.signal.aborted
+        ? "The server is taking too long to respond."
+        : "Could not reach the server."
+    );
+    err.code = controller && controller.signal.aborted ? "TIMEOUT" : "NETWORK";
+    err.status = 0;
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   let data = null;
   try {
     data = await res.json();
