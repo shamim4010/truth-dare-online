@@ -25,11 +25,13 @@ function SettingsView() {
   useEffect(() => {
     api("/api/users/me/profile")
       .then((d) => { if (d.profile?.settings) setSettings(d.profile.settings); })
-      .catch(() => {});
+      // Not silent: if this fails the toggles show defaults, and saving
+      // them would overwrite the stored settings — the user must know.
+      .catch((e) => toast(e.message, "error"));
     api("/api/users/me/blocks")
       .then((d) => setBlocked(d.blocked || []))
-      .catch(() => {});
-  }, []);
+      .catch((e) => toast(e.message, "error"));
+  }, [toast]);
 
   const saveSettings = async () => {
     setSaving(true);

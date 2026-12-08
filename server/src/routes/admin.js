@@ -1,7 +1,8 @@
 const express = require("express");
 const { z } = require("zod");
 const { db } = require("../data");
-const { newId, publicUser } = require("../utils");
+const config = require("../config");
+const { newId, publicUser, wrapRouter } = require("../utils");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const runtime = require("../socket/runtime");
 
@@ -56,7 +57,13 @@ router.get("/users", async (req, res) => {
 router.post("/users/:id/ban", async (req, res) => {
   const user = await db.getAccount(req.params.id);
   if (!user) return res.status(404).json({ error: "User not found." });
-  if (user.isAdmin) return res.status(400).json({ error: "Cannot ban an admin." });
+  // "Admin" means the same here as in requireAdmin: the isAdmin flag OR an
+  // email on the ADMIN_EMAILS list. Previously only the flag was checked,
+  // so an email-listed admin (flag unset) could be banned — and banned
+  // accounts are rejected at token verification, locking that admin out.
+  if (user.isAdmin || config.adminEmails.includes((user.email || "").toLowerCase())) {
+    return res.status(400).json({ error: "Cannot ban an admin." });
+  }
   await db.updateAccount(user.id, { banned: true });
   // Immediately revoke active realtime connections as well as blocking future
   // HTTP/Socket.IO authentication attempts.
@@ -164,5 +171,11 @@ router.get("/announcements", async (req, res) => {
   );
   res.json({ announcements: items });
 });
+
+// Express 4: forward async rejections to the error middleware instead of
+// hanging the request (see wrapRouter in ../utils). Recursion in
+// wrapRouter also covers the mounted /questions and /challenges
+// sub-routers created by cardRoutes().
+wrapRouter(router);
 
 module.exports = router;

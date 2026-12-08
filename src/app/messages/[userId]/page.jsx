@@ -29,9 +29,19 @@ function DMView() {
         setMessages((prev) => [...prev, m]);
       }
     };
+    // The server reports DM rejections (blocked, rate limit) as
+    // error:toast — the room page listens for it, this page did not,
+    // so a rejected DM vanished with the cleared input and no feedback.
+    const onErrorToast = ({ message } = {}) => {
+      if (message) toast(message, "error");
+    };
     sock.on("chat:dm", onDm);
-    return () => { sock.off("chat:dm", onDm); };
-  }, [userId, me.id]);
+    sock.on("error:toast", onErrorToast);
+    return () => {
+      sock.off("chat:dm", onDm);
+      sock.off("error:toast", onErrorToast);
+    };
+  }, [userId, me.id, toast]);
 
   useEffect(() => {
     const el = listRef.current;

@@ -1,7 +1,7 @@
 const express = require("express");
 const { z } = require("zod");
 const { db } = require("../data");
-const { newId, publicUser, privateUser } = require("../utils");
+const { newId, publicUser, privateUser, wrapRouter } = require("../utils");
 const { requireAuth } = require("../middleware/auth");
 const runtime = require("../socket/runtime");
 const { notify } = require("../services/progression");
@@ -316,5 +316,9 @@ router.get("/leaderboard", async (req, res) => {
       })),
   });
 });
+
+// Express 4: forward async rejections to the error middleware instead of
+// hanging the request (see wrapRouter in ../utils).
+wrapRouter(router);
 
 module.exports = router;

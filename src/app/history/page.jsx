@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FiClock } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import { api } from "@/lib/api";
+import { POINTS_ENABLED } from "@/lib/features";
 
 function HistoryList() {
   const [items, setItems] = useState(null);
@@ -42,7 +43,7 @@ function HistoryList() {
               {h.winnerName && <> · Winner: {h.winnerName}</>}
             </p>
           </div>
-          <span className="ml-auto font-bold">{h.myScore} pts</span>
+          {POINTS_ENABLED && <span className="ml-auto font-bold">{h.myScore} pts</span>}
         </div>
       ))}
     </div>

@@ -1,5 +1,6 @@
 const express = require("express");
 const runtime = require("../socket/runtime");
+const { wrapRouter } = require("../utils");
 const { optionalAuth } = require("../middleware/auth");
 
 const router = express.Router();
@@ -34,5 +35,10 @@ router.get("/meta/stats", optionalAuth, (req, res) => {
     gamesInProgress: rooms.filter((r) => r.status === "playing").length,
   });
 });
+
+// Express 4: forward async rejections to the error middleware instead of
+// hanging the request (see wrapRouter in ../utils). This file's handlers
+// are sync, but the async optionalAuth middleware is wrapped too.
+wrapRouter(router);
 
 module.exports = router;

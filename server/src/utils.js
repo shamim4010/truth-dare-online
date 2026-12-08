@@ -24,8 +24,9 @@ function randomColor() {
 // Small built-in profanity list (EN + common romanized Bangla slang). Filtered
 // words are masked, messages are never silently dropped.
 const PROFANITY = [
-  "fuck", "shit", "bitch", "bastard", "asshole", "dick", "pussy",
-  "whore", "slut", "nigger", "faggot", "khanki", "magi", "choda",
+  "fuck", "fucking", "fucker", "fucked", "shit", "shitty", "bitch", "bitches",
+  "bastard", "bastards", "asshole", "assholes", "dick", "dicks", "pussy",
+  "whore", "whores", "slut", "sluts", "nigger", "faggot", "khanki", "magi", "choda",
   "bokachoda", "harami", "kutta", "shuor",
 ];
 const PROFANITY_RE = new RegExp(
@@ -130,7 +131,55 @@ function privateUser(user) {
   };
 }
 
+/**
+ * Express 4 does NOT forward rejections from async handlers to the error
+ * middleware — a rejected handler hangs the HTTP request forever (the
+ * process-level unhandledRejection net keeps the server alive, but the
+ * client never gets a response). asyncHandler bridges that gap: any
+ * rejection is passed to next(), reaching the error middleware in
+ * index.js, which answers 500 JSON. Happy-path and handled-error
+ * behaviour (status codes, bodies, messages) are unchanged.
+ */
+function asyncHandler(fn) {
+  return function asyncHandlerWrapped(req, res, next) {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+
+/**
+ * Applies asyncHandler to every async handler/middleware already
+ * registered on a router (including mounted sub-routers, e.g. the admin
+ * card routers), so protection is uniform and no handler can be missed
+ * by a forgotten manual wrap. Sync handlers are left untouched, as are
+ * 4-arity error handlers. Call once per route file, after all routes are
+ * defined and before exporting the router.
+ */
+function wrapRouter(router) {
+  if (!router || !Array.isArray(router.stack)) return router;
+  const wrapLayer = (layer) => {
+    const handle = layer.handle;
+    if (
+      handle &&
+      handle.length < 4 &&
+      handle.constructor &&
+      handle.constructor.name === "AsyncFunction"
+    ) {
+      layer.handle = asyncHandler(handle);
+    }
+  };
+  for (const layer of router.stack) {
+    if (layer.route) {
+      for (const routeLayer of layer.route.stack) wrapLayer(routeLayer);
+    } else if (layer.name === "router" && layer.handle) {
+      wrapRouter(layer.handle);
+    } else {
+      wrapLayer(layer);
+    }
+  }
+  return router;
+}
+
 module.exports = {
   newId, roomCode, randomColor, filterProfanity, containsProfanity, escapeRegex,
-  matches, sortDocs, publicUser, privateUser, getField,
+  matches, sortDocs, publicUser, privateUser, getField, asyncHandler, wrapRouter,
 };

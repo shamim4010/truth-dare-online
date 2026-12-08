@@ -7,11 +7,13 @@ import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
+import { POINTS_ENABLED } from "@/lib/features";
 
 function FriendsView() {
   const toast = useStore((s) => s.toast);
   const router = useRouter();
   const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState("");
   const [recent, setRecent] = useState([]);
   const [username, setUsername] = useState("");
   const [roomCode, setRoomCode] = useState("");
@@ -23,8 +25,13 @@ function FriendsView() {
         api("/api/users/me/recent-players"),
       ]);
       setData(f);
+      setLoadError("");
       setRecent(r.players || []);
     } catch (e) {
+      // Keep the message for the error state below: with only a toast,
+      // a failed first load left this page on "Loading friends…"
+      // forever with no way to retry.
+      setLoadError(e.message);
       toast(e.message, "error");
     }
   }, [toast]);
@@ -70,12 +77,25 @@ function FriendsView() {
     }
     const sock = getSocket();
     const send = () => {
-      sock.emit("friend:invite", { toUserId: friendId, roomCode: code });
-      toast("Invite sent!", "success");
+      // The server acks the invite (see friend:invite in the socket
+      // layer): only toast success when it was actually delivered —
+      // a silent server-side no-op used to produce a false "sent".
+      sock.emit("friend:invite", { toUserId: friendId, roomCode: code }, (res) => {
+        if (res && res.ok) toast("Invite sent!", "success");
+        else toast((res && res.error) || "Could not send the invite.", "error");
+      });
     };
     if (sock.connected) send(); else sock.once("connect", send);
   };
 
+  if (!data && loadError) {
+    return (
+      <div className="rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm">
+        <p className="text-rose-200">{loadError}</p>
+        <button onClick={load} className="mt-3 text-xs font-bold text-primary hover:text-white">Try again</button>
+      </div>
+    );
+  }
   if (!data) return <p className="text-muted">Loading friends…</p>;
 
   return (
@@ -124,7 +144,7 @@ function FriendsView() {
                 {f.online && <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-bg" />}
               </span>
               <span className="font-medium">{f.username}</span>
-              <span className="text-xs text-muted">Lv {f.stats?.level || 1} · {f.online ? "Online" : "Offline"}</span>
+              <span className="text-xs text-muted">{POINTS_ENABLED && <>Lv {f.stats?.level || 1} · </>}{f.online ? "Online" : "Offline"}</span>
               <div className="ml-auto flex gap-1.5">
                 <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => invite(f.id)}>Invite to Room</button>
                 <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => router.push(`/messages/${f.id}`)}>Message</button>

@@ -72,11 +72,17 @@ function CardManager({ kind }) {
               <p className="truncate text-xs text-muted">{c.textBn || "—"} · {c.category} · {c.difficulty}</p>
             </div>
             <button className="btn-ghost px-3 py-1 text-xs"
-              onClick={async () => { await api(`${base}/${c.id}`, { method: "PATCH", body: { active: !c.active } }); load(); }}>
+              onClick={async () => {
+                try { await api(`${base}/${c.id}`, { method: "PATCH", body: { active: !c.active } }); load(); }
+                catch (e) { toast(e.message, "error"); }
+              }}>
               {c.active ? "Disable" : "Enable"}
             </button>
             <button className="btn-ghost px-3 py-1 text-xs text-red-300"
-              onClick={async () => { await api(`${base}/${c.id}`, { method: "DELETE" }); load(); }}>
+              onClick={async () => {
+                try { await api(`${base}/${c.id}`, { method: "DELETE" }); load(); }
+                catch (e) { toast(e.message, "error"); }
+              }}>
               Delete
             </button>
           </div>
@@ -93,23 +99,38 @@ function AdminView() {
   const [users, setUsers] = useState([]);
   const [reports, setReports] = useState([]);
   const [denied, setDenied] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   const loadStats = useCallback(async () => {
     try {
       const d = await api("/api/admin/stats");
       setStats(d);
-    } catch {
-      setDenied(true);
+      setLoadError("");
+    } catch (e) {
+      // Only an auth rejection means "not an admin". A network or
+      // server failure used to land on the same "Admin access
+      // required" card, sending real admins hunting for a permissions
+      // problem that did not exist.
+      if (e.status === 401 || e.status === 403) setDenied(true);
+      else setLoadError(e.message || "Could not load the admin dashboard.");
     }
   }, []);
 
   useEffect(() => { loadStats(); }, [loadStats]);
 
   useEffect(() => {
-    if (tab === "users") api("/api/admin/users").then((d) => setUsers(d.users || [])).catch(() => {});
-    if (tab === "reports") api("/api/admin/reports").then((d) => setReports(d.reports || [])).catch(() => {});
-  }, [tab]);
+    if (tab === "users") api("/api/admin/users").then((d) => setUsers(d.users || [])).catch((e) => toast(e.message, "error"));
+    if (tab === "reports") api("/api/admin/reports").then((d) => setReports(d.reports || [])).catch((e) => toast(e.message, "error"));
+  }, [tab, toast]);
 
+  if (loadError && !stats) {
+    return (
+      <div className="rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm">
+        <p className="text-rose-200">{loadError}</p>
+        <button onClick={loadStats} className="mt-3 text-xs font-bold text-primary hover:text-white">Try again</button>
+      </div>
+    );
+  }
   if (denied) {
     return (
       <div className="card p-10 text-center">
@@ -233,10 +254,12 @@ function AdminView() {
                   {["reviewed", "actioned", "dismissed"].map((s) => (
                     <button key={s} className="btn-ghost px-3 py-1 text-xs capitalize"
                       onClick={async () => {
-                        await api(`/api/admin/reports/${r.id}/resolve`, { method: "POST", body: { status: s } });
-                        const d = await api("/api/admin/reports");
-                        setReports(d.reports || []);
-                        loadStats();
+                        try {
+                          await api(`/api/admin/reports/${r.id}/resolve`, { method: "POST", body: { status: s } });
+                          const d = await api("/api/admin/reports");
+                          setReports(d.reports || []);
+                          loadStats();
+                        } catch (e) { toast(e.message, "error"); }
                       }}>
                       {s}
                     </button>
@@ -260,15 +283,22 @@ function AdminView() {
               <div className="ml-auto">
                 {u.banned ? (
                   <button className="btn-secondary px-3 py-1.5 text-xs"
-                    onClick={async () => { await api(`/api/admin/users/${u.id}/unban`, { method: "POST" }); const d = await api("/api/admin/users"); setUsers(d.users || []); }}>
+                    onClick={async () => {
+                      try {
+                        await api(`/api/admin/users/${u.id}/unban`, { method: "POST" });
+                        const d = await api("/api/admin/users"); setUsers(d.users || []);
+                      } catch (e) { toast(e.message, "error"); }
+                    }}>
                     Unban
                   </button>
                 ) : (
                   <button className="btn-accent px-3 py-1.5 text-xs"
                     onClick={async () => {
-                      await api(`/api/admin/users/${u.id}/ban`, { method: "POST" });
-                      toast(`${u.username} banned.`, "success");
-                      const d = await api("/api/admin/users"); setUsers(d.users || []);
+                      try {
+                        await api(`/api/admin/users/${u.id}/ban`, { method: "POST" });
+                        toast(`${u.username} banned.`, "success");
+                        const d = await api("/api/admin/users"); setUsers(d.users || []);
+                      } catch (e) { toast(e.message, "error"); }
                     }}>
                     Ban
                   </button>

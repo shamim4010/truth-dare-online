@@ -1429,7 +1429,14 @@ async function skipTurn(io, room, user, socket, { forced = false } = {}) {
   if (!forced && rejectIfWaiting(room, user, socket)) return;
   if (!forced && g.currentPlayerId !== user.id) return fail(socket, "It is not your turn.");
   const player = room.players.get(g.currentPlayerId);
-  if (!player) return;
+  // A FORCED skip must still close the turn when the answerer's record
+  // is already gone: removePlayer deletes the seat BEFORE calling
+  // onCurrentPlayerGone, so bailing out here wedged the game in the
+  // live phase forever (the host force-skip hit the same wall, since
+  // it resolves the same departed currentPlayerId). completeTurn is
+  // written to tolerate a missing player record — it just skips the
+  // per-player bookkeeping. A voluntary skip always has its player.
+  if (!player && !forced) return;
   if (!forced) {
     if ((player.skipsUsed || 0) >= room.settings.skipLimit) {
       return fail(socket, `Skip limit reached (${room.settings.skipLimit}).`);
@@ -1445,6 +1452,14 @@ async function skipTurn(io, room, user, socket, { forced = false } = {}) {
 async function endGame(io, room, winnerId, status = "finished") {
   const g = room.game;
   if (!g) return;
+  // Re-entry guard, flipped synchronously before the first await (the
+  // same pattern as startGame / completeTurn): the host's game:end and
+  // a simultaneous last-player leave (removePlayer's <2 branch) could
+  // both run this to completion, double-writing the per-player score
+  // rows and broadcasting game:ended twice. A game ends exactly once;
+  // startGame builds a fresh game object, which resets the flag.
+  if (g.ending) return;
+  g.ending = true;
   clearTimeout(g.timerHandle);
   // The match is over — nobody stays in the waiting state.
   for (const p of room.players.values()) p.waiting = false;

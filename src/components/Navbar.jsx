@@ -192,9 +192,11 @@ export default function Navbar() {
           <Link href="/profile" className="flex items-center gap-2">
             <Avatar user={user} size={34} />
             <span className="hidden text-sm font-medium sm:block">{displayNameOf(user)}</span>
-            <span className="hidden rounded-md bg-white/5 px-1.5 py-0.5 text-[11px] text-muted sm:block">
-              Lv {user.stats?.level || 1}
-            </span>
+            {POINTS_ENABLED && (
+              <span className="hidden rounded-md bg-white/5 px-1.5 py-0.5 text-[11px] text-muted sm:block">
+                Lv {user.stats?.level || 1}
+              </span>
+            )}
           </Link>
           <button
             onClick={() => { logout(); router.push("/login"); }}

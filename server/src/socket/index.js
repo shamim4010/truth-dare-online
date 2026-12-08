@@ -235,7 +235,11 @@ function sanitizeSettings(input = {}) {
     ? s.categories.filter((c) => game.ALL_CATEGORIES.includes(c))
     : [];
   s.turnTimerSec = Math.min(300, Math.max(0, parseInt(s.turnTimerSec, 10) || 0));
-  s.skipLimit = Math.min(10, Math.max(0, parseInt(s.skipLimit, 10) || config.defaultSkipLimit));
+  // 0 is a legitimate skip limit ("no skips allowed") — it must not
+  // fall through `|| default` just because 0 is falsy. Only a missing /
+  // unparseable value gets the configured default.
+  const skipLimitRaw = parseInt(s.skipLimit, 10);
+  s.skipLimit = Math.min(10, Math.max(0, Number.isNaN(skipLimitRaw) ? config.defaultSkipLimit : skipLimitRaw));
   s.winScore = [25, 50, 75, 100].includes(parseInt(s.winScore, 10)) ? parseInt(s.winScore, 10) : 50;
   s.isPublic = s.isPublic !== false;
   return s;
@@ -406,6 +410,28 @@ async function detachSocketFromPreviousRoom(io, socket, user, exceptCode) {
 }
 
 /**
+ * One active room per PLAYER (not just per socket): taking a seat in a
+ * room ends any PLAYER seat the same account holds in another active
+ * room. detachSocketFromPreviousRoom only sees the previous room of
+ * THIS socket, so a second tab / fresh socket joining elsewhere used
+ * to leave the account seated in two rooms at once (both games then
+ * counted them as a player). Spectator seats elsewhere are untouched —
+ * watching is not playing, and the seat-granting flows run their own
+ * playing-elsewhere checks for those. Runs only at the moment a seat
+ * is actually granted, so a failed join (wrong password, full room)
+ * never ejects anyone from the room they are in.
+ */
+async function detachUserFromOtherRooms(io, user, exceptCode) {
+  for (const other of runtime.allRooms()) {
+    if (other.code === exceptCode || !runtime.isActiveRoom(other)) continue;
+    const p = other.players.get(user.id);
+    if (p && !p.spectator) {
+      await removePlayer(io, other, user.id, { explicit: true });
+    }
+  }
+}
+
+/**
  * Crash shield for socket handlers: most handlers below are async and
  * await the data layer. A rejected await (a transient Mongo error, a
  * malformed stored hash) used to surface as an unhandled rejection —
@@ -527,6 +553,23 @@ function registerSocketHandlers(io) {
       } finally {
         roomCreatesInFlight.delete(user.id);
       }
+      // The name check at the top straddles the bcrypt await above:
+      // another host may have claimed the same name while this create
+      // was hashing its password. Re-validate before the record exists
+      // — an explicitly typed clash is rejected, an auto-generated
+      // default name is disambiguated with the room code, exactly as
+      // in the first pass.
+      if (runtime.activeRoomWithName(roomName)) {
+        if (requestedName) {
+          return reply({
+            ok: false,
+            errorCode: "room-name-taken",
+            roomName,
+            error: `The room name "${roomName}" is already taken. Please choose another name.`,
+          });
+        }
+        roomName = `${roomName} (${code})`;
+      }
       // Visibility and password are independent: settings.isPublic (the
       // host's Public/Private choice) alone controls listing + spectating,
       // while a password — only its hash is stored — gates SEAT joins in
@@ -539,6 +582,7 @@ function registerSocketHandlers(io) {
         passwordHash,
       });
       await detachSocketFromPreviousRoom(io, socket, user, code);
+      await detachUserFromOtherRooms(io, user, code);
       addPlayer(room, user);
       socket.join(code);
       bindRoomSocket(socket, code);
@@ -571,6 +615,7 @@ function registerSocketHandlers(io) {
         // network blip and announcing joins that never happened.)
         const wasOffline = !existing.connected;
         await detachSocketFromPreviousRoom(io, socket, user, room.code);
+        await detachUserFromOtherRooms(io, user, room.code);
         addPlayer(room, user);
         applyReconnectState(room, user.id, wasOffline);
         socket.join(room.code);
@@ -600,7 +645,12 @@ function registerSocketHandlers(io) {
       if (blockedByHost || blockedHost) {
         return reply({ ok: false, error: "You cannot join this room." });
       }
-      if (gameActiveCount(room) >= runtime.maxPlayersOf(room) && room.status === "lobby") {
+      // The capacity check covers every non-playing state: a FINISHED
+      // room used to skip it (the condition named only "lobby"), so a
+      // new joiner could seat into a full room sitting on its summary
+      // screen. The "playing" state has its own full handling below
+      // (join request / spectator fallback), so it stays excluded.
+      if (gameActiveCount(room) >= runtime.maxPlayersOf(room) && room.status !== "playing") {
         return reply({ ok: false, error: "Room is full." });
       }
       if (room.status === "playing") {
@@ -658,6 +708,7 @@ function registerSocketHandlers(io) {
         }
       }
       await detachSocketFromPreviousRoom(io, socket, user, room.code);
+      await detachUserFromOtherRooms(io, user, room.code);
       if (existing && !spectator) {
         // A spectator taking a seat in the lobby: promote the existing
         // record — a genuine first seat-join, so the chat line below
@@ -1227,16 +1278,26 @@ function registerSocketHandlers(io) {
     });
 
     // ---------- friend invite ----------
-    socket.on("friend:invite", async ({ toUserId, roomCode: code } = {}) => {
+    // Acked: the failure paths used to return silently, so the client
+    // could only toast "Invite sent!" unconditionally — including when
+    // nothing was sent at all (inviter not in the room, or the pair are
+    // not actually friends). The ack lets the client report honestly;
+    // older clients that pass no ack are unaffected.
+    socket.on("friend:invite", async ({ toUserId, roomCode: code } = {}, ack) => {
+      const reply = typeof ack === "function" ? ack : () => {};
       const room = runtime.getRoom(code || socket.data.roomCode);
-      if (!room || !room.players.has(user.id)) return;
+      if (!room || !room.players.has(user.id)) {
+        return reply({ ok: false, error: "You are not in a room right now." });
+      }
       const targetId = String(toUserId || "");
       const friendship = await db.collections.friendships.findOne({
         status: "accepted", requesterId: user.id, addresseeId: targetId,
       }) || await db.collections.friendships.findOne({
         status: "accepted", requesterId: targetId, addresseeId: user.id,
       });
-      if (!friendship) return;
+      if (!friendship) {
+        return reply({ ok: false, error: "You can only invite friends to a room." });
+      }
       await notify(targetId, "room-invite", `${user.username} invited you to a room`,
         `Join room ${room.code} (${room.name})`, { roomCode: room.code });
       for (const sid of runtime.socketsOf(targetId)) {
@@ -1244,6 +1305,7 @@ function registerSocketHandlers(io) {
           kind: "room-invite", title: `${user.username} invited you to a room`, roomCode: room.code,
         });
       }
+      return reply({ ok: true });
     });
 
     registerChat(io, socket);

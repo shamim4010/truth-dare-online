@@ -1,7 +1,7 @@
 const express = require("express");
 const { z } = require("zod");
 const { db } = require("../data");
-const { newId, publicUser } = require("../utils");
+const { newId, publicUser, wrapRouter } = require("../utils");
 const { requireAuth } = require("../middleware/auth");
 const { notify } = require("../services/progression");
 
@@ -89,5 +89,9 @@ router.post("/:id/start", requireAuth, async (req, res) => {
   await C().tournaments.update(t.id, { status: "running" });
   res.json({ tournament: await tournamentView(await C().tournaments.get(t.id)) });
 });
+
+// Express 4: forward async rejections to the error middleware instead of
+// hanging the request (see wrapRouter in ../utils).
+wrapRouter(router);
 
 module.exports = router;

@@ -22,6 +22,7 @@ const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 function VoicePanel({ roomCode, meId }) {
   const toast = useStore((s) => s.toast);
   const [joined, setJoined] = useState(false);
+  const [joining, setJoining] = useState(false);
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(true);
   const [peers, setPeers] = useState({}); // userId -> {pc, stream}
@@ -64,6 +65,12 @@ function VoicePanel({ roomCode, meId }) {
   };
 
   const join = async () => {
+    // Guard the async gap: until setJoined lands, the Join button is
+    // still on screen, and a second tap used to open a SECOND RTC
+    // socket + mic stream, leaking the first (socketRef/localStreamRef
+    // were overwritten and never cleaned up).
+    if (joined || joining) return;
+    setJoining(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       localStreamRef.current = stream;
@@ -97,6 +104,8 @@ function VoicePanel({ roomCode, meId }) {
       toast("Voice joined (Phase 2 preview)", "success");
     } catch {
       toast("Microphone permission was denied.", "error");
+    } finally {
+      setJoining(false);
     }
   };
 
@@ -164,7 +173,7 @@ function VoicePanel({ roomCode, meId }) {
           Voice &amp; Video <span className="ml-1 whitespace-nowrap rounded bg-accent/25 px-1.5 py-0.5 text-[10px] font-bold text-accent">Phase 2</span>
         </h3>
         {!joined ? (
-          <button onClick={join} className="voice-join-btn">
+          <button onClick={join} disabled={joining} className="voice-join-btn">
             <FiMic /> Join Voice
           </button>
         ) : (

@@ -4,7 +4,7 @@ const bcrypt = require("bcryptjs");
 const { z } = require("zod");
 const config = require("../config");
 const { db } = require("../data");
-const { newId, randomColor, privateUser, escapeRegex } = require("../utils");
+const { newId, randomColor, privateUser, escapeRegex, wrapRouter } = require("../utils");
 const { signToken, requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
@@ -327,5 +327,9 @@ router.get("/check-username", async (req, res) => {
   void escapeRegex;
   return res.json({ available: !(await usernameTaken(username)) });
 });
+
+// Express 4: forward async rejections to the error middleware instead of
+// hanging the request (see wrapRouter in ../utils).
+wrapRouter(router);
 
 module.exports = router;

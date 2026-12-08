@@ -28,6 +28,9 @@ export async function api(path, { method = "GET", body, token } = {}) {
     const err = new Error((data && data.error) || `Request failed (${res.status})`);
     // Machine-readable error code (e.g. EMAIL_TAKEN) so pages can localise.
     if (data && data.code) err.code = data.code;
+    // HTTP status, so pages can tell an auth denial (401/403) apart from
+    // a network/server failure instead of treating every error as both.
+    err.status = res.status;
     throw err;
   }
   return data;

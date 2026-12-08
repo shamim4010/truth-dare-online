@@ -14,6 +14,10 @@ async function userFromToken(token) {
   if (!token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+    // jsonwebtoken only validates exp when present. Every token this
+    // server issues carries one (signToken sets expiresIn), so reject a
+    // token without exp rather than honour a never-expiring one.
+    if (typeof payload.exp !== "number") return null;
     // Accounts live in `users` (registered) or `guests` (guests).
     const user = await db.getAccount(payload.sub);
     if (!user || user.banned) return null;

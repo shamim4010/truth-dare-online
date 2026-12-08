@@ -131,7 +131,7 @@ function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
               </span>
               {!readOnly && (m.senderId === meId || hostId === meId) && m.kind === "chat" && (
                 <button
-                  className="ml-auto hidden text-muted hover:text-red-400 group-hover:block"
+                  className="ml-auto hidden text-muted hover:text-red-400 group-hover:block [@media(hover:none)]:block"
                   onClick={() => socket.emit("chat:delete", { roomCode, messageId: m.id })}
                   aria-label={t("chat.delete")}
                 >
@@ -156,7 +156,7 @@ function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
                     {emoji} {users.length}
                   </button>
                 ))}
-                <span className="hidden gap-1 group-hover:flex">
+                <span className="hidden gap-1 group-hover:flex [@media(hover:none)]:flex">
                   {QUICK_EMOJIS.map((e) => (
                     <button key={e} className="text-sm opacity-70 hover:opacity-100"
                       onClick={() => socket.emit("chat:react", { roomCode, messageId: m.id, emoji: e })}>

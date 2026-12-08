@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   FiArrowLeft, FiCamera, FiChevronRight, FiClock, FiEdit2,
@@ -25,6 +25,7 @@ function ProfileView() {
   const fileRef = useRef(null);
   const editorRef = useRef(null);
   const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState("");
   const [friendsCount, setFriendsCount] = useState(0);
   const [bio, setBio] = useState("");
   const [color, setColor] = useState("#8B5CF6");
@@ -34,20 +35,25 @@ function ProfileView() {
   const [editOpen, setEditOpen] = useState(false);
   const [selAch, setSelAch] = useState(null);
 
-  useEffect(() => {
+  const loadProfile = useCallback(() => {
     api("/api/users/me/profile")
       .then((d) => {
         setData(d);
+        setLoadError("");
         setBio((d.profile && d.profile.bio) || d.user.bio || "");
         setColor(d.user.avatarColor || "#8B5CF6");
         setDisplayName(d.profile?.displayName || d.user.displayName || "");
         setAvatarUrl(d.user.avatarUrl || "");
       })
-      .catch((e) => toast(e.message, "error"));
+      // Keep the message for the error state below: with only a toast,
+      // a failed load left this page on "Loading profile…" forever.
+      .catch((e) => { setLoadError(e.message); toast(e.message, "error"); });
     api("/api/users/friends")
       .then((d) => setFriendsCount((d.friends || []).length))
       .catch(() => { /* achievements fall back to 0 friends */ });
   }, [toast]);
+
+  useEffect(() => { loadProfile(); }, [loadProfile]);
 
   const openEditor = () => {
     setEditOpen(true);
@@ -104,6 +110,14 @@ function ProfileView() {
     }
   };
 
+  if (!data && loadError) {
+    return (
+      <div className="rounded-xl border border-rose-400/15 bg-rose-400/[.05] p-4 text-sm">
+        <p className="text-rose-200">{loadError}</p>
+        <button onClick={loadProfile} className="mt-3 text-xs font-bold text-primary hover:text-white">Try again</button>
+      </div>
+    );
+  }
   if (!data) return <p className="text-muted">Loading profile…</p>;
   const stats = user.stats || {};
   const games = stats.gamesPlayed || 0;
