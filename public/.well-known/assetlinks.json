@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.shamim4010.truthdare",
+      "sha256_cert_fingerprints": [
+        "4D:81:02:35:1D:40:54:B1:29:20:3C:9D:BC:D1:55:9E:61:F7:11:97:D2:F4:46:C5:FD:EA:0E:99:01:9B:F0:9E"
+      ]
+    }
+  }
+]

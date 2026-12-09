@@ -22,3 +22,6 @@ server/.env
 .DS_Store
 .idea/
 .vscode/
+
+# android signing keys (NEVER commit)
+android-signing/
