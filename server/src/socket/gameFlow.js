@@ -544,6 +544,15 @@ async function submitProof(io, room, user, socket, payload) {
   }
   for (const it of items) {
     if (!it.data.startsWith(PROOF_PREFIX[it.mediaType])) return fail(socket, notMediaMsg(it.mediaType));
+    // Photo proofs must be a raster image. The prefix check above maps
+    // ANY data:image/* URL to "photo" — including SVG, the one image
+    // format that can carry script if a proof is ever rendered outside
+    // an <img> context. The real client only produces JPEG (canvas
+    // pipeline) and gallery PNG/WebP/GIF, so the allowlist costs
+    // nothing and closes the hole.
+    if (it.mediaType === "photo" && !/^data:image\/(png|jpe?g|webp|gif)[;,]/i.test(it.data)) {
+      return fail(socket, notMediaMsg(it.mediaType));
+    }
   }
   if (items.length > (PROOF_MAX_ITEMS[mediaType] || 1)) {
     return fail(socket, mediaType === "photo"

@@ -29,6 +29,12 @@ function registerRoomHandlers(io, nsp, socket, user) {
     // ---------- rooms ----------
     socket.on("room:create", async ({ name, password, settings } = {}, ack) => {
       const reply = ackFn(ack);
+      // Same per-user limiter as room:join / room:watch: without it a
+      // create -> close -> create loop could spam room records and burn
+      // bcrypt CPU on password hashes, unbounded.
+      if (roomJoinRateLimited(user.id)) {
+        return reply({ ok: false, error: "Too many room create attempts. Please wait a minute." });
+      }
       if (password && Buffer.byteLength(String(password), "utf8") > 72) {
         return reply({ ok: false, error: "Room password must be 72 bytes or fewer." });
       }

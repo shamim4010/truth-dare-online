@@ -62,6 +62,13 @@ async function main() {
   const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
   const guestLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
   app.use("/api", apiLimiter);
+  // Write-abuse endpoints that create persistent records / admin work:
+  // the global 300/min ceiling alone lets one client flood the report
+  // queue or the tournament list, so these POSTs get an hourly budget.
+  const reportLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false });
+  const tournamentCreateLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false });
+  app.post("/api/users/report", reportLimiter);
+  app.post("/api/tournaments", tournamentCreateLimiter);
   app.use("/api/auth", authLimiter);
   app.use("/api/auth/login", loginLimiter);
   app.use("/api/auth/guest", guestLimiter);
