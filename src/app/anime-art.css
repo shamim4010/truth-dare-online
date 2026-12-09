@@ -1,8 +1,0 @@
-/* REMOVED (2026-12-08): the per-screen anime artwork variables
-   (--art-watch / --art-leaderboard / --art-friends / --art-profile /
-   --art-cozy) were retired with the per-screen anime art (user's order,
-   2026-12-07). This file is imported nowhere (layout.jsx loads only
-   globals.css, hero-art.css, profile-cover.css and room-art.css) and no
-   stylesheet or component references var(--art-*). It remains as an
-   inert stub only because the deploy pipeline ships text files and
-   cannot delete files; it can be deleted in any binary-capable sync. */
