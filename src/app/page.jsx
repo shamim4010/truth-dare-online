@@ -1,5 +1,6 @@
 "use client";
 
+import "./hero-art.css"; // --hero-art background: used only by this page's hero/dashboard art
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

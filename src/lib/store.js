@@ -63,8 +63,15 @@ export const useStore = create((set, get) => ({
     try {
       const data = await api("/api/auth/me");
       set({ user: data.user, authLoading: false });
-    } catch {
-      setToken("");
+    } catch (err) {
+      // Only a real auth rejection (401) proves the stored session is
+      // dead. A TIMEOUT / NETWORK failure (status 0 — e.g. the free-tier
+      // backend taking >30 s to wake from sleep) or a 5xx says nothing
+      // about the token, so it is KEPT: clearing it here used to log
+      // players out purely because the server was slow to wake, and the
+      // next load (or a manual retry) restores the session once the
+      // server answers.
+      if (err && err.status === 401) setToken("");
       set({ user: null, authLoading: false });
     }
   },

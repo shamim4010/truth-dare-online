@@ -1,4 +1,5 @@
 "use client";
+import "../../room-art.css"; // --room-art background: used only by this page's room shell
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";

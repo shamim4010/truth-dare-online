@@ -1,5 +1,6 @@
 "use client";
 
+import "../profile-cover.css"; // --profile-cover background: used only by this page's cover/about art
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {

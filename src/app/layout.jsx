@@ -1,7 +1,9 @@
 import "./globals.css";
-import "./hero-art.css";
-import "./profile-cover.css";
-import "./room-art.css";
+// The three art stylesheets (hero-art / profile-cover / room-art) are
+// deliberately NOT imported here: each is a large base64 data-URI
+// background used by exactly one surface, so the owning page imports
+// its own (page.jsx, profile/page.jsx, room/[code]/page.jsx) and the
+// ~250 KB of art CSS no longer ships render-blocking on every route.
 import { Bricolage_Grotesque, Hind_Siliguri } from "next/font/google";
 import Providers from "@/components/Providers";
 import Navbar from "@/components/Navbar";
