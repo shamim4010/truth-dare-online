@@ -6,14 +6,17 @@ const { optionalAuth } = require("../middleware/auth");
 const router = express.Router();
 
 /** Live public rooms (from the authoritative runtime store).
- *  Listing follows the room's Public/Private choice (isPublic) only:
+ *  Listing follows the room's Public/Private choice (isPublic):
  *  private rooms never appear here, so their name and host do not leak.
+ *  FINISHED rooms are excluded too — once a game ends the room record
+ *  only lingers so the players inside can read the summary; it is no
+ *  longer a live room anyone can discover or join (runtime.isActiveRoom).
  *  A public room may still carry a password — it gates seat joins, not
  *  listing — and publicRoomView exposes hasPassword for the lock badge. */
 router.get("/public", optionalAuth, (req, res) => {
   const rooms = runtime
     .allRooms()
-    .filter((r) => r.isPublic)
+    .filter((r) => r.isPublic && runtime.isActiveRoom(r))
     .map((r) => runtime.publicRoomView(r));
   res.json({ rooms });
 });
@@ -30,8 +33,8 @@ router.get("/meta/stats", optionalAuth, (req, res) => {
   const rooms = runtime.allRooms();
   res.json({
     onlinePlayers: runtime.userSockets.size,
-    activeRooms: rooms.length,
-    publicRooms: rooms.filter((r) => r.isPublic).length,
+    activeRooms: rooms.filter((r) => runtime.isActiveRoom(r)).length,
+    publicRooms: rooms.filter((r) => r.isPublic && runtime.isActiveRoom(r)).length,
     gamesInProgress: rooms.filter((r) => r.status === "playing").length,
   });
 });

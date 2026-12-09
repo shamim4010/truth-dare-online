@@ -190,11 +190,19 @@ function registerRoomHandlers(io, nsp, socket, user) {
       if (blockedByHost || blockedHost) {
         return reply({ ok: false, error: "You cannot join this room." });
       }
-      // The capacity check covers every non-playing state: a FINISHED
-      // room used to skip it (the condition named only "lobby"), so a
-      // new joiner could seat into a full room sitting on its summary
-      // screen. The "playing" state has its own full handling below
-      // (join request / spectator fallback), so it stays excluded.
+      // A FINISHED room is closed to new seats: the game is over and
+      // the record only lingers so the players inside can read the
+      // summary (seated players re-attach above; members resync via
+      // room:sync). Nobody new seats into it — not even a spectator
+      // already inside asking for a seat. (Finished rooms used to fall
+      // through this whole flow and seat joiners onto the summary.)
+      if (room.status === "finished") {
+        return reply({ ok: false, errorCode: "game-ended", error: "This game has ended." });
+      }
+      // The capacity check covers the lobby state (finished rooms are
+      // rejected above, and the "playing" state has its own full
+      // handling below — join request / spectator fallback — so it
+      // stays excluded here).
       if (gameActiveCount(room) >= runtime.maxPlayersOf(room) && room.status !== "playing") {
         return reply({ ok: false, error: "Room is full." });
       }
@@ -359,6 +367,12 @@ function registerRoomHandlers(io, nsp, socket, user) {
         game.emitRoom(io, room);
         return reply({ ok: true, code: room.code, spectator: false });
       }
+      if (!existing && room.status === "finished") {
+        // The game is over: the room only lingers for the summary of
+        // the people already inside (existing members re-attach above
+        // and via room:sync). No NEW spectators on a finished game.
+        return reply({ ok: false, errorCode: "game-ended", error: "This game has ended." });
+      }
       if (!existing) {
         const blockedByHost = await db.collections.blocks.findOne({ userId: room.hostId, blockedId: user.id });
         const blockedHost = await db.collections.blocks.findOne({ userId: user.id, blockedId: room.hostId });
@@ -443,6 +457,9 @@ function registerRoomHandlers(io, nsp, socket, user) {
       if (!room.isPublic) {
         return reply({ ok: false, error: "This room is private — join requests are not allowed." });
       }
+      if (room.status === "finished") {
+        return reply({ ok: false, errorCode: "game-ended", error: "This game has ended." });
+      }
       const blockedByHost = await db.collections.blocks.findOne({ userId: room.hostId, blockedId: user.id });
       const blockedHost = await db.collections.blocks.findOne({ userId: user.id, blockedId: room.hostId });
       if (blockedByHost || blockedHost) {
@@ -519,6 +536,12 @@ function registerRoomHandlers(io, nsp, socket, user) {
         reply({ ok: true });
         game.emitRoom(io, room);
         return;
+      }
+      // The game may have ENDED while the request sat pending: a
+      // finished room takes no new seats, whichever way the seat was
+      // requested.
+      if (room.status === "finished") {
+        return reply({ ok: false, errorCode: "game-ended", error: "This game has ended." });
       }
       // Seat availability is judged at ACCEPT time: if the game filled up
       // while the request was pending, the accept fails with a clear

@@ -16,7 +16,10 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 const bn = Hind_Siliguri({ subsets: ["bengali", "latin"], weight: ["400", "500", "600", "700"], variable: "--font-bn", display: "swap" });
 
-export const viewport = { themeColor: "#0b0615", width: "device-width", initialScale: 1, viewportFit: "cover" };
+// userScalable off + maximumScale 1: this is a game UI, so pinch zoom
+// must never scale the board (in the Android app it read as the whole
+// app zooming in). Applies to the website too — intended for a game.
+export const viewport = { themeColor: "#0b0615", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover" };
 
 export const metadata = {
   title: { default: "TRUTH & DARE — Play Together", template: "%s | TRUTH & DARE" },
