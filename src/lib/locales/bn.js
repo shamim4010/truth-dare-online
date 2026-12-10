@@ -8,6 +8,9 @@ export const bn = {
   "set.effectsOff": "বন্ধ (সামান্য)",
   "set.sound": "সাউন্ড ইফেক্ট",
   "set.haptics": "ভাইব্রেশন",
+  "set.theme": "থিম",
+  "set.themeClassic": "ক্লাসিক",
+  "set.themeMidnight": "মিডনাইট",
   "set.notifications": "নোটিফিকেশন",
   // navbar
   "nav.dashboard": "ড্যাশবোর্ড",

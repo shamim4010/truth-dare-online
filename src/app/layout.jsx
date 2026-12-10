@@ -45,10 +45,17 @@ const preconnectOrigins = [...new Set(
     .filter(Boolean)
 )];
 
+// Runs before the app paints: restores the saved UI theme
+// (localStorage "td-theme") onto <html data-apptheme> so a Midnight
+// user never sees a flash of the Classic theme on load. The store
+// (initLang / setTheme) keeps the attribute in sync afterwards.
+const themeInitScript = `try{var t=localStorage.getItem("td-theme");if(t==="midnight"||t==="classic")document.documentElement.dataset.apptheme=t;}catch(e){}`;
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${display.variable} ${bn.variable}`}>
+    <html lang="en" className={`${display.variable} ${bn.variable}`} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {preconnectOrigins.map((origin) => (
           <link key={origin} rel="preconnect" href={origin} crossOrigin="anonymous" />
         ))}

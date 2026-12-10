@@ -8,6 +8,9 @@ export const en = {
   "set.effectsOff": "Off (minimal)",
   "set.sound": "Sound effects",
   "set.haptics": "Vibration",
+  "set.theme": "Theme",
+  "set.themeClassic": "Classic",
+  "set.themeMidnight": "Midnight",
   "set.notifications": "Notifications",
   // navbar
   "nav.dashboard": "Dashboard",

@@ -3,6 +3,18 @@ import { api, getToken, setToken } from "./api";
 
 let toastId = 0;
 
+/** Themes: "classic" (the game's glass + neon look, default) and
+ *  "midnight" (the landing page's charcoal + violet look). The active
+ *  theme is exposed to CSS as html[data-apptheme]; the Midnight layer
+ *  in globals.css is scoped under that attribute. */
+export const THEMES = ["classic", "midnight"];
+
+function applyTheme(theme) {
+  try {
+    document.documentElement.dataset.apptheme = theme;
+  } catch { /* SSR / no document */ }
+}
+
 export const useStore = create((set, get) => ({
   user: null,
   authLoading: true,
@@ -11,11 +23,17 @@ export const useStore = create((set, get) => ({
   sound: true,
   haptics: true,
   quality: "high", // "high" | "low" | "off" — 2D board animation level (off = short, calm spin)
+  theme: "classic", // "classic" | "midnight" — see THEMES above
 
   initLang() {
     try {
       const saved = window.localStorage.getItem("td-lang");
       if (saved === "en" || saved === "bn") set({ lang: saved });
+      const savedTheme = window.localStorage.getItem("td-theme");
+      if (THEMES.includes(savedTheme)) {
+        set({ theme: savedTheme });
+        applyTheme(savedTheme);
+      }
       const prefs = JSON.parse(window.localStorage.getItem("td-prefs") || "{}");
       const next = {};
       if (typeof prefs.sound === "boolean") next.sound = prefs.sound;
@@ -40,6 +58,15 @@ export const useStore = create((set, get) => ({
     set({ lang });
     try {
       window.localStorage.setItem("td-lang", lang);
+    } catch { /* storage unavailable */ }
+  },
+
+  setTheme(theme) {
+    if (!THEMES.includes(theme)) return;
+    set({ theme });
+    applyTheme(theme);
+    try {
+      window.localStorage.setItem("td-theme", theme);
     } catch { /* storage unavailable */ }
   },
 

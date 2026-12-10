@@ -156,11 +156,21 @@ function Toggle({ checked, onChange, label }) {
 
 function ExperienceCard() {
   const t = useT();
-  const { quality, sound, haptics, setPref } = useStore((s) => s);
+  const { quality, sound, haptics, setPref, theme, setTheme } = useStore((s) => s);
   const options = [["high", "set.effectsHigh"], ["low", "set.effectsLow"], ["off", "set.effectsOff"]];
+  const themeOptions = [["classic", "set.themeClassic"], ["midnight", "set.themeMidnight"]];
   return (
     <div className="card p-5 sm:p-6">
       <h2 className="mb-3 font-bold text-white">Game Settings</h2>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{t("set.theme")}</p>
+      <div className="mb-4 grid gap-2 sm:grid-cols-2">
+        {themeOptions.map(([value, key]) => (
+          <button key={value} type="button" onClick={() => setTheme(value)} aria-pressed={theme === value}
+            className={`pill-opt text-center ${theme === value ? "is-active" : ""}`}>
+            {t(key)}
+          </button>
+        ))}
+      </div>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{t("set.effects")}</p>
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
         {options.map(([value, key]) => (
