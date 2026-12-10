@@ -34,6 +34,53 @@
   margin: 0;
   text-wrap: balance;
 }
+.dl-page ::selection { background: rgba(139, 92, 246, 0.45); color: #ffffff; }
+.dl-page a:focus-visible,
+.dl-lang button:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 3px;
+}
+
+/* — Language toggle (EN | বাংলা), fixed top-right — */
+.dl-lang {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.3125rem;
+  border-radius: 999px;
+  background: rgba(18, 18, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+.dl-lang button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #a7a7b3;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.5rem 0.875rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.dl-lang button:hover { color: #ffffff; }
+.dl-lang button.is-active {
+  background: linear-gradient(180deg, #9668f8, #8b5cf6);
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(139, 92, 246, 0.45);
+}
+.dl-lang button[lang="bn"] { font-family: var(--font-bn), "Hind Siliguri", system-ui, sans-serif; }
+.dl-lang-sep { width: 1px; height: 1.125rem; background: rgba(255, 255, 255, 0.14); }
 
 /* — Entrance motion (load only, tasteful) — */
 @keyframes dl-rise {
@@ -397,20 +444,107 @@
 }
 .dl-card h3 { font-size: 1.25rem; font-weight: 700; margin-top: 1rem; }
 .dl-card p { color: #a7a7b3; margin: 0.5rem 0 0; font-size: 1rem; line-height: 1.55; }
-.dl-step-num {
+/* — Play with your friends: one big panel, the room → invite
+      code → play flow as three large connected steps — */
+.dl-friends-panel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: clamp(2.75rem, 6vw, 4.5rem) clamp(1.5rem, 5vw, 4rem);
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 0%, rgba(139, 92, 246, 0.14), rgba(139, 92, 246, 0) 65%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 42%),
+    #121216;
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 30px 80px rgba(0, 0, 0, 0.5),
+    0 0 64px rgba(139, 92, 246, 0.12);
+}
+.dl-friends .dl-friends-title {
+  font-size: clamp(2.75rem, 7.5vw, 4.5rem);
+  font-weight: 800;
+  text-align: center;
+  background: linear-gradient(180deg, #ffffff 35%, #a2a2ae 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.dl-friends-sub {
+  color: #a7a7b3;
+  font-size: clamp(1.0625rem, 2.6vw, 1.25rem);
+  line-height: 1.6;
+  text-align: center;
+  max-width: 42rem;
+  margin: 1.375rem auto 0;
+  text-wrap: balance;
+}
+.dl-steps {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 3.25rem;
+}
+.dl-step {
+  position: relative;
+  border-radius: 22px;
+  padding: 2.25rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 45%),
+    #17171c;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.dl-step:hover {
+  border-color: rgba(139, 92, 246, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 36px rgba(0, 0, 0, 0.45),
+    0 0 26px rgba(139, 92, 246, 0.14);
+}
+.dl-step-ghost {
+  position: absolute;
+  top: 0.75rem;
+  right: 1.375rem;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 5.25rem;
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(139, 92, 246, 0.13);
+  pointer-events: none;
+}
+.dl-step-icon {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 16px;
   background: rgba(139, 92, 246, 0.13);
-  border: 1px solid rgba(139, 92, 246, 0.5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 18px rgba(139, 92, 246, 0.2);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 22px rgba(139, 92, 246, 0.18);
   color: #a78bfa;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-weight: 800;
-  font-size: 1.1875rem;
+  font-size: 1.625rem;
+  line-height: 1;
+}
+.dl-step h3 { position: relative; font-size: 1.5rem; font-weight: 700; margin-top: 1.25rem; }
+.dl-step p { position: relative; color: #a7a7b3; margin: 0.625rem 0 0; font-size: 1.0625rem; line-height: 1.6; }
+@media (min-width: 900px) {
+  .dl-steps { grid-template-columns: repeat(3, 1fr); gap: 2.25rem; }
+  .dl-step:not(:last-child)::after {
+    content: "→";
+    position: absolute;
+    top: 50%;
+    right: -1.8rem;
+    transform: translateY(-50%);
+    font-size: 1.375rem;
+    font-weight: 700;
+    color: #a78bfa;
+    z-index: 2;
+  }
 }
 
 /* — Modes — */
@@ -459,6 +593,33 @@
 .dl-footer p { margin: 0; }
 .dl-footer a { color: #ffffff; text-decoration: none; font-weight: 600; transition: color 0.2s ease; }
 .dl-footer a:hover { color: #a78bfa; }
+
+/* — Bangla mode: Hind Siliguri stack throughout, and no
+      Latin-style tracking — letter-spacing and uppercase
+      break Bengali conjuncts, so both are switched off — */
+.dl-page.dl-bn {
+  font-family: var(--font-bn), "Hind Siliguri", system-ui, sans-serif;
+  line-height: 1.75;
+}
+.dl-page.dl-bn h1,
+.dl-page.dl-bn h2,
+.dl-page.dl-bn h3,
+.dl-page.dl-bn .dl-stat-num,
+.dl-page.dl-bn .dl-step-ghost {
+  font-family: var(--font-bn), "Hind Siliguri", system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.dl-page.dl-bn h1,
+.dl-page.dl-bn h2 { line-height: 1.3; }
+.dl-page.dl-bn .dl-eyebrow { letter-spacing: 0.04em; text-transform: none; font-size: 0.9375rem; }
+.dl-page.dl-bn .dl-soon { letter-spacing: 0.02em; text-transform: none; }
+.dl-page.dl-bn .dl-ph-top { letter-spacing: 0.03em; text-transform: none; }
+.dl-page.dl-bn .dl-ph-card-tag { letter-spacing: 0.03em; text-transform: none; }
+.dl-page.dl-bn .dl-tagline,
+.dl-page.dl-bn .dl-friends-sub,
+.dl-page.dl-bn .dl-card p,
+.dl-page.dl-bn .dl-step p,
+.dl-page.dl-bn .dl-section-sub { line-height: 1.75; }
 
 @media (min-width: 640px) {
   .dl-grid { grid-template-columns: repeat(2, 1fr); }
