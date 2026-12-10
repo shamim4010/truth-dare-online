@@ -35,6 +35,7 @@ export default function TabBar() {
 
   if (!user) return null;
   if (pathname?.startsWith("/room")) return null;
+  if (pathname?.startsWith("/download")) return null;
 
   return (
     <>

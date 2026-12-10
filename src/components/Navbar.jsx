@@ -114,6 +114,9 @@ export default function Navbar() {
   // pattern as the bottom TabBar, which also hides in rooms.
   if (pathname?.startsWith("/room")) return null;
 
+  // The public /download landing page stands outside the app shell.
+  if (pathname?.startsWith("/download")) return null;
+
   const openNotifs = async () => {
     setShowNotifs((v) => !v);
     if (!showNotifs && unread > 0) {

@@ -26,6 +26,7 @@ export default function FeatureStrip() {
   // The game room keeps its own full-height layout and chrome, like the
   // navbar and the tab bar the strip is not rendered there.
   if (pathname?.startsWith("/room")) return null;
+  if (pathname?.startsWith("/download")) return null;
 
   return (
     <footer className="feature-strip" aria-label="Features">
