@@ -60,6 +60,44 @@ function DownloadButtons() {
   );
 }
 
+/** Pure CSS/SVG phone mockup: a stylised live room — seats around a
+ *  bottle, with the purple-neon truth card in front. No images. */
+function PhoneMockup() {
+  return (
+    <div className="dl-phone-wrap" aria-hidden="true">
+      <div className="dl-phone">
+        <div className="dl-phone-notch" />
+        <div className="dl-phone-screen">
+          <div className="dl-ph-top">
+            <span className="dl-ph-live" /> Live room · 6 players
+          </div>
+          <div className="dl-ph-stage">
+            <span className="dl-ph-seat dl-ph-seat-1" />
+            <span className="dl-ph-seat dl-ph-seat-2" />
+            <span className="dl-ph-seat dl-ph-seat-3 is-active" />
+            <span className="dl-ph-seat dl-ph-seat-4" />
+            <span className="dl-ph-seat dl-ph-seat-5" />
+            <span className="dl-ph-seat dl-ph-seat-6" />
+            <svg className="dl-ph-bottle" viewBox="0 0 48 96" focusable="false">
+              <path d="M20 4h8v10l5 8v66a6 6 0 0 1-6 6h-6a6 6 0 0 1-6-6V22l5-8V4z" fill="#8b5cf6" opacity="0.92" />
+              <rect x="19" y="0" width="10" height="6" rx="2" fill="#a78bfa" />
+              <path d="M18 30v52a4 4 0 0 0 4 4h1V30h-5z" fill="#ffffff" opacity="0.16" />
+            </svg>
+          </div>
+          <div className="dl-ph-card">
+            <span className="dl-ph-card-tag">Truth</span>
+            <p className="dl-ph-card-q">What is the funniest thing you have ever done in public?</p>
+            <div className="dl-ph-card-actions">
+              <span className="dl-ph-pill dl-ph-pill-primary">Answer</span>
+              <span className="dl-ph-pill">Vote</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function DownloadPage() {
   return (
     <>
@@ -67,12 +105,15 @@ export default function DownloadPage() {
       <div className="dl-page">
         {/* Hero */}
         <header className="dl-hero">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="dl-hero-icon" src="/icon-512.png" alt="Truth & Dare app icon" width="112" height="112" />
-          <h1>Truth &amp; Dare</h1>
+          <div className="dl-hero-icon-tile">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="dl-hero-icon" src="/icon-512.png" alt="Truth & Dare app icon" width="112" height="112" />
+          </div>
+          <h1 className="dl-title">Truth &amp; Dare</h1>
           <p className="dl-tagline">The multiplayer truth-or-dare party game — spin the bottle, take the dare, play live with friends.</p>
           <DownloadButtons />
           <p className="dl-hero-note">Free · Android 7.0+ · 1.8 MB</p>
+          <PhoneMockup />
         </header>
 
         {/* Stats */}
@@ -87,6 +128,7 @@ export default function DownloadPage() {
 
         {/* Features */}
         <section className="dl-section">
+          <p className="dl-eyebrow">Features</p>
           <h2>Built for game night</h2>
           <p className="dl-section-sub">Everything a real adda needs — nothing it doesn&apos;t.</p>
           <div className="dl-grid">
@@ -102,6 +144,7 @@ export default function DownloadPage() {
 
         {/* How it works */}
         <section className="dl-section">
+          <p className="dl-eyebrow">Gameplay</p>
           <h2>How it works</h2>
           <div className="dl-grid">
             {STEPS.map((s, i) => (
@@ -116,6 +159,7 @@ export default function DownloadPage() {
 
         {/* Modes */}
         <section className="dl-section">
+          <p className="dl-eyebrow">Modes</p>
           <h2>10 ways to play</h2>
           <p className="dl-section-sub">One room, ten moods — from cosy to chaotic.</p>
           <div className="dl-modes">
@@ -127,7 +171,8 @@ export default function DownloadPage() {
 
         {/* Download */}
         <section className="dl-section dl-download">
-          <h2>Get the app</h2>
+          <p className="dl-eyebrow">Get the app</p>
+          <h2>Take the game anywhere</h2>
           <p className="dl-section-sub">Install Truth &amp; Dare on your Android phone and take the game anywhere.</p>
           <DownloadButtons />
           <p className="dl-install-hint">Android 7.0+ · 1.8 MB · Free. After downloading, open the file and allow “Install unknown apps” if Android asks.</p>
@@ -135,9 +180,10 @@ export default function DownloadPage() {
 
         {/* Footer */}
         <footer className="dl-footer">
-          <p>Truth &amp; Dare — play together, anywhere.</p>
+          <p className="dl-footer-brand">Truth &amp; Dare</p>
+          <p>Play together, anywhere.</p>
           <p><a href="/">Play in your browser instead →</a></p>
-          <p>© 2026 Truth &amp; Dare</p>
+          <p className="dl-footer-fine">© 2026 Truth &amp; Dare</p>
         </footer>
       </div>
     </>
