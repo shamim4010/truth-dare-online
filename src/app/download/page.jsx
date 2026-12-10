@@ -2,7 +2,7 @@ import "./download.css";
 import { FiDownload, FiEye, FiGlobe, FiPlay, FiRefreshCw, FiRotateCcw, FiShield, FiThumbsUp } from "react-icons/fi";
 
 /**
- * Public download landing page for the Android app.
+ * Public download page for the Android app.
  *
  * Deliberately outside the app shell: the navbar, feature strip and
  * tab bar all skip this route, and the page brings its own restrained
@@ -16,35 +16,35 @@ import { FiDownload, FiEye, FiGlobe, FiPlay, FiRefreshCw, FiRotateCcw, FiShield,
 const APK_URL = "https://github.com/shamim4010/truth-dare-online/releases/download/v1.0/truth-dare.apk";
 
 export const metadata = {
-  title: "Download the Android App",
-  description: "Get the Truth & Dare Android app — the multiplayer truth-or-dare party game. 2–12 players, 10 modes, live voting. Free APK download.",
+  title: "Truth & Dare — Download for Android",
+  description: "Download Truth & Dare for Android. A multiplayer truth or dare game for 2–12 players, with dealer-dealt cards and live voting. Free.",
 };
 
 const STATS = [
   { num: "2–12", label: "Players per room" },
   { num: "10", label: "Game modes" },
   { num: "Live", label: "Answer voting" },
-  { num: "Free", label: "No cost, ever" },
+  { num: "EN + BN", label: "Languages" },
 ];
 
 const FEATURES = [
-  { icon: FiRefreshCw, title: "Dealer & Bottle Spin", text: "One dealer runs the round — the bottle picks who answers." },
-  { icon: FiThumbsUp, title: "Live Answer Voting", text: "Everyone votes on every answer, as it happens." },
-  { icon: FiEye, title: "Watch as Spectator", text: "Drop into any public room and watch the game unfold." },
-  { icon: FiRotateCcw, title: "Reconnect, Keep Your Seat", text: "Connection dropped? Your seat waits 3 minutes for you." },
-  { icon: FiGlobe, title: "English + Bangla", text: "The full game in English or বাংলা — your choice." },
-  { icon: FiShield, title: "Report & Safety", text: "Report players, block strangers, play safe." },
+  { icon: FiRefreshCw, title: "Dealer-Dealt Cards", text: "A designated dealer deals the cards and manages each round." },
+  { icon: FiThumbsUp, title: "Live Answer Voting", text: "Every answer is voted on by the room before the round is decided." },
+  { icon: FiEye, title: "Spectator Mode", text: "Public rooms can be watched live without taking a seat." },
+  { icon: FiRotateCcw, title: "Automatic Reconnection", text: "If your connection drops, your seat is held for three minutes and restored on return." },
+  { icon: FiGlobe, title: "English and Bangla", text: "The full game, including every question, is available in English and Bangla." },
+  { icon: FiShield, title: "Reporting and Moderation", text: "Players can be reported in-game; reports are reviewed by the moderation team." },
 ];
 
 const STEPS = [
-  { title: "Create a room", text: "Open a room in seconds and share the code with friends." },
-  { title: "Spin the bottle", text: "The bottle lands on a player — the dealer deals the card." },
-  { title: "Truth or Dare", text: "Answer, prove it, and let the room vote on your answer." },
+  { title: "Create or join a room", text: "Create a room and share its code, or enter a code to join an existing room." },
+  { title: "The bottle decides", text: "Each spin selects who answers and who deals the card." },
+  { title: "Answer and vote", text: "The selected player answers, the room votes, and the next round begins." },
 ];
 
 const MODES = [
-  "Classic", "Friends Only", "Party", "Funny", "Couples",
-  "Challenge", "Random Multiplayer", "Custom", "Solo Practice", "Adult",
+  "Classic", "Friends", "Party", "Funny", "Couples",
+  "Challenge", "Random", "Custom", "Solo", "Adult",
 ];
 
 function DownloadButtons() {
@@ -110,9 +110,9 @@ export default function DownloadPage() {
             <img className="dl-hero-icon" src="/icon-512.png" alt="Truth & Dare app icon" width="112" height="112" />
           </div>
           <h1 className="dl-title">Truth &amp; Dare</h1>
-          <p className="dl-tagline">The multiplayer truth-or-dare party game — spin the bottle, take the dare, play live with friends.</p>
+          <p className="dl-tagline">The multiplayer truth or dare game for friends. Spin the bottle, take the card, face the vote.</p>
           <DownloadButtons />
-          <p className="dl-hero-note">Free · Android 7.0+ · 1.8 MB</p>
+          <p className="dl-hero-note">Free · Android 7.0 and above · 1.8 MB</p>
           <PhoneMockup />
         </header>
 
@@ -129,8 +129,7 @@ export default function DownloadPage() {
         {/* Features */}
         <section className="dl-section">
           <p className="dl-eyebrow">Features</p>
-          <h2>Built for game night</h2>
-          <p className="dl-section-sub">Everything a real adda needs — nothing it doesn&apos;t.</p>
+          <h2>Structured play, decided by the room</h2>
           <div className="dl-grid">
             {FEATURES.map((f) => (
               <article className="dl-card" key={f.title}>
@@ -160,8 +159,7 @@ export default function DownloadPage() {
         {/* Modes */}
         <section className="dl-section">
           <p className="dl-eyebrow">Modes</p>
-          <h2>10 ways to play</h2>
-          <p className="dl-section-sub">One room, ten moods — from cosy to chaotic.</p>
+          <h2>Ten game modes</h2>
           <div className="dl-modes">
             {MODES.map((m) => (
               <span className="dl-mode" key={m}>{m}{m === "Adult" ? <em>18+</em> : null}</span>
@@ -171,19 +169,16 @@ export default function DownloadPage() {
 
         {/* Download */}
         <section className="dl-section dl-download">
-          <p className="dl-eyebrow">Get the app</p>
-          <h2>Take the game anywhere</h2>
-          <p className="dl-section-sub">Install Truth &amp; Dare on your Android phone and take the game anywhere.</p>
+          <p className="dl-eyebrow">Download</p>
+          <h2>Download for Android</h2>
+          <p className="dl-section-sub">Truth &amp; Dare is available as a direct APK download for Android.</p>
           <DownloadButtons />
-          <p className="dl-install-hint">Android 7.0+ · 1.8 MB · Free. After downloading, open the file and allow “Install unknown apps” if Android asks.</p>
+          <p className="dl-install-hint">Android 7.0 or above · 1.8 MB. Open the downloaded file and allow installation if prompted.</p>
         </section>
 
         {/* Footer */}
         <footer className="dl-footer">
-          <p className="dl-footer-brand">Truth &amp; Dare</p>
-          <p>Play together, anywhere.</p>
-          <p><a href="/">Play in your browser instead →</a></p>
-          <p className="dl-footer-fine">© 2026 Truth &amp; Dare</p>
+          <p>© 2026 Truth &amp; Dare · <a href="/">Play in your browser</a></p>
         </footer>
       </div>
     </>
