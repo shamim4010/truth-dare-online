@@ -19,7 +19,8 @@ const C = () => db.collections;
  *    NON-admin users, bulk ban/unban/force-logout, card CRUD, community
  *    pool moderation, live-room kick/close, view settings + system.
  *  Super-only: change settings, settings export/import, audit log,
- *    delete users, grant/revoke admin, reset stats, broadcast.
+ *    delete users (single + bulk, hard typed confirmation),
+ *    grant/revoke admin, reset stats, broadcast.
  *  Nobody (not even super via panel) can ban/delete/demote/force-logout
  *    a super admin; regular admins also cannot touch other admins.
  *  No route returns password hashes, tokens, env or connection strings.
@@ -130,6 +131,21 @@ router.get("/users", async (req, res) => {
   };
   users.sort(by[sort] || by.newest);
   const total = users.length;
+  // "Select all" support: every id matching the current search/filter
+  // (across pagination) plus a summary for the bulk-action confirm.
+  if (req.query.idsOnly === "1") {
+    return res.json({
+      ids: users.map((u) => u.id),
+      guestIds: users.filter((u) => u.isGuest).map((u) => u.id),
+      protectedIds: users.filter((u) => isOwner(u) || isAnyAdmin(u)).map((u) => u.id),
+      total,
+      summary: {
+        guests: users.filter((u) => u.isGuest).length,
+        registered: users.filter((u) => !u.isGuest).length,
+        protected: users.filter((u) => isOwner(u) || isAnyAdmin(u)).length,
+      },
+    });
+  }
   res.json({
     users: users.slice(offset, offset + limit).map((u) => adminUserView(u, req.adminTier)),
     total, limit, offset,
@@ -233,23 +249,18 @@ router.post("/users/:id/admin", requireSuperAdmin, async (req, res) => {
   res.json({ ok: true, isAdmin: grant });
 });
 
-// Delete user — SUPER only, typed username confirmation, admins and
-// super admins protected. Reports keep their stored names (history).
-router.delete("/users/:id", requireSuperAdmin, async (req, res) => {
-  const user = await db.getAccount(req.params.id);
-  if (!user) return res.status(404).json({ error: "User not found." });
-  if (isOwner(user)) return res.status(400).json({ error: "Super admin accounts are protected." });
-  if (isAnyAdmin(user)) return res.status(400).json({ error: "Revoke admin first, then delete." });
-  if (user.id === req.user.id) return res.status(400).json({ error: "You cannot delete your own account." });
-  if (String(req.body?.confirmUsername || "") !== user.username) {
-    return res.status(400).json({ error: "Type the exact username to confirm deletion." });
-  }
+/**
+ * Full account cleanup shared by single + bulk delete. Reports keep
+ * their stored names (history); everything else tied to the account
+ * goes. Returns per-collection removed counts.
+ */
+async function deleteAccountData(req, user) {
   await disconnectUser(req, user.id);
   const removed = {};
   const wipe = async (name, filter) => {
     const rows = await C()[name].find(filter);
     for (const row of rows) await C()[name].remove(row.id);
-    removed[name] = rows.length;
+    removed[name] = (removed[name] || 0) + rows.length;
   };
   await wipe("profiles", { userId: user.id });
   await wipe("friendships", { requesterId: user.id });
@@ -263,8 +274,74 @@ router.delete("/users/:id", requireSuperAdmin, async (req, res) => {
   await wipe("participants", { userId: user.id });
   if (user.isGuest) await C().guests.remove(user.id);
   else await C().users.remove(user.id);
+  return removed;
+}
+
+// Delete user — SUPER only, typed username confirmation, admins and
+// super admins protected. Reports keep their stored names (history).
+router.delete("/users/:id", requireSuperAdmin, async (req, res) => {
+  const user = await db.getAccount(req.params.id);
+  if (!user) return res.status(404).json({ error: "User not found." });
+  if (isOwner(user)) return res.status(400).json({ error: "Super admin accounts are protected." });
+  if (isAnyAdmin(user)) return res.status(400).json({ error: "Revoke admin first, then delete." });
+  if (user.id === req.user.id) return res.status(400).json({ error: "You cannot delete your own account." });
+  if (String(req.body?.confirmUsername || "") !== user.username) {
+    return res.status(400).json({ error: "Type the exact username to confirm deletion." });
+  }
+  const removed = await deleteAccountData(req, user);
   await logAdmin(req, "user.delete", user, { removed });
   res.json({ ok: true, removed });
+});
+
+// Bulk delete users — SUPER only, hard confirmation: the client must
+// send confirmPhrase exactly "DELETE <count>" for the deduped id list
+// (the UI modal makes the owner type it). Super admins, admins and
+// the caller are ALWAYS skipped server-side and reported back.
+const BULK_DELETE_MAX = 1000;
+router.post("/users/bulk-delete", requireSuperAdmin, async (req, res) => {
+  const ids = [...new Set(
+    (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter(Boolean)
+  )];
+  if (!ids.length) return res.status(400).json({ error: "Select at least one user." });
+  if (ids.length > BULK_DELETE_MAX) {
+    return res.status(400).json({
+      error: `Too many users at once (max ${BULK_DELETE_MAX}). Narrow the filter and delete in batches.`,
+    });
+  }
+  if (String(req.body?.confirmPhrase || "") !== `DELETE ${ids.length}`) {
+    return res.status(400).json({
+      error: `Confirmation mismatch. Type DELETE ${ids.length} to confirm.`,
+    });
+  }
+  const results = [];
+  let guests = 0;
+  let registered = 0;
+  for (const id of ids) {
+    const user = await db.getAccount(id);
+    if (!user) { results.push({ id, ok: false, error: "not found" }); continue; }
+    if (isOwner(user)) { results.push({ id, ok: false, error: "super admin protected" }); continue; }
+    if (isAnyAdmin(user)) { results.push({ id, ok: false, error: "admin protected" }); continue; }
+    if (user.id === req.user.id) { results.push({ id, ok: false, error: "own account" }); continue; }
+    await deleteAccountData(req, user);
+    if (user.isGuest) guests += 1; else registered += 1;
+    results.push({ id, ok: true, username: user.username, isGuest: Boolean(user.isGuest) });
+  }
+  const deleted = results.filter((r) => r.ok);
+  await logAdmin(req, "user.bulk-delete", {}, {
+    requested: ids.length,
+    deleted: deleted.length,
+    skipped: ids.length - deleted.length,
+    guests, registered,
+    ids: deleted.map((r) => r.id),
+  });
+  res.json({
+    ok: true,
+    requested: ids.length,
+    deleted: deleted.length,
+    skipped: ids.length - deleted.length,
+    guests, registered,
+    results,
+  });
 });
 
 // Reset stats — SUPER only (destructive to stored progress).
@@ -463,14 +540,57 @@ router.use("/questions", cardRoutes("truth"));
 router.use("/challenges", cardRoutes("dare"));
 
 // ---- Reports ----
+// Filters: status, reason, q (reporter/reported username), sort
+// newest|oldest, limit/offset. Response carries a stats header
+// (open count, filed today, top reasons, per-status counts) computed
+// over the whole collection, plus total for pagination.
 router.get("/reports", async (req, res) => {
-  const filter = req.query.status ? { status: String(req.query.status) } : {};
-  const reports = await C().reports.find(filter, { sort: { createdAt: -1 }, limit: 100 });
+  const status = ["open", "reviewed", "actioned", "dismissed"].includes(req.query.status)
+    ? String(req.query.status) : "";
+  const reason = String(req.query.reason || "").trim();
+  const q = String(req.query.q || "").trim().toLowerCase();
+  const oldest = req.query.sort === "oldest";
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
+  const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+
+  const all = await C().reports.find({}, { sort: { createdAt: -1 }, limit: 5000 });
+  const dayStart = new Date();
+  dayStart.setHours(0, 0, 0, 0);
+  const byStatus = { open: 0, reviewed: 0, actioned: 0, dismissed: 0 };
+  const reasonCounts = {};
+  let today = 0;
+  for (const r of all) {
+    if (byStatus[r.status] !== undefined) byStatus[r.status] += 1;
+    if (r.reason) reasonCounts[r.reason] = (reasonCounts[r.reason] || 0) + 1;
+    if ((r.createdAt || 0) >= dayStart.getTime()) today += 1;
+  }
+  const stats = {
+    open: byStatus.open,
+    today,
+    total: all.length,
+    byStatus,
+    topReasons: Object.entries(reasonCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([r, count]) => ({ reason: r, count })),
+  };
+
+  let filtered = all;
+  if (status) filtered = filtered.filter((r) => r.status === status);
+  if (reason) filtered = filtered.filter((r) => r.reason === reason);
+  if (q) {
+    filtered = filtered.filter((r) =>
+      (r.reporterName || "").toLowerCase().includes(q)
+      || (r.targetName || "").toLowerCase().includes(q));
+  }
+  if (oldest) filtered = [...filtered].reverse();
+  const total = filtered.length;
+  const pageRows = filtered.slice(offset, offset + limit);
   const out = [];
-  for (const r of reports) {
-    const reporter = await db.getAccount(r.reporterId);
-    const target = r.targetUserId ? await db.getAccount(r.targetUserId) : null;
-    const dealer = r.dealerId ? await db.getAccount(r.dealerId) : null;
+  for (const r of pageRows) {
+    const reporter = r.reporterName ? null : await db.getAccount(r.reporterId);
+    const target = !r.targetName && r.targetUserId ? await db.getAccount(r.targetUserId) : null;
+    const dealer = !r.dealerName && r.dealerId ? await db.getAccount(r.dealerId) : null;
     out.push({
       ...r,
       reporterName: r.reporterName || (reporter ? reporter.username : ""),
@@ -478,7 +598,7 @@ router.get("/reports", async (req, res) => {
       dealerName: r.dealerName || (dealer ? dealer.username : ""),
     });
   }
-  res.json({ reports: out });
+  res.json({ reports: out, total, limit, offset, stats });
 });
 
 router.post("/reports/:id/resolve", async (req, res) => {
@@ -490,6 +610,31 @@ router.post("/reports/:id/resolve", async (req, res) => {
   await C().reports.update(report.id, { status });
   await logAdmin(req, "report.resolve", { id: report.id, name: report.targetName || "" }, { status });
   res.json({ ok: true });
+});
+
+// Bulk resolve selected reports (admin tier, same as single resolve).
+router.post("/reports/bulk-resolve", async (req, res) => {
+  const status = ["reviewed", "actioned", "dismissed"].includes(req.body?.status)
+    ? req.body.status : "";
+  const ids = [...new Set(
+    (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter(Boolean)
+  )];
+  if (!status || !ids.length) {
+    return res.status(400).json({ error: "Pick a status and at least one report." });
+  }
+  if (ids.length > 500) {
+    return res.status(400).json({ error: "Too many reports at once (max 500)." });
+  }
+  const results = [];
+  for (const id of ids) {
+    const report = await C().reports.get(id);
+    if (!report) { results.push({ id, ok: false, error: "not found" }); continue; }
+    await C().reports.update(report.id, { status });
+    results.push({ id, ok: true });
+  }
+  const done = results.filter((r) => r.ok).length;
+  await logAdmin(req, "report.bulk-resolve", {}, { status, requested: ids.length, done });
+  res.json({ ok: true, status, requested: ids.length, done, results });
 });
 
 router.get("/announcements", async (req, res) => {

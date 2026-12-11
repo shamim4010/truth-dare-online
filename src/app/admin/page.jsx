@@ -343,6 +343,12 @@ function UserMaintenance({ tier }) {
   const [page, setPage] = useState(0);
   const [data, setData] = useState({ users: [], total: 0 });
   const [selected, setSelected] = useState(() => new Set());
+  // id -> { guest, protected } for exact bulk-delete summary counts,
+  // filled from page rows and the select-all (idsOnly) response.
+  const [selectedMeta, setSelectedMeta] = useState(() => new Map());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [confirmPhrase, setConfirmPhrase] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [detail, setDetail] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState("");
   const LIMIT = 25;
@@ -368,6 +374,11 @@ function UserMaintenance({ tier }) {
     } catch (e) { toast(e.message, "error"); }
   };
 
+  const clearSelection = () => {
+    setSelected(new Set());
+    setSelectedMeta(new Map());
+  };
+
   const bulk = async (action) => {
     try {
       const d = await api("/api/admin/users/bulk", {
@@ -375,9 +386,83 @@ function UserMaintenance({ tier }) {
       });
       const done = d.results.filter((r) => r.ok).length;
       toast(`${done}/${d.results.length} ${t("adm.done")}`, done ? "success" : "error");
-      setSelected(new Set());
+      clearSelection();
       load();
     } catch (e) { toast(e.message, "error"); }
+  };
+
+  // Select ALL users matching the current search/filter, across pages.
+  const selectAllFiltered = async () => {
+    try {
+      const params = new URLSearchParams({ q, filter, sort, idsOnly: "1" });
+      const d = await api(`/api/admin/users?${params}`);
+      const guestIds = new Set(d.guestIds || []);
+      const protectedIds = new Set(d.protectedIds || []);
+      const meta = new Map();
+      for (const id of d.ids || []) {
+        meta.set(id, { guest: guestIds.has(id), protected: protectedIds.has(id) });
+      }
+      setSelected(new Set(d.ids || []));
+      setSelectedMeta(meta);
+    } catch (e) { toast(e.message, "error"); }
+  };
+
+  const pageSelectable = data.users.filter((u) => !u.isSuperAdmin);
+  const allPageSelected = pageSelectable.length > 0
+    && pageSelectable.every((u) => selected.has(u.id));
+  const toggleSelectPage = () => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const u of pageSelectable) {
+        if (allPageSelected) next.delete(u.id); else next.add(u.id);
+      }
+      return next;
+    });
+    setSelectedMeta((prev) => {
+      const next = new Map(prev);
+      for (const u of pageSelectable) {
+        if (allPageSelected) next.delete(u.id);
+        else next.set(u.id, { guest: Boolean(u.isGuest), protected: Boolean(u.isAdmin || u.isSuperAdmin) });
+      }
+      return next;
+    });
+  };
+
+  const selectionSummary = (() => {
+    let guests = 0;
+    let protectedCount = 0;
+    for (const id of selected) {
+      const m = selectedMeta.get(id);
+      if (m?.guest) guests += 1;
+      if (m?.protected) protectedCount += 1;
+    }
+    return {
+      total: selected.size,
+      guests,
+      registered: selected.size - guests,
+      protected: protectedCount,
+      deletable: selected.size - protectedCount,
+    };
+  })();
+
+  const bulkDelete = async () => {
+    setDeleting(true);
+    try {
+      const d = await api("/api/admin/users/bulk-delete", {
+        method: "POST",
+        body: { ids: [...selected], confirmPhrase: confirmPhrase.trim() },
+      });
+      toast(
+        `${d.deleted} ${t("adm.deletedCount")}${d.skipped ? ` · ${d.skipped} ${t("adm.skippedProtected")}` : ""}`,
+        d.deleted ? "success" : "error"
+      );
+      setBulkDeleteOpen(false);
+      setConfirmPhrase("");
+      clearSelection();
+      setPage(0);
+      load();
+    } catch (e) { toast(e.message, "error"); }
+    setDeleting(false);
   };
 
   const openDetail = async (u) => {
@@ -388,11 +473,19 @@ function UserMaintenance({ tier }) {
     } catch (e) { toast(e.message, "error"); }
   };
 
-  const toggleSelect = (id) => setSelected((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
+  const toggleSelect = (u) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(u.id)) next.delete(u.id); else next.add(u.id);
+      return next;
+    });
+    setSelectedMeta((prev) => {
+      const next = new Map(prev);
+      if (next.has(u.id)) next.delete(u.id);
+      else next.set(u.id, { guest: Boolean(u.isGuest), protected: Boolean(u.isAdmin || u.isSuperAdmin) });
+      return next;
+    });
+  };
 
   const filters = ["all", "registered", "guests", "admins", "banned", "flagged", "online"];
   const pages = Math.max(1, Math.ceil(data.total / LIMIT));
@@ -418,21 +511,89 @@ function UserMaintenance({ tier }) {
           ))}
           <span className="ml-auto text-xs text-muted">{data.total} {t("adm.users")}</span>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" className="h-4 w-4 accent-violet-500"
+              checked={allPageSelected} onChange={toggleSelectPage}
+              aria-label={t("adm.selectAllPage")} />
+            {t("adm.selectAllPage")}
+          </label>
+          <button className="btn-ghost px-3 py-1 text-xs" onClick={selectAllFiltered}>
+            {t("adm.selectAllFiltered")} ({data.total})
+          </button>
+          {selected.size > 0 && (
+            <span className="text-sm font-semibold text-violet-200">
+              {selected.size} {t("adm.selected")}
+            </span>
+          )}
+        </div>
         {selected.size > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2">
             <span className="text-sm font-semibold">{selected.size} {t("adm.selected")}</span>
             <button className="btn-accent px-3 py-1 text-xs" onClick={() => bulk("ban")}>{t("adm.ban")}</button>
             <button className="btn-secondary px-3 py-1 text-xs" onClick={() => bulk("unban")}>{t("adm.unban")}</button>
             <button className="btn-ghost px-3 py-1 text-xs" onClick={() => bulk("force-logout")}>{t("adm.forceLogout")}</button>
-            <button className="btn-ghost px-3 py-1 text-xs" onClick={() => setSelected(new Set())}>{t("adm.clear")}</button>
+            {isSuper && (
+              <button className="btn-accent px-3 py-1 text-xs"
+                onClick={() => { setConfirmPhrase(""); setBulkDeleteOpen(true); }}>
+                <span className="inline-flex items-center gap-1"><FiTrash2 />{t("adm.bulkDelete")}</span>
+              </button>
+            )}
+            <button className="btn-ghost px-3 py-1 text-xs" onClick={clearSelection}>{t("adm.clear")}</button>
           </div>
         )}
       </div>
 
+      {bulkDeleteOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+          onClick={() => !deleting && setBulkDeleteOpen(false)}>
+          <div className="card w-full max-w-md border border-red-400/25 p-5"
+            onClick={(e) => e.stopPropagation()}>
+            <p className="flex items-center gap-2 font-bold text-red-300">
+              <FiTrash2 /> {t("adm.bulkDeleteTitle")}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-muted">{t("adm.bulkDeleteDesc")}</p>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              {[
+                [t("adm.selected"), selectionSummary.total],
+                [t("adm.filter.guests"), selectionSummary.guests],
+                [t("adm.filter.registered"), selectionSummary.registered],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-white/[0.04] px-2 py-2.5">
+                  <p className="tnum font-bold">{value}</p>
+                  <p className="text-[11px] text-muted">{label}</p>
+                </div>
+              ))}
+            </div>
+            {selectionSummary.protected > 0 && (
+              <p className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/[.06] px-3 py-2 text-xs text-amber-200">
+                {selectionSummary.protected} {t("adm.bulkDeleteProtected")}
+              </p>
+            )}
+            <p className="mt-4 text-sm">
+              {t("adm.bulkDeleteType")}{" "}
+              <b className="rounded bg-white/[0.07] px-2 py-0.5 font-mono">DELETE {selectionSummary.total}</b>
+            </p>
+            <input className="input mt-2 w-full font-mono" autoFocus
+              placeholder={`DELETE ${selectionSummary.total}`}
+              value={confirmPhrase} onChange={(e) => setConfirmPhrase(e.target.value)} />
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button className="btn-ghost px-3 py-1.5 text-xs" disabled={deleting}
+                onClick={() => setBulkDeleteOpen(false)}>{t("adm.cancel")}</button>
+              <button className="btn-accent px-3 py-1.5 text-xs"
+                disabled={deleting || confirmPhrase.trim() !== `DELETE ${selectionSummary.total}`}
+                onClick={bulkDelete}>
+                {deleting ? t("adm.deleting") : `${t("adm.bulkDelete")} (${selectionSummary.deletable})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {data.users.map((u) => (
         <div key={u.id} className="card flex flex-wrap items-center gap-3 p-3.5">
           <input type="checkbox" className="h-4 w-4 accent-violet-500"
-            checked={selected.has(u.id)} onChange={() => toggleSelect(u.id)}
+            checked={selected.has(u.id)} onChange={() => toggleSelect(u)}
             disabled={u.isSuperAdmin} aria-label={u.username} />
           <Avatar user={u} size={34} />
           <div className="min-w-0 flex-1">
@@ -729,12 +890,328 @@ function SystemManager({ tier }) {
   );
 }
 
+/**
+ * Reports: stats header, status/reason/search/sort filters, select-all
+ * + bulk resolve, and per-report quick actions on the reported user
+ * (view / ban / force logout — tier protections enforced server-side,
+ * super-admin targets expose no actions).
+ */
+function ReportsManager({ tier, onChanged }) {
+  const t = useT();
+  const toast = useStore((s) => s.toast);
+  const [reports, setReports] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [total, setTotal] = useState(0);
+  const [status, setStatus] = useState("");
+  const [reason, setReason] = useState("");
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState("newest");
+  const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState(() => new Set());
+  const [userView, setUserView] = useState(null);
+  const LIMIT = 25;
+
+  const load = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({
+        sort, limit: String(LIMIT), offset: String(page * LIMIT),
+      });
+      if (status) params.set("status", status);
+      if (reason) params.set("reason", reason);
+      if (q.trim()) params.set("q", q.trim());
+      const d = await api(`/api/admin/reports?${params}`);
+      setReports(d.reports || []);
+      setTotal(d.total || 0);
+      setStats(d.stats || null);
+    } catch (e) { toast(e.message, "error"); }
+  }, [status, reason, q, sort, page, toast]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const refresh = () => { load(); if (onChanged) onChanged(); };
+
+  const resolveOne = async (r, s) => {
+    try {
+      await api(`/api/admin/reports/${r.id}/resolve`, { method: "POST", body: { status: s } });
+      refresh();
+    } catch (e) { toast(e.message, "error"); }
+  };
+
+  const bulkResolve = async (s) => {
+    try {
+      const d = await api("/api/admin/reports/bulk-resolve", {
+        method: "POST", body: { status: s, ids: [...selected] },
+      });
+      toast(`${d.done}/${d.requested} ${t("adm.done")}`, d.done ? "success" : "error");
+      setSelected(new Set());
+      refresh();
+    } catch (e) { toast(e.message, "error"); }
+  };
+
+  const toggleSelect = (id) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const allPageSelected = reports.length > 0 && reports.every((r) => selected.has(r.id));
+  const toggleSelectAll = () => setSelected((prev) => {
+    const next = new Set(prev);
+    for (const r of reports) {
+      if (allPageSelected) next.delete(r.id); else next.add(r.id);
+    }
+    return next;
+  });
+
+  const openUser = async (userId) => {
+    try {
+      const d = await api(`/api/admin/users/${userId}`);
+      setUserView(d.user);
+    } catch (e) { toast(e.message, "error"); }
+  };
+
+  const userAction = async (userId, action) => {
+    try {
+      await api(`/api/admin/users/${userId}/${action}`, { method: "POST" });
+      toast(t("adm.done"), "success");
+      setUserView(null);
+      refresh();
+    } catch (e) { toast(e.message, "error"); }
+  };
+
+  const statuses = ["", "open", "reviewed", "actioned", "dismissed"];
+  const pages = Math.max(1, Math.ceil(total / LIMIT));
+
+  return (
+    <div className="space-y-3">
+      {stats && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="card p-4">
+            <p className="tnum text-xl font-bold text-red-300">{stats.open}</p>
+            <p className="text-xs text-muted">{t("adm.reportsOpen")}</p>
+          </div>
+          <div className="card p-4">
+            <p className="tnum text-xl font-bold">{stats.today}</p>
+            <p className="text-xs text-muted">{t("adm.reportsToday")}</p>
+          </div>
+          <div className="card p-4">
+            <p className="text-xs font-bold text-muted">{t("adm.topReasons")}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {(stats.topReasons || []).map((r) => (
+                <button key={r.reason} onClick={() => { setReason(r.reason); setPage(0); }}
+                  className="rounded-full bg-white/[0.07] px-2.5 py-0.5 text-xs font-semibold text-zinc-200">
+                  {REPORT_REASON_LABELS[r.reason] || r.reason} · {r.count}
+                </button>
+              ))}
+              {(!stats.topReasons || stats.topReasons.length === 0) && (
+                <span className="text-xs text-muted">—</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="card p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-52 flex-1">
+            <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input className="input w-full pl-9" placeholder={t("adm.searchReports")}
+              value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+          </div>
+          <CustomSelect value={reason} onChange={(v) => { setReason(v); setPage(0); }}
+            options={[
+              { value: "", label: t("adm.allReasons") },
+              ...Object.keys(REPORT_REASON_LABELS).map((r) => ({
+                value: r, label: REPORT_REASON_LABELS[r],
+              })),
+            ]} />
+          <CustomSelect value={sort} onChange={(v) => { setSort(v); setPage(0); }}
+            options={[
+              { value: "newest", label: t("adm.sort.newest") },
+              { value: "oldest", label: t("adm.sortOldest") },
+            ]} />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {statuses.map((s) => (
+            <button key={s || "all"} onClick={() => { setStatus(s); setPage(0); }}
+              className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${status === s ? "bg-primary text-white" : "bg-white/[0.07] text-zinc-300"}`}>
+              {s === "" ? t("adm.filter.all") : s}
+              {stats && s !== "" ? ` (${stats.byStatus?.[s] || 0})` : ""}
+            </button>
+          ))}
+          <span className="ml-auto text-xs text-muted">{total} {t("adm.reports")}</span>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" className="h-4 w-4 accent-violet-500"
+              checked={allPageSelected} onChange={toggleSelectAll}
+              aria-label={t("adm.selectAllPage")} />
+            {t("adm.selectAllPage")}
+          </label>
+          {selected.size > 0 && (
+            <>
+              <span className="text-sm font-semibold text-violet-200">
+                {selected.size} {t("adm.selected")}
+              </span>
+              {["reviewed", "actioned", "dismissed"].map((s) => (
+                <button key={s} className="btn-ghost px-3 py-1 text-xs capitalize"
+                  onClick={() => bulkResolve(s)}>{s}</button>
+              ))}
+              <button className="btn-ghost px-3 py-1 text-xs"
+                onClick={() => setSelected(new Set())}>{t("adm.clear")}</button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {reports.length === 0 && <p className="text-muted">{t("adm.noReports")}</p>}
+      {reports.map((r) => (
+        <div key={r.id} className="card flex flex-wrap items-start gap-3 p-4">
+          <input type="checkbox" className="mt-1 h-4 w-4 accent-violet-500"
+            checked={selected.has(r.id)} onChange={() => toggleSelect(r.id)}
+            aria-label={r.targetName || r.id} />
+          <span className={`rounded px-2 py-0.5 text-xs font-bold ${r.status === "open" ? "bg-red-500/20 text-red-300" : "bg-white/5 text-muted"}`}>
+            {r.status}
+          </span>
+          <div className="min-w-0 flex-1">
+            {r.kind === "card" ? (
+              <>
+                <p className="text-sm">
+                  <span className="mr-1.5 rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-fuchsia-200">Player report · card</span>
+                  <b>{r.reporterName || "?"}</b> reported <b>{r.targetName || "—"}</b> over a {r.cardType || "card"} card
+                  {r.roomCode ? ` in room ${r.roomCode}` : ""}
+                </p>
+                <p className="mt-1.5 rounded-lg bg-black/25 px-3 py-2 text-sm font-semibold leading-snug text-white">
+                  “{r.cardText || "—"}”
+                </p>
+                <p className="mt-1.5 text-xs leading-5 text-muted">
+                  Reason: <b className="text-zinc-200">{REPORT_REASON_LABELS[r.reason] || r.reason || "—"}</b>
+                  {" · "}Source: {r.cardSource || "—"}
+                  {r.cardDifficulty ? ` · Difficulty: ${r.cardDifficulty}` : ""}
+                  {r.cardCategory ? ` · Category: ${r.cardCategory}` : ""}
+                  {r.cardTwist ? " · ⚡ Twist" : ""}
+                  <br />
+                  Dealt by: <b className="text-zinc-200">{r.dealerName || "—"}</b>
+                  {" · "}Answered by (target): <b className="text-zinc-200">{r.targetName || "—"}</b>
+                  {" · "}Reported by: <b className="text-zinc-200">{r.reporterName || "—"}</b>
+                  <br />
+                  Room: {r.roomCode || "—"}
+                  {r.roomMode ? ` · Mode: ${r.roomMode}` : ""}
+                  {r.roomLanguage ? ` · Language: ${r.roomLanguage}` : ""}
+                  {r.roomType ? ` · Type: ${r.roomType}` : ""}
+                  {r.roomWinScore ? ` · First to ${r.roomWinScore} pts` : ""}
+                  {r.roomMaxPlayers ? ` · Max ${r.roomMaxPlayers} players` : ""}
+                  {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm"><b>{r.reporterName || "?"}</b> reported <b>{r.targetName || "—"}</b>{r.roomCode ? ` in room ${r.roomCode}` : ""}</p>
+                <p className="mt-1 text-xs leading-5 text-muted">
+                  Reason: <b className="text-zinc-200">{REPORT_REASON_LABELS[r.reason] || r.reason || "—"}</b>
+                  {r.targetUserId ? ` · Player ID: ${r.targetUserId}` : ""}
+                  {r.roomMode ? ` · Mode: ${r.roomMode}` : ""}
+                  {r.roomLanguage ? ` · Language: ${r.roomLanguage}` : ""}
+                  {r.roomType ? ` · Type: ${r.roomType}` : ""}
+                  {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}
+                </p>
+              </>
+            )}
+            {r.targetUserId && (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                <button className="btn-ghost px-3 py-1 text-xs" onClick={() => openUser(r.targetUserId)}>
+                  {t("adm.viewUser")}
+                </button>
+                <button className="btn-accent px-3 py-1 text-xs"
+                  onClick={() => {
+                    if (window.confirm(t("adm.banReportedConfirm"))) userAction(r.targetUserId, "ban");
+                  }}>
+                  {t("adm.banReported")}
+                </button>
+                <button className="btn-ghost px-3 py-1 text-xs"
+                  onClick={() => userAction(r.targetUserId, "force-logout")}>
+                  {t("adm.forceLogout")}
+                </button>
+              </div>
+            )}
+          </div>
+          {r.status === "open" && (
+            <div className="flex gap-1.5">
+              {["reviewed", "actioned", "dismissed"].map((s) => (
+                <button key={s} className="btn-ghost px-3 py-1 text-xs capitalize"
+                  onClick={() => resolveOne(r, s)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+
+      <div className="flex items-center justify-center gap-3">
+        <button className="btn-ghost px-3 py-1 text-xs" disabled={page <= 0}
+          onClick={() => setPage((p) => p - 1)}>←</button>
+        <span className="text-sm text-muted">{page + 1} / {pages}</span>
+        <button className="btn-ghost px-3 py-1 text-xs" disabled={page + 1 >= pages}
+          onClick={() => setPage((p) => p + 1)}>→</button>
+      </div>
+
+      {userView && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+          onClick={() => setUserView(null)}>
+          <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto p-5"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start gap-3">
+              <Avatar user={userView} size={44} />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-1.5 font-bold">
+                  {userView.username}
+                  {userView.isSuperAdmin && <span className="inline-flex items-center gap-1 rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"><FiShield />{t("adm.superAdmin")}</span>}
+                  {!userView.isSuperAdmin && userView.isAdmin && <span className="rounded bg-violet-500/25 px-1.5 py-0.5 text-[10px] font-bold text-violet-200">{t("adm.admin")}</span>}
+                  {userView.banned && <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-300">{t("adm.banned")}</span>}
+                  {userView.flagged && <span className="rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-200">{t("adm.flagged")}</span>}
+                </p>
+                <p className="truncate text-xs text-muted">{userView.email || "—"} · ID {userView.id}</p>
+              </div>
+              <button className="btn-ghost p-1.5" onClick={() => setUserView(null)} aria-label="Close"><FiX /></button>
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              {[
+                [t("adm.games"), userView.stats?.gamesPlayed || 0],
+                [t("adm.reportsAgainst"), userView.counts?.reportsAgainst || 0],
+                [t("adm.reportsFiled"), userView.counts?.reportsFiled || 0],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-white/[0.04] px-2 py-2.5">
+                  <p className="tnum font-bold">{value}</p>
+                  <p className="text-[11px] text-muted">{label}</p>
+                </div>
+              ))}
+            </div>
+            {!userView.isSuperAdmin && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {userView.banned ? (
+                  <button className="btn-secondary px-3 py-1.5 text-xs"
+                    onClick={() => userAction(userView.id, "unban")}>{t("adm.unban")}</button>
+                ) : (
+                  <button className="btn-accent px-3 py-1.5 text-xs"
+                    onClick={() => userAction(userView.id, "ban")}>{t("adm.ban")}</button>
+                )}
+                <button className="btn-ghost px-3 py-1.5 text-xs"
+                  onClick={() => userAction(userView.id, "force-logout")}>{t("adm.forceLogout")}</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AdminView() {
   const t = useT();
   const toast = useStore((s) => s.toast);
   const [tab, setTab] = useState("stats");
   const [stats, setStats] = useState(null);
-  const [reports, setReports] = useState([]);
   const [broadcast, setBroadcast] = useState("");
   const [denied, setDenied] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -756,9 +1233,6 @@ function AdminView() {
 
   useEffect(() => { loadStats(); }, [loadStats]);
 
-  useEffect(() => {
-    if (tab === "reports") api("/api/admin/reports").then((d) => setReports(d.reports || [])).catch((e) => toast(e.message, "error"));
-  }, [tab, toast]);
 
   if (loadError && !stats) {
     return (
@@ -897,80 +1371,7 @@ function AdminView() {
       {tab === "questions" && <CardManager kind="truth" />}
       {tab === "challenges" && <CardManager kind="dare" />}
 
-      {tab === "reports" && (
-        <div className="space-y-2">
-          {reports.length === 0 && <p className="text-muted">No reports.</p>}
-          {reports.map((r) => (
-            <div key={r.id} className="card flex flex-wrap items-start gap-3 p-4">
-              <span className={`rounded px-2 py-0.5 text-xs font-bold ${r.status === "open" ? "bg-red-500/20 text-red-300" : "bg-white/5 text-muted"}`}>
-                {r.status}
-              </span>
-              <div className="min-w-0 flex-1">
-                {r.kind === "card" ? (
-                  <>
-                    <p className="text-sm">
-                      <span className="mr-1.5 rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-fuchsia-200">Player report · card</span>
-                      <b>{r.reporterName || "?"}</b> reported <b>{r.targetName || "—"}</b> over a {r.cardType || "card"} card
-                      {r.roomCode ? ` in room ${r.roomCode}` : ""}
-                    </p>
-                    <p className="mt-1.5 rounded-lg bg-black/25 px-3 py-2 text-sm font-semibold leading-snug text-white">
-                      “{r.cardText || "—"}”
-                    </p>
-                    <p className="mt-1.5 text-xs leading-5 text-muted">
-                      Reason: <b className="text-zinc-200">{REPORT_REASON_LABELS[r.reason] || r.reason || "—"}</b>
-                      {" · "}Source: {r.cardSource || "—"}
-                      {r.cardDifficulty ? ` · Difficulty: ${r.cardDifficulty}` : ""}
-                      {r.cardCategory ? ` · Category: ${r.cardCategory}` : ""}
-                      {r.cardTwist ? " · ⚡ Twist" : ""}
-                      <br />
-                      Dealt by: <b className="text-zinc-200">{r.dealerName || "—"}</b>
-                      {" · "}Answered by (target): <b className="text-zinc-200">{r.targetName || "—"}</b>
-                      {" · "}Reported by: <b className="text-zinc-200">{r.reporterName || "—"}</b>
-                      <br />
-                      Room: {r.roomCode || "—"}
-                      {r.roomMode ? ` · Mode: ${r.roomMode}` : ""}
-                      {r.roomLanguage ? ` · Language: ${r.roomLanguage}` : ""}
-                      {r.roomType ? ` · Type: ${r.roomType}` : ""}
-                      {r.roomWinScore ? ` · First to ${r.roomWinScore} pts` : ""}
-                      {r.roomMaxPlayers ? ` · Max ${r.roomMaxPlayers} players` : ""}
-                      {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-sm"><b>{r.reporterName || "?"}</b> reported <b>{r.targetName || "—"}</b>{r.roomCode ? ` in room ${r.roomCode}` : ""}</p>
-                    <p className="mt-1 text-xs leading-5 text-muted">
-                      Reason: <b className="text-zinc-200">{REPORT_REASON_LABELS[r.reason] || r.reason || "—"}</b>
-                      {r.targetUserId ? ` · Player ID: ${r.targetUserId}` : ""}
-                      {r.roomMode ? ` · Mode: ${r.roomMode}` : ""}
-                      {r.roomLanguage ? ` · Language: ${r.roomLanguage}` : ""}
-                      {r.roomType ? ` · Type: ${r.roomType}` : ""}
-                      {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}
-                    </p>
-                  </>
-                )}
-              </div>
-              {r.status === "open" && (
-                <div className="flex gap-1.5">
-                  {["reviewed", "actioned", "dismissed"].map((s) => (
-                    <button key={s} className="btn-ghost px-3 py-1 text-xs capitalize"
-                      onClick={async () => {
-                        try {
-                          await api(`/api/admin/reports/${r.id}/resolve`, { method: "POST", body: { status: s } });
-                          const d = await api("/api/admin/reports");
-                          setReports(d.reports || []);
-                          loadStats();
-                        } catch (e) { toast(e.message, "error"); }
-                      }}>
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      {tab === "reports" && <ReportsManager tier={tier} onChanged={loadStats} />}
 
       {tab === "users" && <UserMaintenance tier={tier} />}
       {tab === "community" && <CommunityManager />}
