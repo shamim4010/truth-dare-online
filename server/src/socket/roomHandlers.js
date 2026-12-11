@@ -17,6 +17,11 @@ const {
   cancelOfflineTransition,
 } = require("./presence");
 const { sanitizeSettings } = require("./roomSettings");
+const appSettings = require("../services/appSettings");
+const config = require("../config");
+
+// Includes the hard-coded super-admin owner emails (middleware/auth).
+const { isAdminUser } = require("../middleware/auth");
 const {
   addPlayer, persistRoomRecord, closeRoom, removePlayer, gameActiveCount,
   detachSocketFromPreviousRoom, detachUserFromOtherRooms,
@@ -34,6 +39,24 @@ function registerRoomHandlers(io, nsp, socket, user) {
       // bcrypt CPU on password hashes, unbounded.
       if (roomJoinRateLimited(user.id)) {
         return reply({ ok: false, error: "Too many room create attempts. Please wait a minute." });
+      }
+      // Admin advanced settings: maintenance mode blocks new rooms
+      // (admins exempt so they can test), disabled modes are rejected
+      // with a clear error instead of silently becoming classic.
+      const adv = appSettings.getSettings();
+      if (adv.maintenanceMode && !isAdminUser(user)) {
+        return reply({
+          ok: false,
+          errorCode: "maintenance",
+          error: adv.maintenanceMessage || "The game is under maintenance. Please try again later.",
+        });
+      }
+      if (settings && appSettings.isModeDisabled(settings.mode)) {
+        return reply({
+          ok: false,
+          errorCode: "mode-disabled",
+          error: "This game mode is currently disabled by the admin.",
+        });
       }
       if (password && Buffer.byteLength(String(password), "utf8") > 72) {
         return reply({ ok: false, error: "Room password must be 72 bytes or fewer." });
@@ -70,7 +93,7 @@ function registerRoomHandlers(io, nsp, socket, user) {
       // Room names are unique among active rooms (trimmed, case-insensitive).
       // An explicitly typed name that clashes is rejected; an auto-generated
       // default name is disambiguated with the room code instead.
-      if (runtime.activeRoomWithName(roomName)) {
+      if (appSettings.getSettings().roomNameUnique && runtime.activeRoomWithName(roomName)) {
         if (requestedName) {
           return reply({
             ok: false,
@@ -104,7 +127,7 @@ function registerRoomHandlers(io, nsp, socket, user) {
       // — an explicitly typed clash is rejected, an auto-generated
       // default name is disambiguated with the room code, exactly as
       // in the first pass.
-      if (runtime.activeRoomWithName(roomName)) {
+      if (appSettings.getSettings().roomNameUnique && runtime.activeRoomWithName(roomName)) {
         if (requestedName) {
           return reply({
             ok: false,
@@ -352,6 +375,11 @@ function registerRoomHandlers(io, nsp, socket, user) {
         // never be watched. A password on a PUBLIC room gates seats, not
         // spectating, so it plays no part here.
         return reply({ ok: false, error: "This room is private — spectators are not allowed." });
+      }
+      // Admin setting: spectating can be switched off entirely
+      // (existing spectators/players re-attaching are unaffected).
+      if (!appSettings.getSettings().spectatorEnabled && !room.players.get(user.id)) {
+        return reply({ ok: false, errorCode: "spectator-disabled", error: "Spectating is currently disabled by the admin." });
       }
       const existing = room.players.get(user.id);
       if (existing && !existing.spectator) {
@@ -701,11 +729,19 @@ function registerRoomHandlers(io, nsp, socket, user) {
         });
       }
       const { name, password, settings } = payload || {};
+      if (settings && settings.mode && settings.mode !== room.settings.mode
+        && appSettings.isModeDisabled(settings.mode)) {
+        return reply({
+          ok: false,
+          errorCode: "mode-disabled",
+          error: "This game mode is currently disabled by the admin.",
+        });
+      }
       let newName = room.name;
       if (typeof name === "string") {
         const requested = filterProfanity(name.trim()).slice(0, 60);
         if (requested) {
-          const clash = runtime.activeRoomWithName(requested);
+          const clash = appSettings.getSettings().roomNameUnique ? runtime.activeRoomWithName(requested) : null;
           if (clash && clash.code !== room.code) {
             return reply({
               ok: false,

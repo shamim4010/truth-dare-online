@@ -34,6 +34,7 @@
 const crypto = require("crypto");
 const { db } = require("../data");
 const { newId, containsProfanity } = require("../utils");
+const appSettings = require("./appSettings");
 
 const PROOF_TYPES = ["photo", "video", "voice"];
 
@@ -73,6 +74,8 @@ async function curatedKeys(kind) {
  */
 async function captureCommunityCard(room, card, rawText, cats) {
   try {
+    // Admin master switch for the community pool (advanced settings).
+    if (!appSettings.getSettings().communityPoolEnabled) return false;
     if (!room || room.isPublic !== true) return false;
     if (!card || (card.type !== "truth" && card.type !== "dare")) return false;
     const text = String(card.text || "").trim();

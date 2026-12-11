@@ -29,6 +29,12 @@ const config = {
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean),
+  // SUPER ADMIN tier (user security order, 2026-12-11): only these two
+  // owner accounts. Hard-coded on purpose — no env var, panel action or
+  // granted admin can add/remove a super admin, demote/ban/delete/
+  // force-logout one, or reach super-only routes (settings changes,
+  // export, audit log, user deletion, admin grant/revoke).
+  ownerEmails: ["shamimislam401017@gmail.com", "shamim.bd.pc@gmail.com"],
   clientUrls,
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID || "",

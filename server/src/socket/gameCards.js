@@ -12,6 +12,7 @@ const runtime = require("./runtime");
 const { filterProfanity } = require("../utils");
 const { generateCard } = require("../services/generator");
 const { captureCommunityCard, communityCandidates } = require("../services/communityPool");
+const appSettings = require("../services/appSettings");
 const {
   PROOF_TYPES, categoriesFor, resolveMedium, truthMediumViolation, fail,
   activePlayers,
@@ -132,7 +133,10 @@ async function drawFromPool(room, kind, extraExclude) {
     // Community-fed cards (custom cards captured from public rooms) draw
     // alongside the curated pool under the same adult/language/category
     // discipline — see services/communityPool.js.
-    const community = await communityCandidates({ kind, adult: adultMode, lang, cats });
+    const adv = appSettings.getSettings();
+    const community = adv.communityPoolEnabled
+      ? await communityCandidates({ kind, adult: adultMode, lang, cats })
+      : [];
     if (!pool.length && !community.length) return null;
     // Prefer the rotated category and target difficulty, relaxing if empty.
     const narrow = (list, pred) => { const x = list.filter(pred); return x.length ? x : list; };
@@ -146,7 +150,12 @@ async function drawFromPool(room, kind, extraExclude) {
     if (!fresh.length && !commFresh.length) return null;
     // Community cards take a modest share of pool draws when they have
     // fresh stock; otherwise the curated pool serves as before.
-    const useCommunity = commFresh.length > 0 && (fresh.length === 0 || Math.random() < COMMUNITY_SHARE);
+    // Admin-tunable share (advanced settings); COMMUNITY_SHARE is the
+    // default the setting ships with.
+    const communityShare = Number.isFinite(adv.communityPoolSharePct)
+      ? adv.communityPoolSharePct / 100
+      : COMMUNITY_SHARE;
+    const useCommunity = commFresh.length > 0 && (fresh.length === 0 || Math.random() < communityShare);
     const card = useCommunity
       ? commFresh[crypto.randomInt(0, commFresh.length)]
       : fresh[crypto.randomInt(0, fresh.length)];

@@ -61,6 +61,11 @@ const User = define("User", {
   // userFromToken rejects any JWT issued (second granularity) before
   // this instant, so a completed reset signs out every existing session.
   passwordChangedAt: { type: Number, default: 0 },
+  // Admin force-logout stamp: userFromToken rejects JWTs issued before
+  // this instant (same mechanism as passwordChangedAt).
+  sessionsRevokedAt: { type: Number, default: 0 },
+  // Auto-flagged by the report-threshold setting / cleared by an admin.
+  flagged: { type: Boolean, default: false },
   stats: { type: Object, default: () => ({ ...Object.fromEntries(Object.entries(statsShape).map(([k, v]) => [k, v.default])) }) },
 }, [
   { key: { usernameLower: 1 }, options: { unique: true } },
@@ -80,6 +85,8 @@ const Guest = define("Guest", {
   avatarUrl: { type: String, default: "" },
   bio: { type: String, default: "", maxlength: 160 },
   banned: { type: Boolean, default: false },
+  sessionsRevokedAt: { type: Number, default: 0 },
+  flagged: { type: Boolean, default: false },
   lastSeenAt: { type: Number, default: () => Date.now() },
   stats: { type: Object, default: () => ({ ...Object.fromEntries(Object.entries(statsShape).map(([k, v]) => [k, v.default])) }) },
 }, [
@@ -295,10 +302,27 @@ const TournamentParticipant = define("TournamentParticipant", {
   eliminated: { type: Boolean, default: false },
 }, [{ tournamentId: 1, userId: 1 }]);
 
+// Admin-controlled runtime settings: ONE document (_id "app-settings")
+// whose `values` object holds every advanced setting from the admin
+// panel (see services/appSettings.js for defaults + validation).
+const AppSettings = define("AppSettings", {
+  values: { type: mongoose.Schema.Types.Mixed, default: {} },
+});
+
+// Admin audit log: one row per admin mutation (who, what, target, when).
+const AdminAuditLog = define("AdminAuditLog", {
+  adminId: { type: String, required: true },
+  adminName: { type: String, default: "" },
+  action: { type: String, required: true },
+  targetId: { type: String, default: "" },
+  targetName: { type: String, default: "" },
+  details: { type: Object, default: () => ({}) },
+}, [{ createdAt: -1 }, { adminId: 1, createdAt: -1 }]);
+
 module.exports = {
   User, Guest, Profile, Friendship, Block, RoomRecord, RoomMember, Message,
   GameSession, GameTurn, TruthQuestion, DareChallenge,
   CommunityCard,
   PlayerScore, AchievementDef, UserAchievement, Notification, Report,
-  Tournament, TournamentParticipant, PasswordResetToken,
+  Tournament, TournamentParticipant, PasswordResetToken, AppSettings, AdminAuditLog,
 };

@@ -9,6 +9,7 @@
 const { db } = require("../data");
 const { newId, ackFn } = require("../utils");
 const { fail } = require("./gameCore");
+const { maybeAutoFlag } = require("../services/moderation");
 
 // ---------------- reports (safety): cards & players ----------------
 
@@ -126,6 +127,7 @@ async function reportCard(io, room, user, socket, payload = {}, ack) {
     fail(socket, "Could not save the report. Please try again.");
     return reply({ ok: false, error: "save-failed" });
   }
+  void maybeAutoFlag(snap.targetId);
   socket.emit("game:report-done", { reportKey: String(payload.reportKey || "") });
   return reply({ ok: true });
 }
@@ -187,6 +189,7 @@ async function reportPlayer(io, room, user, socket, payload = {}, ack) {
     fail(socket, "Could not save the report. Please try again.");
     return reply({ ok: false, error: "save-failed" });
   }
+  void maybeAutoFlag(targetId);
   socket.emit("game:report-done", { targetId });
   return reply({ ok: true });
 }

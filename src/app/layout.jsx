@@ -11,6 +11,7 @@ import FeatureStrip from "@/components/FeatureStrip";
 import TabBar from "@/components/TabBar";
 import Toasts from "@/components/Toasts";
 import ConnectionBanner from "@/components/ConnectionBanner";
+import AnnouncementBanner from "@/components/AnnouncementBanner";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
@@ -70,6 +71,7 @@ export default function RootLayout({ children }) {
               simply follows the content on long pages. */}
           <div className="app-shell">
             <Navbar />
+            <AnnouncementBanner />
             <ConnectionBanner />
             <main id="main" className="app-main mx-auto w-full max-w-7xl px-4 py-6"><ErrorBoundary>{children}</ErrorBoundary></main>
             <FeatureStrip />

@@ -8,6 +8,7 @@ const { db } = require("../data");
 const { newId, randomColor, privateUser, escapeRegex, wrapRouter, makeRateLimiter } = require("../utils");
 const { signToken, requireAuth, userFromToken } = require("../middleware/auth");
 const { requestPasswordReset, findValidResetToken, consumeResetTokens } = require("../services/passwordReset");
+const appSettings = require("../services/appSettings");
 
 const router = express.Router();
 const C = () => db.collections;
@@ -71,7 +72,7 @@ async function createRegisteredUser({ username, email = "", passwordHash = "", g
     avatarColor: randomColor(),
     avatarUrl: "",
     bio: "",
-    isAdmin: config.adminEmails.includes(email.toLowerCase()),
+    isAdmin: config.adminEmails.includes(email.toLowerCase()) || config.ownerEmails.includes(email.toLowerCase()),
     banned: false,
     lastSeenAt: Date.now(),
     stats: blankStats(),
@@ -112,6 +113,10 @@ function duplicateKeyResponse(err) {
 }
 
 router.post("/register", async (req, res) => {
+  // Admin setting: registration can be closed from the admin panel.
+  if (!appSettings.getSettings().registrationOpen) {
+    return res.status(403).json({ error: "Registration is currently closed.", code: "REGISTRATION_CLOSED" });
+  }
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -163,6 +168,10 @@ router.post("/login", async (req, res) => {
 });
 
 router.post("/guest", async (req, res) => {
+  // Admin setting: guest play can be switched off from the admin panel.
+  if (!appSettings.getSettings().guestLoginOpen) {
+    return res.status(403).json({ error: "Guest play is currently disabled. Please register or log in.", code: "GUEST_DISABLED" });
+  }
   let username = String(req.body?.username || "").trim();
   if (username && (username.length < 3 || username.length > 24)) {
     return res.status(400).json({ error: "Username must be 3–24 characters." });

@@ -5,6 +5,7 @@ const { newId, publicUser, privateUser, wrapRouter } = require("../utils");
 const { requireAuth } = require("../middleware/auth");
 const runtime = require("../socket/runtime");
 const { notify } = require("../services/progression");
+const { maybeAutoFlag } = require("../services/moderation");
 
 const router = express.Router();
 const C = () => db.collections;
@@ -233,6 +234,7 @@ router.post("/report", requireAuth, async (req, res) => {
   const report = await C().reports.create({
     _id: newId(), reporterId: req.user.id, targetUserId, roomCode, reason, status: "open",
   });
+  if (targetUserId) void maybeAutoFlag(targetUserId);
   res.status(201).json({ ok: true, reportId: report.id });
 });
 

@@ -33,7 +33,19 @@ const PROFANITY_RE = new RegExp(
   "\\b(" + PROFANITY.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b",
   "gi"
 );
+// Admin advanced setting can switch masking off. Lazy require: the
+// settings service depends on the data layer, which depends on this
+// module — requiring it at load time would be a cycle.
+function profanityFilterOn() {
+  try {
+    return require("./services/appSettings").getSettings().profanityFilterEnabled !== false;
+  } catch {
+    return true;
+  }
+}
+
 function filterProfanity(text) {
+  if (!profanityFilterOn()) return String(text);
   return String(text).replace(PROFANITY_RE, (m) => "*".repeat(Math.max(3, m.length)));
 }
 
@@ -43,6 +55,7 @@ function filterProfanity(text) {
 // entirely instead of storing asterisked versions of them.
 const PROFANITY_TEST_RE = new RegExp(PROFANITY_RE.source, "i");
 function containsProfanity(text) {
+  if (!profanityFilterOn()) return false;
   return PROFANITY_TEST_RE.test(String(text || ""));
 }
 

@@ -7,6 +7,7 @@
  */
 
 const config = require("../config");
+const appSettings = require("../services/appSettings");
 const { db } = require("../data");
 const { newId, makeRateLimiter } = require("../utils");
 const runtime = require("./runtime");
@@ -27,6 +28,13 @@ const {
  * override exists so tests can shorten the window; production uses 3 min.
  */
 const RECONNECT_GRACE_MS = config.reconnectGraceMs;
+
+// Admin advanced setting overrides the env default at schedule time,
+// so changing it in the panel applies to the next dropped seat.
+function reconnectGraceMs() {
+  const mins = appSettings.getSettings().reconnectGraceMinutes;
+  return Number.isFinite(mins) ? mins * 60 * 1000 : RECONNECT_GRACE_MS;
+}
 
 /**
  * ROOM PRESENCE (flapping fix): presence is tracked per (room, user) as
@@ -61,7 +69,7 @@ function scheduleSeatRelease(io, room, userId) {
     // record being marked connected (mid-handshake) — never release then.
     if (hasLiveRoomSocket(r2.code, userId)) return;
     await removePlayer(io, r2, userId);
-  }, RECONNECT_GRACE_MS);
+  }, reconnectGraceMs());
   seatReleaseTimers.set(key, handle);
 }
 

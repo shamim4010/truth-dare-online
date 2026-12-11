@@ -29,12 +29,17 @@ const userRoutes = require("./routes/users");
 const roomRoutes = require("./routes/rooms");
 const adminRoutes = require("./routes/admin");
 const tournamentRoutes = require("./routes/tournaments");
+const settingsRoutes = require("./routes/settings");
+const appSettings = require("./services/appSettings");
 
 async function main() {
   await initDb();
   // Split legacy guest accounts out of `users` into the `guests` collection
   // (idempotent; no-op after the first run).
   await migrateGuests();
+  // Admin advanced settings into the in-process cache before any
+  // request/socket handler can read them.
+  await appSettings.loadSettings();
   await seedAchievementDefs();
   // Auto-seed the card pools on first boot (either data layer) so a fresh
   // deployment is playable immediately. `npm run seed` re-fills on demand.
@@ -58,8 +63,10 @@ async function main() {
   app.use(express.json({ limit: "3mb" }));
 
   const apiLimiter = rateLimit({ windowMs: 60 * 1000, max: 300, standardHeaders: true, legacyHeaders: false });
-  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
-  const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
+  // Admin-tunable (advanced settings); max as a function is read per
+  // request, so panel changes apply without a restart.
+  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: () => appSettings.getSettings().authRateLimitPer15Min, standardHeaders: true, legacyHeaders: false });
+  const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: () => appSettings.getSettings().loginRateLimitPer15Min, standardHeaders: true, legacyHeaders: false });
   const guestLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
   app.use("/api", apiLimiter);
   // Write-abuse endpoints that create persistent records / admin work:
@@ -77,6 +84,7 @@ async function main() {
   app.use("/api/rooms", roomRoutes);
   app.use("/api/admin", adminRoutes);
   app.use("/api/tournaments", tournamentRoutes);
+  app.use("/api/settings", settingsRoutes);
 
   app.get("/api/health", (req, res) => {
     res.json({ ok: true, dataLayer: db.mode, googleAuth: config.googleEnabled, time: Date.now() });

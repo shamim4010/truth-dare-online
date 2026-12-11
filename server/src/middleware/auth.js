@@ -28,6 +28,11 @@ async function userFromToken(token) {
     if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt / 1000)) {
       return null;
     }
+    // Admin force-logout (User Maintenance) stamps sessionsRevokedAt;
+    // same second-granularity rule as the password-reset stamp above.
+    if (user.sessionsRevokedAt && payload.iat < Math.floor(user.sessionsRevokedAt / 1000)) {
+      return null;
+    }
     // Attach the profile's custom display name so every REST and socket
     // consumer renders it without a second lookup. Returns a copy — the
     // stored account document is never mutated.
@@ -69,13 +74,44 @@ async function optionalAuth(req, res, next) {
   }
 }
 
-/** Express middleware: admin only (email in ADMIN_EMAILS or isAdmin flag). */
+/** Role tiers (user security order, 2026-12-11).
+ * SUPER ADMIN: only the two hard-coded owner emails (config.ownerEmails).
+ * ADMIN: isAdmin flag (granted by a super admin) or ADMIN_EMAILS env list.
+ * A granted admin can moderate but can never grant/revoke admin, touch a
+ * super admin or another admin, change settings, export data, view the
+ * audit log, or delete users — those routes sit behind requireSuperAdmin.
+ */
+function isSuperAdmin(user) {
+  return Boolean(user) && config.ownerEmails.includes((user.email || "").toLowerCase());
+}
+function isAdminUser(user) {
+  if (!user) return false;
+  const email = (user.email || "").toLowerCase();
+  return Boolean(user.isAdmin) || config.adminEmails.includes(email) || isSuperAdmin(user);
+}
+function adminTier(user) {
+  if (isSuperAdmin(user)) return "super";
+  if (isAdminUser(user)) return "admin";
+  return null;
+}
+
+/** Express middleware: admin only (either tier). Sets req.adminTier. */
 async function requireAdmin(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "Unauthorized." });
-  const email = (req.user.email || "").toLowerCase();
-  if (!req.user.isAdmin && !config.adminEmails.includes(email)) {
+  req.adminTier = adminTier(req.user);
+  if (!req.adminTier) {
     return res.status(403).json({ error: "Admin access required." });
   }
+  next();
+}
+
+/** Express middleware: SUPER admin (owner) only. */
+async function requireSuperAdmin(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: "Unauthorized." });
+  if (!isSuperAdmin(req.user)) {
+    return res.status(403).json({ error: "Super admin access required." });
+  }
+  req.adminTier = "super";
   next();
 }
 
@@ -92,4 +128,4 @@ function socketAuth(socket, next) {
     .catch(() => next(new Error("Unauthorized")));
 }
 
-module.exports = { signToken, userFromToken, requireAuth, optionalAuth, requireAdmin, socketAuth };
+module.exports = { signToken, userFromToken, requireAuth, optionalAuth, requireAdmin, requireSuperAdmin, isSuperAdmin, isAdminUser, adminTier, socketAuth };

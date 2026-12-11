@@ -45,6 +45,8 @@ const COLLECTIONS = {
   tournaments: models.Tournament,
   participants: models.TournamentParticipant,
   passwordResetTokens: models.PasswordResetToken,
+  appSettings: models.AppSettings,
+  adminAuditLogs: models.AdminAuditLog,
 };
 
 // ---------------- In-memory implementation ----------------
