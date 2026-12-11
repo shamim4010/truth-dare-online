@@ -26,6 +26,8 @@ export const en = {
   "nav.logout": "Log out",
   "nav.watch": "Watch",
   "nav.rules": "Rules",
+  "nav.themeToMidnight": "Switch to Midnight theme",
+  "nav.themeToClassic": "Switch to Classic theme",
   // landing
   "land.f1t": "Real-time rooms",
   "land.f1b": "2–12 players, public or private rooms, invite links and live chat.",

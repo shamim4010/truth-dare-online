@@ -7,6 +7,8 @@ import AuthGuard from "@/components/AuthGuard";
 import Avatar from "@/components/Avatar";
 import { api, PUBLIC_ROOMS_POLL_MS } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import AnimeBanner from "@/components/AnimeBanner";
+import "../banner-watch.css"; // --banner-watch art: Midnight banner on this page only
 
 const FILTERS = [
   { value: "all", labelKey: "watch.filterAll" },
@@ -72,6 +74,7 @@ function WatchList() {
         </div>
       </div>
       <p className="max-w-xl text-sm text-zinc-300">{t("watch.subtitle")}</p>
+      <AnimeBanner variant="watch" />
 
       <div className="search-bar-wrap">
         <FiSearch className="search-bar-ic" size={17} aria-hidden />

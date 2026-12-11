@@ -3,6 +3,8 @@
 import { FiBookOpen } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import { useT } from "@/lib/i18n";
+import AnimeBanner from "@/components/AnimeBanner";
+import "../banner-cozy.css"; // --banner-cozy art: Midnight banner on this page only
 
 const RULE_KEYS = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"];
 
@@ -17,6 +19,7 @@ function Rules() {
         <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">{t("rules.title")}</h1>
         <p className="mt-1 text-sm text-muted">{t("rules.sub")}</p>
       </div>
+      <AnimeBanner variant="cozy" />
       <div className="card p-5 sm:p-6">
         <ol className="rules-list">
           {RULE_KEYS.map((k, i) => (

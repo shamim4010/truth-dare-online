@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FiBell, FiBookOpen, FiEye, FiHome, FiLogOut, FiSettings, FiShield, FiStar,
-  FiUser, FiUsers, FiClock, FiAward,
+  FiBell, FiBookOpen, FiEye, FiHome, FiLogOut, FiMoon, FiSettings, FiShield, FiStar,
+  FiSun, FiUser, FiUsers, FiClock, FiAward,
 } from "react-icons/fi";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -46,6 +46,42 @@ export function LangToggle() {
         বাং
       </button>
     </div>
+  );
+}
+
+/**
+ * Animated theme toggle (Classic <-> Midnight), sitting next to the
+ * language toggle so it is one tap away on every screen outside a
+ * room. A sliding knob carries the sun/moon icon across a gradient
+ * track with a violet glow; the whole switch animates via CSS
+ * transforms only (no layout shift) and honours
+ * prefers-reduced-motion. State lives in the store (setTheme), which
+ * persists to localStorage "td-theme" and flips
+ * html[data-apptheme] instantly — same path as Settings -> Theme.
+ */
+export function ThemeToggle() {
+  const theme = useStore((s) => s.theme);
+  const setTheme = useStore((s) => s.setTheme);
+  const t = useT();
+  const midnight = theme === "midnight";
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={midnight}
+      aria-label={t(midnight ? "nav.themeToClassic" : "nav.themeToMidnight")}
+      title={t(midnight ? "nav.themeToClassic" : "nav.themeToMidnight")}
+      onClick={() => setTheme(midnight ? "classic" : "midnight")}
+      className={`theme-toggle${midnight ? " is-midnight" : ""}`}
+    >
+      <span className="theme-toggle-track" aria-hidden>
+        <span className="theme-toggle-stars" />
+        <span className="theme-toggle-knob">
+          <FiSun className="theme-toggle-icon theme-toggle-icon--sun" size={13} />
+          <FiMoon className="theme-toggle-icon theme-toggle-icon--moon" size={13} />
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -153,6 +189,7 @@ export default function Navbar() {
           )}
         </nav>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+          <ThemeToggle />
           <LangToggle />
           <div className="relative">
             <button onClick={openNotifs} className="relative grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-white/5 hover:text-white" aria-label={t("nav.notifications")} aria-expanded={showNotifs}>

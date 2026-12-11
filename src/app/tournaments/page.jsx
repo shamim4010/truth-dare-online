@@ -8,6 +8,8 @@ import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
+import AnimeBanner from "@/components/AnimeBanner";
+import "../banner-trophy.css"; // --banner-trophy art: Midnight banner on this page only
 
 /**
  * Tournaments — presented as Upcoming (Phase 2). The backend module and any
@@ -30,6 +32,7 @@ function TournamentsView() {
 
   return (
     <div className="space-y-4">
+      <AnimeBanner variant="trophy" />
       <section className="card p-6 text-center sm:p-10">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[.04] text-primary">
           <FiAward size={26} />

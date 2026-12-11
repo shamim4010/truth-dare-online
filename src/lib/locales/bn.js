@@ -26,6 +26,8 @@ export const bn = {
   "nav.logout": "লগ আউট",
   "nav.watch": "দেখো",
   "nav.rules": "নিয়মাবলী",
+  "nav.themeToMidnight": "মিডনাইট থিমে যান",
+  "nav.themeToClassic": "ক্লাসিক থিমে যান",
   // landing
   "land.f1t": "রিয়েল-টাইম রুম",
   "land.f1b": "২–১২ জন খেলোয়াড়, পাবলিক বা প্রাইভেট রুম, ইনভাইট লিংক আর লাইভ চ্যাট।",

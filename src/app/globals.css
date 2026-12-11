@@ -3582,3 +3582,225 @@ html[data-apptheme="midnight"] .card-overlay-panel .meta-pill {
 html[data-apptheme="midnight"] .card-overlay-panel .meta-pill-twist {
   color: #f0abfc; background: rgba(217, 70, 239, .14); border-color: rgba(240, 171, 252, .38);
 }
+
+/* ─────────────── MIDNIGHT UPGRADE · ANIME BANNERS + TOGGLE ───────────────
+   User order 2026-12-11 evening: upgrade the new (Midnight) theme
+   further, put the anime banners back like the old Classic theme
+   had, and add an animated advanced theme-change toggle button.
+   Everything here is scoped to Midnight or to the new components;
+   Classic rendering is unchanged (.anime-banner is display:none
+   outside Midnight, so Classic pages gain no visible element and
+   no layout shift). The purple-neon playing card subtree is not
+   touched by this block. */
+
+/* ── Anime banners (Midnight only) ── */
+.anime-banner { display: none; }
+html[data-apptheme="midnight"] .anime-banner {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(167, 139, 250, .28);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .03) inset,
+    0 12px 34px rgba(139, 92, 246, .16);
+  aspect-ratio: 21 / 7;
+  min-height: 104px;
+  max-height: 190px;
+  margin-bottom: 1.25rem;
+  isolation: isolate;
+}
+html[data-apptheme="midnight"] .anime-banner-art {
+  position: absolute; inset: -6% 0;
+  background-size: cover;
+  background-position: center 38%;
+  background-repeat: no-repeat;
+  /* Violet-tinted to sit inside Midnight's charcoal + violet world,
+     with a slow breathing zoom so the banner feels alive. */
+  filter: saturate(1.08) hue-rotate(-6deg) brightness(.96);
+  animation: anime-banner-drift 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+html[data-apptheme="midnight"] .anime-banner--watch .anime-banner-art { background-image: var(--banner-watch); }
+html[data-apptheme="midnight"] .anime-banner--friends .anime-banner-art { background-image: var(--banner-friends); background-position: center 30%; }
+html[data-apptheme="midnight"] .anime-banner--cozy .anime-banner-art { background-image: var(--banner-cozy); background-position: center 42%; }
+html[data-apptheme="midnight"] .anime-banner--trophy .anime-banner-art { background-image: var(--banner-trophy); background-position: center 34%; }
+html[data-apptheme="midnight"] .anime-banner::after {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background:
+    linear-gradient(90deg, rgba(10, 10, 12, .42), transparent 42%),
+    linear-gradient(0deg, rgba(10, 10, 12, .72), transparent 52%),
+    linear-gradient(115deg, rgba(139, 92, 246, .16), transparent 46%);
+}
+html[data-apptheme="midnight"] .anime-banner-copy {
+  position: absolute; z-index: 2; left: 1.1rem; bottom: .9rem; right: 1.1rem;
+}
+html[data-apptheme="midnight"] .anime-banner-title {
+  font-weight: 850; font-size: 1.05rem; color: #fff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .8);
+}
+html[data-apptheme="midnight"] .anime-banner-sub {
+  font-size: .8rem; color: #DDD6FE;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, .85);
+}
+@keyframes anime-banner-drift {
+  from { transform: scale(1.02) translateY(0); }
+  to { transform: scale(1.09) translateY(-1.6%); }
+}
+
+/* ── Dashboard hero art returns in Midnight, violet-tinted ──
+   (Was display:none; the user asked for the anime banners back.) */
+html[data-apptheme="midnight"] .hero-art {
+  display: block;
+  filter: saturate(1.05) hue-rotate(-8deg) brightness(.9);
+}
+html[data-apptheme="midnight"] .hero-art::after {
+  background:
+    linear-gradient(90deg, rgba(10, 10, 12, .94) 0%, rgba(10, 10, 12, .8) 36%, rgba(18, 10, 34, .38) 62%, rgba(18, 10, 34, .1) 82%),
+    linear-gradient(0deg, rgba(10, 10, 12, .66), transparent 46%),
+    linear-gradient(120deg, rgba(139, 92, 246, .14), transparent 50%);
+}
+@media (max-width: 899px) {
+  html[data-apptheme="midnight"] .hero-art::after {
+    background:
+      linear-gradient(90deg, rgba(10, 10, 12, .93), rgba(10, 10, 12, .7) 55%, rgba(18, 10, 34, .34)),
+      linear-gradient(0deg, rgba(10, 10, 12, .72), transparent 54%);
+  }
+}
+html[data-apptheme="midnight"] .hero-stage {
+  border-color: rgba(167, 139, 250, .3);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .6), 0 16px 44px rgba(139, 92, 246, .18),
+    inset 0 1px rgba(255, 255, 255, .05);
+}
+
+/* ── Richer Midnight depth: layered violet ambience + glass sheen ── */
+html[data-apptheme="midnight"] body {
+  background-image:
+    radial-gradient(ellipse 900px 520px at 50% -10%, rgba(139, 92, 246, .14), transparent 66%),
+    radial-gradient(ellipse 640px 420px at 88% 12%, rgba(124, 58, 237, .09), transparent 70%),
+    radial-gradient(ellipse 720px 480px at 6% 88%, rgba(167, 139, 250, .06), transparent 72%);
+  background-attachment: fixed;
+}
+html[data-apptheme="midnight"] .card,
+html[data-apptheme="midnight"] .glass {
+  background-image: linear-gradient(165deg, rgba(255, 255, 255, .045), transparent 42%);
+}
+html[data-apptheme="midnight"] .card-hover {
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), border-color .35s ease, box-shadow .35s ease;
+}
+html[data-apptheme="midnight"] .card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 26px 56px rgba(0, 0, 0, .55), 0 14px 36px rgba(139, 92, 246, .2),
+    inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+html[data-apptheme="midnight"] .app-header {
+  background: rgba(10, 10, 12, .78);
+  border-bottom: 1px solid rgba(167, 139, 250, .18);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .45), 0 1px 0 rgba(139, 92, 246, .12);
+}
+html[data-apptheme="midnight"] .stat-tile {
+  background-image: linear-gradient(160deg, rgba(139, 92, 246, .13), rgba(255, 255, 255, .02) 55%);
+  border-color: rgba(167, 139, 250, .22);
+}
+html[data-apptheme="midnight"] .room-row {
+  background-image: linear-gradient(165deg, rgba(255, 255, 255, .035), transparent 48%);
+}
+html[data-apptheme="midnight"] .room-row:hover {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 8px 26px rgba(139, 92, 246, .16);
+}
+
+/* ── Animated advanced theme toggle (navbar, both themes) ──
+   Sliding knob + sun/moon icon morph + gradient sweep + violet glow
+   pulse. Transform/opacity only: no layout shift, cheap on mobile. */
+.theme-toggle {
+  flex: none;
+  width: 52px; height: 40px;
+  display: grid; place-items: center;
+  border-radius: 999px;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme-toggle-track {
+  position: relative;
+  width: 48px; height: 27px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .16);
+  background: linear-gradient(115deg, #3b1d63, #7c3aed 55%, #a855f7);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .45), inset 0 -1px 0 rgba(255, 255, 255, .14),
+    0 4px 14px rgba(124, 58, 237, .35);
+  transition: background .55s ease, box-shadow .55s ease, border-color .55s ease;
+}
+.theme-toggle-track::before {
+  /* gradient sweep that runs across on every switch */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, .38) 50%, transparent 68%);
+  transform: translateX(-130%);
+  transition: transform .7s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.theme-toggle:active .theme-toggle-track::before,
+.theme-toggle.is-midnight .theme-toggle-track::before { transform: translateX(130%); }
+.theme-toggle-stars {
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(circle 1.1px at 12px 8px, rgba(255, 255, 255, .95), transparent 1.6px),
+    radial-gradient(circle .9px at 20px 18px, rgba(221, 214, 254, .9), transparent 1.4px),
+    radial-gradient(circle .8px at 7px 19px, rgba(255, 255, 255, .8), transparent 1.3px),
+    radial-gradient(circle .9px at 26px 10px, rgba(196, 181, 253, .85), transparent 1.4px);
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity .5s ease .08s, transform .5s ease .08s;
+}
+.theme-toggle-knob {
+  position: absolute; top: 2px; left: 2px;
+  width: 21px; height: 21px;
+  border-radius: 999px;
+  display: grid; place-items: center;
+  color: #7c2d12;
+  background: radial-gradient(circle at 34% 30%, #fff7d6, #ffd93b 58%, #f5a623);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .45), 0 0 12px rgba(255, 217, 59, .55),
+    inset 0 1px 1px rgba(255, 255, 255, .8);
+  transform: translateX(0) rotate(0deg);
+  transition: transform .55s cubic-bezier(.34, 1.4, .4, 1), background .55s ease,
+    box-shadow .55s ease, color .4s ease;
+}
+.theme-toggle-icon {
+  position: absolute;
+  transition: opacity .35s ease, transform .55s cubic-bezier(.34, 1.4, .4, 1);
+}
+.theme-toggle-icon--sun { opacity: 1; transform: rotate(0deg) scale(1); }
+.theme-toggle-icon--moon { opacity: 0; transform: rotate(-120deg) scale(.4); }
+.theme-toggle.is-midnight .theme-toggle-track {
+  background: linear-gradient(115deg, #0A0A0C, #1b1030 52%, #4c1d95);
+  border-color: rgba(167, 139, 250, .5);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(167, 139, 250, .25),
+    0 4px 18px rgba(139, 92, 246, .5);
+}
+.theme-toggle.is-midnight .theme-toggle-stars { opacity: 1; transform: translateY(0); }
+.theme-toggle.is-midnight .theme-toggle-knob {
+  color: #EDE9FE;
+  background: radial-gradient(circle at 34% 30%, #EDE9FE, #A78BFA 58%, #7C3AED);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .55), 0 0 16px rgba(167, 139, 250, .8),
+    inset 0 1px 1px rgba(255, 255, 255, .7);
+  transform: translateX(21px) rotate(360deg);
+}
+.theme-toggle.is-midnight .theme-toggle-icon--sun { opacity: 0; transform: rotate(120deg) scale(.4); }
+.theme-toggle.is-midnight .theme-toggle-icon--moon { opacity: 1; transform: rotate(0deg) scale(1); }
+.theme-toggle:hover .theme-toggle-track { filter: brightness(1.12); }
+.theme-toggle:active .theme-toggle-knob { scale: .88; }
+.theme-toggle:focus-visible {
+  outline: 2px solid #A78BFA; outline-offset: 2px;
+}
+@keyframes theme-toggle-glow {
+  0%, 100% { box-shadow: inset 0 2px 8px rgba(0, 0, 0, .7), 0 4px 14px rgba(139, 92, 246, .4); }
+  50% { box-shadow: inset 0 2px 8px rgba(0, 0, 0, .7), 0 4px 24px rgba(167, 139, 250, .75); }
+}
+.theme-toggle.is-midnight .theme-toggle-track { animation: theme-toggle-glow 3.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-apptheme="midnight"] .anime-banner-art { animation: none; }
+  .theme-toggle-track, .theme-toggle-track::before, .theme-toggle-stars,
+  .theme-toggle-knob, .theme-toggle-icon { transition: none; }
+  .theme-toggle.is-midnight .theme-toggle-track { animation: none; }
+  html[data-apptheme="midnight"] .card-hover { transition: none; }
+  html[data-apptheme="midnight"] .card-hover:hover { transform: none; }
+}

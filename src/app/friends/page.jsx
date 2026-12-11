@@ -8,6 +8,8 @@ import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { POINTS_ENABLED } from "@/lib/features";
+import AnimeBanner from "@/components/AnimeBanner";
+import "../banner-friends.css"; // --banner-friends art: Midnight banner on this page only
 
 function FriendsView() {
   const toast = useStore((s) => s.toast);
@@ -181,6 +183,7 @@ export default function FriendsPage() {
       <div className="mx-auto max-w-3xl">
         <h1 className="mb-1 text-2xl font-extrabold">Friends</h1>
         <p className="mb-5 text-sm text-muted">Manage friends, requests and room invites.</p>
+        <AnimeBanner variant="friends" />
         <FriendsView />
       </div>
     </AuthGuard>
