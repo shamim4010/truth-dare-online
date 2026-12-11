@@ -3585,67 +3585,13 @@ html[data-apptheme="midnight"] .card-overlay-panel .meta-pill-twist {
 
 /* ─────────────── MIDNIGHT UPGRADE · ANIME BANNERS + TOGGLE ───────────────
    User order 2026-12-11 evening: upgrade the new (Midnight) theme
-   further, put the anime banners back like the old Classic theme
-   had, and add an animated advanced theme-change toggle button.
+   further and add an animated advanced theme-change toggle button.
+   Correction same evening: NO extra page banners — the only anime
+   banners are the two Classic already has (dashboard hero art and
+   profile cover), shown in Midnight in those same two places.
    Everything here is scoped to Midnight or to the new components;
-   Classic rendering is unchanged (.anime-banner is display:none
-   outside Midnight, so Classic pages gain no visible element and
-   no layout shift). The purple-neon playing card subtree is not
-   touched by this block. */
-
-/* ── Anime banners (Midnight only) ── */
-.anime-banner { display: none; }
-html[data-apptheme="midnight"] .anime-banner {
-  display: block;
-  position: relative;
-  overflow: hidden;
-  border-radius: 20px;
-  border: 1px solid rgba(167, 139, 250, .28);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .03) inset,
-    0 12px 34px rgba(139, 92, 246, .16);
-  aspect-ratio: 21 / 7;
-  min-height: 104px;
-  max-height: 190px;
-  margin-bottom: 1.25rem;
-  isolation: isolate;
-}
-html[data-apptheme="midnight"] .anime-banner-art {
-  position: absolute; inset: -6% 0;
-  background-size: cover;
-  background-position: center 38%;
-  background-repeat: no-repeat;
-  /* Violet-tinted to sit inside Midnight's charcoal + violet world,
-     with a slow breathing zoom so the banner feels alive. */
-  filter: saturate(1.08) hue-rotate(-6deg) brightness(.96);
-  animation: anime-banner-drift 16s ease-in-out infinite alternate;
-  will-change: transform;
-}
-html[data-apptheme="midnight"] .anime-banner--watch .anime-banner-art { background-image: var(--banner-watch); }
-html[data-apptheme="midnight"] .anime-banner--friends .anime-banner-art { background-image: var(--banner-friends); background-position: center 30%; }
-html[data-apptheme="midnight"] .anime-banner--cozy .anime-banner-art { background-image: var(--banner-cozy); background-position: center 42%; }
-html[data-apptheme="midnight"] .anime-banner--trophy .anime-banner-art { background-image: var(--banner-trophy); background-position: center 34%; }
-html[data-apptheme="midnight"] .anime-banner::after {
-  content: ""; position: absolute; inset: 0; z-index: 1;
-  background:
-    linear-gradient(90deg, rgba(10, 10, 12, .42), transparent 42%),
-    linear-gradient(0deg, rgba(10, 10, 12, .72), transparent 52%),
-    linear-gradient(115deg, rgba(139, 92, 246, .16), transparent 46%);
-}
-html[data-apptheme="midnight"] .anime-banner-copy {
-  position: absolute; z-index: 2; left: 1.1rem; bottom: .9rem; right: 1.1rem;
-}
-html[data-apptheme="midnight"] .anime-banner-title {
-  font-weight: 850; font-size: 1.05rem; color: #fff;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, .8);
-}
-html[data-apptheme="midnight"] .anime-banner-sub {
-  font-size: .8rem; color: #DDD6FE;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, .85);
-}
-@keyframes anime-banner-drift {
-  from { transform: scale(1.02) translateY(0); }
-  to { transform: scale(1.09) translateY(-1.6%); }
-}
+   Classic rendering is unchanged. The purple-neon playing card
+   subtree is not touched by this block. */
 
 /* ── Dashboard hero art returns in Midnight, violet-tinted ──
    (Was display:none; the user asked for the anime banners back.) */
@@ -3666,6 +3612,26 @@ html[data-apptheme="midnight"] .hero-art::after {
       linear-gradient(0deg, rgba(10, 10, 12, .72), transparent 54%);
   }
 }
+/* ── The two Classic anime banners, in Midnight too ──
+   Banner 1: dashboard hero (above, .hero-art + .dashboard-hero--art).
+   Banner 2: profile cover (.pf-cover). Same art, same placement and
+   size as Classic, charcoal/violet tint to fit Midnight. No other
+   page gets a banner. */
+html[data-apptheme="midnight"] .dashboard-hero--art {
+  background:
+    linear-gradient(100deg, rgba(10, 10, 12, .94) 26%, rgba(14, 8, 30, .8) 55%, rgba(24, 10, 48, .45)),
+    var(--hero-art) 72% 58% / cover no-repeat;
+}
+html[data-apptheme="midnight"] .pf-cover {
+  background:
+    linear-gradient(180deg, rgba(10, 10, 12, .18), rgba(10, 10, 12, .55) 78%),
+    linear-gradient(120deg, rgba(139, 92, 246, .16), transparent 55%),
+    #14101F var(--profile-cover) center 22% / cover no-repeat;
+  border-color: rgba(167, 139, 250, .35);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 0 30px rgba(139, 92, 246, .18),
+    inset 0 -70px 70px -30px rgba(5, 2, 14, .88);
+}
+
 html[data-apptheme="midnight"] .hero-stage {
   border-color: rgba(167, 139, 250, .3);
   box-shadow: 0 28px 70px rgba(0, 0, 0, .6), 0 16px 44px rgba(139, 92, 246, .18),
@@ -3797,7 +3763,6 @@ html[data-apptheme="midnight"] .room-row:hover {
 .theme-toggle.is-midnight .theme-toggle-track { animation: theme-toggle-glow 3.2s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-apptheme="midnight"] .anime-banner-art { animation: none; }
   .theme-toggle-track, .theme-toggle-track::before, .theme-toggle-stars,
   .theme-toggle-knob, .theme-toggle-icon { transition: none; }
   .theme-toggle.is-midnight .theme-toggle-track { animation: none; }

@@ -9,8 +9,6 @@ import Avatar from "@/components/Avatar";
 import CustomSelect from "@/components/CustomSelect";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
-import AnimeBanner from "@/components/AnimeBanner";
-import "../banner-cozy.css"; // --banner-cozy art: Midnight banner on this page only
 
 function SettingsView() {
   const t = useT();
@@ -202,7 +200,6 @@ export default function SettingsPage() {
           <h1 className="text-xl font-extrabold text-white sm:text-2xl">Settings</h1>
           <span className="w-11" aria-hidden />
         </div>
-        <AnimeBanner variant="cozy" />
         <SettingsView />
       </div>
     </AuthGuard>

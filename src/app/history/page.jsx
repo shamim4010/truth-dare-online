@@ -6,8 +6,6 @@ import { FiClock } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import { api } from "@/lib/api";
 import { POINTS_ENABLED } from "@/lib/features";
-import AnimeBanner from "@/components/AnimeBanner";
-import "../banner-cozy.css"; // --banner-cozy art: Midnight banner on this page only
 
 function HistoryList() {
   const [items, setItems] = useState(null);
@@ -24,7 +22,6 @@ function HistoryList() {
   if (items.length === 0) {
     return (
       <div>
-        <AnimeBanner variant="cozy" />
         <div className="card p-10 text-center text-muted">
           <FiClock className="mx-auto text-4xl" />
           <p className="mt-3">You have not played any games yet.</p>
@@ -36,7 +33,6 @@ function HistoryList() {
 
   return (
     <div className="space-y-2">
-      <AnimeBanner variant="cozy" />
       {items.map((h) => (
         <div key={h.sessionId} className="card flex flex-wrap items-center gap-3 p-4">
           <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${h.won ? "bg-emerald-500/20 text-emerald-300" : "bg-white/5 text-muted"}`}>
