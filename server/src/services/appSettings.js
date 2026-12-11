@@ -25,8 +25,9 @@ const MODE_IDS = [
 ];
 
 const DEFAULTS = {
-  // Blocks NEW room creation for non-admins (existing rooms keep
-  // running) and shows maintenanceMessage in the app banner.
+  // Full maintenance lock for non-admins: big home-page notice, only
+  // login/logout allowed, no registration or any other action
+  // (enforced in middleware/maintenance.js). Admins exempt.
   maintenanceMode: false,
   maintenanceMessage: "",
   // Account creation gates.

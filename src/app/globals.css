@@ -3769,3 +3769,59 @@ html[data-apptheme="midnight"] .room-row:hover {
   html[data-apptheme="midnight"] .card-hover { transition: none; }
   html[data-apptheme="midnight"] .card-hover:hover { transform: none; }
 }
+
+/* ─────────────── NAVBAR / TAB-BAR OVERLAP FIX (2026-12-11) ───────────────
+   The admin modals were Tailwind z-50 while the fixed bottom tab bar is
+   z-55, so on mobile the tab bar painted OVER the bulk-delete confirm
+   and user-detail dialogs and hid their action buttons. Stacking order
+   app-wide: header 50 < tab bar 55 < card overlay 58 < banner/toasts 60
+   < loading 80 < modals 90 < toasts 100. Every dialog now sits at 90,
+   is height-capped to the dynamic viewport with its own scroll, and
+   keeps clear of the safe-area inset so buttons are always reachable.
+   Appended last so it wins in both Classic and Midnight. */
+.admin-modal-backdrop {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(8, 1, 22, .72);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  overscroll-behavior: contain;
+}
+@media (min-width: 640px) {
+  .admin-modal-backdrop { align-items: center; padding: 16px; }
+}
+.admin-modal-panel {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (min-width: 640px) {
+  .admin-modal-panel { max-height: calc(100dvh - 32px); }
+}
+html[data-apptheme="midnight"] .admin-modal-backdrop { background: rgba(0, 0, 0, .72); }
+
+/* Shared modal layer (room dialogs, create-room): same guarantees. */
+.modal-backdrop {
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.modal-backdrop > * {
+  max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Floating card overlay: keep its panel clear of the safe area. */
+.card-overlay { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+
+/* Page bottom clearance: the spacer must cover the whole fixed tab bar
+   (8px pad + 52px tabs + 8px pad + safe-area), not a flat 76px that
+   fell short on phones with a home-indicator inset. */
+@media (max-width: 1023.98px) {
+  .tabbar-spacer { height: calc(84px + env(safe-area-inset-bottom)); }
+}
+
+/* Toasts float above the tab bar instead of covering it on mobile. */
+@media (max-width: 1023.98px) {
+  .app-toasts { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}

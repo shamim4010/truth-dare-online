@@ -31,6 +31,7 @@ const adminRoutes = require("./routes/admin");
 const tournamentRoutes = require("./routes/tournaments");
 const settingsRoutes = require("./routes/settings");
 const appSettings = require("./services/appSettings");
+const { httpMaintenanceGate } = require("./middleware/maintenance");
 
 async function main() {
   await initDb();
@@ -79,6 +80,8 @@ async function main() {
   app.use("/api/auth", authLimiter);
   app.use("/api/auth/login", loginLimiter);
   app.use("/api/auth/guest", guestLimiter);
+  // Maintenance mode: login/logout only for non-admins (see middleware/maintenance.js).
+  app.use("/api", httpMaintenanceGate);
   app.use("/api/auth", authRoutes);
   app.use("/api/users", userRoutes);
   app.use("/api/rooms", roomRoutes);

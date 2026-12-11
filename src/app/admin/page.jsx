@@ -27,6 +27,17 @@ const REPORT_REASON_LABELS = {
   other: "Other",
 };
 
+// Lock body scroll while an admin modal is open so the page (and the
+// fixed bottom tab bar over it) cannot drift behind the dialog.
+function useBodyScrollLock(active) {
+  useEffect(() => {
+    if (!active) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [active]);
+}
+
 function CardManager({ kind }) {
   const toast = useStore((s) => s.toast);
   const base = kind === "truth" ? "/api/admin/questions" : "/api/admin/challenges";
@@ -351,6 +362,7 @@ function UserMaintenance({ tier }) {
   const [deleting, setDeleting] = useState(false);
   const [detail, setDetail] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState("");
+  useBodyScrollLock(bulkDeleteOpen || Boolean(detail));
   const LIMIT = 25;
 
   const load = useCallback(async () => {
@@ -545,9 +557,9 @@ function UserMaintenance({ tier }) {
       </div>
 
       {bulkDeleteOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+        <div className="admin-modal-backdrop" role="dialog" aria-modal="true"
           onClick={() => !deleting && setBulkDeleteOpen(false)}>
-          <div className="card w-full max-w-md border border-red-400/25 p-5"
+          <div className="card admin-modal-panel w-full max-w-md border border-red-400/25 p-5"
             onClick={(e) => e.stopPropagation()}>
             <p className="flex items-center gap-2 font-bold text-red-300">
               <FiTrash2 /> {t("adm.bulkDeleteTitle")}
@@ -634,9 +646,9 @@ function UserMaintenance({ tier }) {
       </div>
 
       {detail && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+        <div className="admin-modal-backdrop" role="dialog" aria-modal="true"
           onClick={() => setDetail(null)}>
-          <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto p-5"
+          <div className="card admin-modal-panel w-full max-w-lg p-5"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start gap-3">
               <Avatar user={detail} size={44} />
@@ -909,6 +921,7 @@ function ReportsManager({ tier, onChanged }) {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState(() => new Set());
   const [userView, setUserView] = useState(null);
+  useBodyScrollLock(Boolean(userView));
   const LIMIT = 25;
 
   const load = useCallback(async () => {
@@ -1157,9 +1170,9 @@ function ReportsManager({ tier, onChanged }) {
       </div>
 
       {userView && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+        <div className="admin-modal-backdrop" role="dialog" aria-modal="true"
           onClick={() => setUserView(null)}>
-          <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto p-5"
+          <div className="card admin-modal-panel w-full max-w-lg p-5"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start gap-3">
               <Avatar user={userView} size={44} />

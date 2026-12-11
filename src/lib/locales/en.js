@@ -548,7 +548,7 @@ export const en = {
   "adm.grpPool": "Community Pool & Safety",
   "adm.grpBanner": "Announcement Banner",
   "adm.maintenance": "Maintenance mode",
-  "adm.maintenanceDesc": "Blocks new room creation for players (admins can still create). Existing rooms keep running.",
+  "adm.maintenanceDesc": "Big notice on the home page; players can only log in/out — no registration, rooms or any other action. Admins are exempt.",
   "adm.maintenanceMsg": "Maintenance message",
   "adm.registration": "Registration open",
   "adm.registrationDesc": "Allow new account registration.",
@@ -688,4 +688,9 @@ export const en = {
   "adm.banReported": "Ban reported user",
   "adm.banReportedConfirm": "Ban the reported user?",
   "banner.maintenance": "Maintenance in progress",
+  "maint.title": "Under Maintenance",
+  "maint.body": "We are doing some work on the game right now. Please come back a little later.",
+  "maint.loginOnly": "Right now you can only log in or log out. Registration and playing are paused until maintenance ends.",
+  "maint.adminNote": "Maintenance mode is ON — players are locked to login/logout only. You are exempt as admin.",
+  "maint.registerClosed": "Registration is closed during maintenance. If you already have an account, please log in.",
 };

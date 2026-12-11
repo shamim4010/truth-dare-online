@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api, getToken } from "@/lib/api";
+import { useEffect } from "react";
+import { getToken } from "@/lib/api";
+import { usePublicSettings } from "@/lib/publicSettings";
 import { useT } from "@/lib/i18n";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
@@ -15,7 +16,7 @@ import { useStore } from "@/lib/store";
  */
 export default function AnnouncementBanner() {
   const t = useT();
-  const [settings, setSettings] = useState(null);
+  const settings = usePublicSettings();
 
   // Live admin broadcast (super admin): toast on every connected client.
   useEffect(() => {
@@ -26,14 +27,6 @@ export default function AnnouncementBanner() {
     };
     socket.on("admin:broadcast", onBroadcast);
     return () => socket.off("admin:broadcast", onBroadcast);
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    api("/api/settings/public", { timeoutMs: 8000 })
-      .then((d) => { if (alive) setSettings(d.settings || null); })
-      .catch(() => {});
-    return () => { alive = false; };
   }, []);
 
   if (!settings) return null;

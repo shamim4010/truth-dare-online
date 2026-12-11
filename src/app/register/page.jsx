@@ -9,6 +9,8 @@ import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { LangToggle } from "@/components/Navbar";
 import { LogoMark } from "@/components/Logo";
+import MaintenanceNotice from "@/components/MaintenanceNotice";
+import { useMaintenance } from "@/lib/publicSettings";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -19,12 +21,14 @@ export default function RegisterPage() {
   const [form, setForm] = useState({ username: "", email: "", password: "", confirm: "" });
   const [nameState, setNameState] = useState(null); // null | true | false
   const [busy, setBusy] = useState(false);
+  const { locked } = useMaintenance();
 
   useEffect(() => {
     if (user) router.replace("/");
   }, [user, router]);
 
   useEffect(() => {
+    if (locked) return undefined;
     const name = form.username.trim();
     if (name.length < 3) { setNameState(null); return; }
     const t = setTimeout(async () => {
@@ -35,10 +39,11 @@ export default function RegisterPage() {
       } catch { setNameState(null); }
     }, 400);
     return () => clearTimeout(t);
-  }, [form.username]);
+  }, [form.username, locked]);
 
   const submit = async (e) => {
     e.preventDefault();
+    if (locked) return;
     if (form.password !== form.confirm) {
       toast("Passwords do not match.", "error");
       return;
@@ -70,6 +75,12 @@ export default function RegisterPage() {
         <h1 className="text-center text-2xl font-extrabold">{t("auth.createTitle")}</h1>
         <p className="mt-2 text-center text-sm text-muted">{t("auth.joinTagline")}</p>
         <div className="mt-3 flex justify-center"><LangToggle /></div>
+        {locked ? (
+          <div className="mt-6">
+            <MaintenanceNotice />
+            <p className="text-center text-sm text-muted">{t("maint.registerClosed")}</p>
+          </div>
+        ) : (
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
             <label className="label" htmlFor="username">{t("auth.username")}</label>
@@ -97,6 +108,7 @@ export default function RegisterPage() {
             Create Account
           </button>
         </form>
+        )}
         <p className="mt-6 text-center text-sm text-muted">
           {t("auth.haveAccount")}{" "}
           <Link href="/login" className="font-semibold text-primary hover:underline">{t("auth.loginLink")}</Link>

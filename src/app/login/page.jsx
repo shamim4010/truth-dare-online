@@ -9,6 +9,8 @@ import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { LangToggle } from "@/components/Navbar";
 import { LogoMark } from "@/components/Logo";
+import MaintenanceNotice from "@/components/MaintenanceNotice";
+import { useMaintenance } from "@/lib/publicSettings";
 
 export default function LoginPage() {
   return (
@@ -31,6 +33,7 @@ function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [guestName, setGuestName] = useState("");
+  const { locked } = useMaintenance();
 
   useEffect(() => {
     // Google OAuth returns the short-lived app session in the URL fragment,
@@ -54,6 +57,13 @@ function LoginForm() {
   useEffect(() => {
     if (user) router.replace("/");
   }, [user, router]);
+
+  // Google sign-up bounced here during maintenance (new accounts are
+  // closed; existing accounts can still log in below).
+  useEffect(() => {
+    if (params.get("maintenance") === "1") toast(t("maint.registerClosed"), "error");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
 
   useEffect(() => {
     fetch(`${API_URL}/api/auth/google/status`)
@@ -81,6 +91,7 @@ function LoginForm() {
   };
 
   const guest = async () => {
+    if (locked) return;
     setBusy(true);
     try {
       const data = await api("/api/auth/guest", {
@@ -106,6 +117,7 @@ function LoginForm() {
         </h1>
         <p className="mt-2 text-center text-sm text-muted">{t("auth.loginTagline")}</p>
         <div className="mt-3 flex justify-center"><LangToggle /></div>
+        <div className="mt-5"><MaintenanceNotice /></div>
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
@@ -123,11 +135,13 @@ function LoginForm() {
                 {showPw ? <FiEyeOff /> : <FiEye />}
               </button>
             </div>
-            <div className="mt-1.5 text-right">
-              <Link href="/forgot-password" className="text-xs font-semibold text-primary hover:underline">
-                {t("auth.forgotLink")}
-              </Link>
-            </div>
+            {!locked && (
+              <div className="mt-1.5 text-right">
+                <Link href="/forgot-password" className="text-xs font-semibold text-primary hover:underline">
+                  {t("auth.forgotLink")}
+                </Link>
+              </div>
+            )}
           </div>
           <button type="submit" disabled={busy} className="btn-primary w-full">{t("auth.loginBtn")}</button>
         </form>
@@ -142,6 +156,8 @@ function LoginForm() {
           </p>
         )}
 
+        {!locked && (
+          <>
         <div className="my-5 flex items-center gap-3 text-xs text-muted">
           <span className="h-px flex-1 bg-white/10" /> {t("auth.orPlay")} <span className="h-px flex-1 bg-white/10" />
         </div>
@@ -159,6 +175,8 @@ function LoginForm() {
           {t("auth.newHere")}{" "}
           <Link href="/register" className="font-semibold text-primary hover:underline">{t("auth.createAccountLink")}</Link>
         </p>
+          </>
+        )}
       </div>
     </div>
   );

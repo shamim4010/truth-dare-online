@@ -18,6 +18,7 @@ const { registerChat } = require("./chat");
 const { shieldSocketHandlers } = require("./shield");
 const { registerRoomHandlers } = require("./roomHandlers");
 const { registerGameHandlers } = require("./gameHandlers");
+const { socketMaintenanceGate } = require("../middleware/maintenance");
 const { sanitizeSettings, DEFAULT_SETTINGS } = require("./roomSettings");
 const { RECONNECT_GRACE_MS } = require("./roomLifecycle");
 
@@ -25,6 +26,7 @@ function registerSocketHandlers(io) {
   const nsp = io.of("/");
   nsp.on("connection", (socket) => {
     shieldSocketHandlers(socket, "main");
+    socket.use(socketMaintenanceGate(socket));
     const user = socket.user;
     runtime.trackSocket(user.id, socket.id);
     db.updateAccount(user.id, { lastSeenAt: Date.now() }).catch(() => {});
@@ -46,6 +48,7 @@ function registerSocketHandlers(io) {
   });
   rtc.on("connection", (socket) => {
     shieldSocketHandlers(socket, "rtc");
+    socket.use(socketMaintenanceGate(socket));
     socket.on("rtc:join", ({ roomCode } = {}, ack) => {
       const reply = ackFn(ack);
       const room = runtime.getRoom(roomCode);

@@ -385,6 +385,13 @@ router.get("/google/callback", async (req, res) => {
 
     let user = await C().users.findOne({ googleId: profile.id });
     if (!user) user = await C().users.findOne({ email: profile.email.trim().toLowerCase(), isGuest: false });
+    if (!user && appSettings.getSettings().maintenanceMode) {
+      // Maintenance: existing Google accounts may log in, but no new
+      // account may be created (registration is closed). Bounce back
+      // to the login page with a flag it turns into a notice.
+      const client = config.clientUrls[0] || "http://localhost:3000";
+      return res.redirect(`${client}/login?maintenance=1`);
+    }
     if (!user) {
       let base = (profile.name || profile.email.split("@")[0]).replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 20) || "Player";
       if (base.length < 3) base = base + "123";

@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const config = require("./config");
 
 function newId() {
   return crypto.randomUUID();
@@ -166,7 +167,13 @@ function privateUser(user) {
   return {
     ...publicUser(user),
     email: user.isGuest ? undefined : user.email,
-    isAdmin: Boolean(user.isAdmin),
+    // Reflect every admin source (granted flag, ADMIN_EMAILS env,
+    // hard-coded owners) so the client can show the admin UI and
+    // maintenance exemption correctly. Own-account payload only.
+    isAdmin: Boolean(user.isAdmin)
+      || config.adminEmails.includes((user.email || "").toLowerCase())
+      || config.ownerEmails.includes((user.email || "").toLowerCase()),
+    isSuperAdmin: config.ownerEmails.includes((user.email || "").toLowerCase()),
     banned: Boolean(user.banned),
     hasPassword: Boolean(user.passwordHash),
   };
