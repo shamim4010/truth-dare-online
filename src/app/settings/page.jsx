@@ -10,7 +10,7 @@ import CustomSelect from "@/components/CustomSelect";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
-import { useMaintenance } from "@/lib/publicSettings";
+import { showMaintenancePopup, useMaintenance } from "@/lib/publicSettings";
 
 function SettingsView() {
   const t = useT();
@@ -93,7 +93,7 @@ function SettingsView() {
             </div>
           </div>
         </div>
-        <button onClick={saveSettings} disabled={saving || locked} className="btn-primary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">Save Preferences</button>
+        <button onClick={() => { if (locked) { showMaintenancePopup(); return; } saveSettings(); }} disabled={saving} className="btn-primary mt-4 w-full sm:w-auto">Save Preferences</button>
       </div>
 
       {!user.isGuest && (
@@ -107,7 +107,7 @@ function SettingsView() {
             <div className="flex gap-2">
               <input type="password" className="input" placeholder="New password (min 8)" value={password}
                 onChange={(e) => setPassword(e.target.value)} />
-              <button className="btn-secondary shrink-0 disabled:cursor-not-allowed disabled:opacity-50" disabled={locked || password.length < 8 || (Boolean(user.hasPassword) && !currentPassword)} onClick={changePassword}>Update</button>
+              <button className="btn-secondary shrink-0" disabled={!locked && (password.length < 8 || (Boolean(user.hasPassword) && !currentPassword))} onClick={() => { if (locked) { showMaintenancePopup(); return; } changePassword(); }}>Update</button>
             </div>
           </div>
           <div className="mt-5 border-t border-white/5 pt-4">
@@ -115,7 +115,7 @@ function SettingsView() {
             <div className="mt-2 flex gap-2">
               <input type="email" className="input" placeholder="Your account email" value={forgotEmail}
                 onChange={(e) => setForgotEmail(e.target.value)} />
-              <button className="btn-ghost shrink-0 disabled:cursor-not-allowed disabled:opacity-50" disabled={locked} onClick={forgot}>Send Reset</button>
+              <button className="btn-ghost shrink-0" onClick={() => { if (locked) { showMaintenancePopup(); return; } forgot(); }}>Send Reset</button>
             </div>
             <p className="mt-1 text-xs text-muted">A single-use reset link is emailed to the account address (in development it is logged to the server console instead).</p>
           </div>
@@ -130,7 +130,7 @@ function SettingsView() {
             <div key={b.id} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2">
               <Avatar user={b} size={30} />
               <span className="text-sm font-medium">{b.username}</span>
-              <button className="btn-ghost ml-auto px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-50" disabled={locked} onClick={() => unblock(b.id)}>Unblock</button>
+              <button className="btn-ghost ml-auto px-3 py-1 text-xs" onClick={() => { if (locked) { showMaintenancePopup(); return; } unblock(b.id); }}>Unblock</button>
             </div>
           ))}
         </div>

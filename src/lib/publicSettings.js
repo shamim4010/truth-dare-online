@@ -31,6 +31,15 @@ export function refreshPublicSettings() {
   return inflight;
 }
 
+/** Event the MaintenancePopup listens for: blocked-action clicks
+ *  (register, guest, create/join room, ...) dispatch this instead of
+ *  navigating or silently doing nothing (user correction 2026-12-11
+ *  22:31: home stays as before; clicking Register shows the popup). */
+export const MAINT_POPUP_EVENT = "td:maintenance-popup";
+export function showMaintenancePopup() {
+  try { window.dispatchEvent(new Event(MAINT_POPUP_EVENT)); } catch { /* SSR */ }
+}
+
 export function usePublicSettings() {
   const [settings, setSettings] = useState(cache);
   useEffect(() => {

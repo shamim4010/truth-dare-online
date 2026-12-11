@@ -12,6 +12,7 @@ import TabBar from "@/components/TabBar";
 import Toasts from "@/components/Toasts";
 import ConnectionBanner from "@/components/ConnectionBanner";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
+import MaintenancePopup from "@/components/MaintenancePopup";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
@@ -78,6 +79,9 @@ export default function RootLayout({ children }) {
             <TabBar />
           </div>
           <Toasts />
+          {/* Maintenance popup lock: full-screen, no close, login/logout
+              only for non-admins on every page except /login itself. */}
+          <MaintenancePopup />
         </Providers>
       </body>
     </html>

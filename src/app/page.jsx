@@ -15,7 +15,7 @@ import AnimatedNumber from "@/components/AnimatedNumber";
 import Avatar, { displayNameOf } from "@/components/Avatar";
 import CreateRoomModal from "@/components/CreateRoomModal";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
-import { useMaintenance } from "@/lib/publicSettings";
+import { showMaintenancePopup, useMaintenance } from "@/lib/publicSettings";
 import { CrownMark } from "@/components/Logo";
 import { api, PUBLIC_ROOMS_POLL_MS } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
@@ -26,7 +26,6 @@ import { HOME_MODES } from "@/lib/modes";
 
 function Landing() {
   const t = useT();
-  const { locked } = useMaintenance();
   const [stats, setStats] = useState(null);
   useEffect(() => {
     api("/api/rooms/meta/stats").then(setStats).catch(() => {});
@@ -63,19 +62,13 @@ function Landing() {
           <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .1, ease: [.22, 1, .36, 1] }} className="hero-modes hero-modes--gold">{t("land.heroModes")}</motion.p>
           <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .18, ease: [.22, 1, .36, 1] }} className="mt-4 max-w-md text-base leading-7 text-zinc-200 sm:text-lg">{t("land.heroSub")}</motion.p>
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .26, ease: [.22, 1, .36, 1] }} className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link href="/login" className="btn-primary px-7 py-3.5"><FiPlay /> {locked ? t("land.login") : t("land.playNow")}</Link>
-            {!locked && (
-              <Link href="/register" className="btn-gold-outline px-7 py-3.5"><FiPlus className="text-[#ffd93b]" /> {t("land.createRoomBtn")}</Link>
-            )}
+            <Link href="/login" className="btn-primary px-7 py-3.5"><FiPlay /> {t("land.playNow")}</Link>
+            <Link href="/register" className="btn-gold-outline px-7 py-3.5"><FiPlus className="text-[#ffd93b]" /> {t("land.createRoomBtn")}</Link>
           </motion.div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .5, delay: .34 }} className="splash-links mt-6">
             <Link href="/login">{t("land.login")}</Link>
-            {!locked && (
-              <>
-                <span className="splash-sep" aria-hidden />
-                <Link href="/register">{t("land.signUp")}</Link>
-              </>
-            )}
+            <span className="splash-sep" aria-hidden />
+            <Link href="/register">{t("land.signUp")}</Link>
           </motion.div>
           {chips.length > 0 && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .5, delay: .4 }} className="mt-7 flex flex-wrap gap-2.5">
@@ -125,7 +118,7 @@ function Dashboard() {
   const [createPreset, setCreatePreset] = useState(null);
 
   const openCreate = (preset = null) => {
-    if (locked) return;
+    if (locked) { showMaintenancePopup(); return; }
     setCreatePreset(preset);
     setCreateOpen(true);
   };
@@ -186,7 +179,7 @@ function Dashboard() {
   }, [router, locked]);
 
   const quickMatch = () => {
-    if (locked) return;
+    if (locked) { showMaintenancePopup(); return; }
     const open = rooms.find((r) => r.status === "lobby" && !r.hasPassword && r.playerCount < r.maxPlayers);
     if (open) router.push(`/room/${open.code}`);
     else {
@@ -209,8 +202,8 @@ function Dashboard() {
             <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · {(user.stats?.coins || 0).toLocaleString()} {t("dash.coins")}</p>
           )}
           <div className="mt-5 flex flex-wrap gap-3">
-            <button onClick={quickMatch} disabled={locked} className="btn-primary px-6 py-3 disabled:cursor-not-allowed disabled:opacity-50"><FiPlay /> {t("land.playNow")}</button>
-            <button onClick={() => openCreate(null)} disabled={locked} className="btn-ghost px-6 py-3 disabled:cursor-not-allowed disabled:opacity-50"><FiPlus /> {t("land.createRoomBtn")}</button>
+            <button onClick={quickMatch} className="btn-primary px-6 py-3"><FiPlay /> {t("land.playNow")}</button>
+            <button onClick={() => openCreate(null)} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
           </div>
         </div>
         <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
@@ -222,22 +215,22 @@ function Dashboard() {
 
       <section aria-label={t("dash.quickAccess")} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <button onClick={quickMatch} disabled={locked} className="big-action btn-quick disabled:cursor-not-allowed disabled:opacity-50">
+          <button onClick={quickMatch} className="big-action btn-quick">
             <span className="ba-ic" aria-hidden><FiZap size={22} /></span>
             <span><span className="ba-title">{t("dash.quickPlay")}</span><span className="ba-sub">{t("dash.quickPlaySub")}</span></span>
           </button>
-          <button onClick={() => openCreate(null)} disabled={locked} className="big-action btn-create-big disabled:cursor-not-allowed disabled:opacity-50">
+          <button onClick={() => openCreate(null)} className="big-action btn-create-big">
             <span className="ba-ic" aria-hidden><FiPlus size={22} /></span>
             <span><span className="ba-title">{t("dash.createRoom")}</span><span className="ba-sub">{t("dash.createRoomSub")}</span></span>
           </button>
         </div>
         <div className="flex gap-2">
-          <input disabled={locked} className="input min-w-0 uppercase tracking-[.18em] disabled:opacity-50" aria-label={t("dash.roomCode")} placeholder={t("dash.roomCode")} maxLength={6}
+          <input className="input min-w-0 uppercase tracking-[.18em]" aria-label={t("dash.roomCode")} placeholder={t("dash.roomCode")} maxLength={6}
             value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase())} />
           <button
             className="btn-ghost shrink-0"
-            disabled={locked || joinCode.trim().length < 4}
-            onClick={() => router.push(`/room/${joinCode.trim()}`)}
+            disabled={!locked && joinCode.trim().length < 4}
+            onClick={() => { if (locked) { showMaintenancePopup(); return; } router.push(`/room/${joinCode.trim()}`); }}
           >
             <FiPlay /> {t("dash.join")}
           </button>
@@ -247,7 +240,7 @@ function Dashboard() {
       <section aria-label={t("dash.modesTitle")}>
         <div className="mb-2.5 flex items-center justify-between">
           <h2 className="home-section-title mb-0">{t("dash.modesTitle")}</h2>
-          <button type="button" disabled={locked} onClick={() => openCreate(null)} className="inline-flex items-center gap-1 text-xs font-bold text-[#ff7ac0] hover:text-white transition disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={() => openCreate(null)} className="inline-flex items-center gap-1 text-xs font-bold text-[#ff7ac0] hover:text-white transition">
             <span>See All</span> <FiArrowRight size={13} />
           </button>
         </div>
@@ -258,9 +251,8 @@ function Dashboard() {
               <button
                 key={m.id}
                 type="button"
-                disabled={locked}
                 onClick={() => openCreate({ mode: m.mode, difficulty: m.difficulty })}
-                className="mode-card mode-card--compact disabled:cursor-not-allowed disabled:opacity-50"
+                className="mode-card mode-card--compact"
                 data-accent={m.accent}
               >
                 <span className="mode-ic" aria-hidden>
@@ -329,15 +321,9 @@ function Dashboard() {
                 <div className="ml-auto flex -space-x-2">
                   {r.players.slice(0, 5).map((p) => <Avatar key={p.userId} user={p} size={28} />)}
                 </div>
-                {locked ? (
-                  <span aria-disabled="true" className="btn-primary cursor-not-allowed px-4 py-2 text-sm opacity-50">
-                    {r.status === "playing" ? t("dash.spectate") : t("dash.joinBtn")}
-                  </span>
-                ) : (
-                  <Link href={r.status === "playing" ? `/room/${r.code}?watch=1` : `/room/${r.code}`} className="btn-primary px-4 py-2 text-sm">
-                    {r.status === "playing" ? t("dash.spectate") : t("dash.joinBtn")}
-                  </Link>
-                )}
+                <Link href={r.status === "playing" ? `/room/${r.code}?watch=1` : `/room/${r.code}`} className="btn-primary px-4 py-2 text-sm">
+                  {r.status === "playing" ? t("dash.spectate") : t("dash.joinBtn")}
+                </Link>
               </div>
             ))}
           </div>

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { getToken } from "@/lib/api";
-import { usePublicSettings } from "@/lib/publicSettings";
+import { useMaintenance, usePublicSettings } from "@/lib/publicSettings";
 import { useT } from "@/lib/i18n";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
@@ -17,6 +17,7 @@ import { useStore } from "@/lib/store";
 export default function AnnouncementBanner() {
   const t = useT();
   const settings = usePublicSettings();
+  const { locked } = useMaintenance();
 
   // Live admin broadcast (super admin): toast on every connected client.
   useEffect(() => {
@@ -30,6 +31,10 @@ export default function AnnouncementBanner() {
   }, []);
 
   if (!settings) return null;
+  // Locked viewers get the full-screen MaintenancePopup instead of
+  // this strip (no double notices); admins keep the slim strip as
+  // their always-visible indicator.
+  if (settings.maintenanceMode && locked) return null;
   if (settings.maintenanceMode) {
     return (
       <div role="status" className="bg-amber-500/90 px-4 py-2 text-center text-sm font-semibold text-black">

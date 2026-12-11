@@ -9,8 +9,7 @@ import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { LangToggle } from "@/components/Navbar";
 import { LogoMark } from "@/components/Logo";
-import MaintenanceNotice from "@/components/MaintenanceNotice";
-import { useMaintenance } from "@/lib/publicSettings";
+import { showMaintenancePopup, useMaintenance } from "@/lib/publicSettings";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -43,7 +42,7 @@ export default function RegisterPage() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (locked) return;
+    if (locked) { showMaintenancePopup(); return; }
     if (form.password !== form.confirm) {
       toast("Passwords do not match.", "error");
       return;
@@ -75,12 +74,7 @@ export default function RegisterPage() {
         <h1 className="text-center text-2xl font-extrabold">{t("auth.createTitle")}</h1>
         <p className="mt-2 text-center text-sm text-muted">{t("auth.joinTagline")}</p>
         <div className="mt-3 flex justify-center"><LangToggle /></div>
-        {locked ? (
-          <div className="mt-6">
-            <MaintenanceNotice />
-            <p className="text-center text-sm text-muted">{t("maint.registerClosed")}</p>
-          </div>
-        ) : (
+        {(
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
             <label className="label" htmlFor="username">{t("auth.username")}</label>

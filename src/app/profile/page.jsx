@@ -16,7 +16,7 @@ import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
-import { useMaintenance } from "@/lib/publicSettings";
+import { showMaintenancePopup, useMaintenance } from "@/lib/publicSettings";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const BIO_MAX = 160;
@@ -60,7 +60,7 @@ function ProfileView() {
   useEffect(() => { loadProfile(); }, [loadProfile]);
 
   const openEditor = () => {
-    if (locked) return;
+    if (locked) { showMaintenancePopup(); return; }
     setEditOpen(true);
     requestAnimationFrame(() => {
       editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -210,9 +210,8 @@ function ProfileView() {
           </span>
           <button
             type="button"
-            disabled={locked}
-            onClick={() => fileRef.current?.click()}
-            className="pf-avatar-cam disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => { if (locked) { showMaintenancePopup(); return; } fileRef.current?.click(); }}
+            className="pf-avatar-cam"
             aria-label={t("prof.photo")}
           >
             <FiCamera size={15} />
@@ -244,7 +243,7 @@ function ProfileView() {
           <h2 className="flex items-center gap-2 text-[17px] font-extrabold text-white">
             <FiUsers className="text-[#d8b4fe]" size={19} /> {t("prof.about")}
           </h2>
-          <button type="button" disabled={locked} onClick={openEditor} className="pf-about-edit disabled:cursor-not-allowed disabled:opacity-50" aria-label={t("prof.editProfile")}>
+          <button type="button" onClick={openEditor} className="pf-about-edit" aria-label={t("prof.editProfile")}>
             <FiEdit2 size={15} />
           </button>
         </div>
@@ -308,7 +307,7 @@ function ProfileView() {
             <FiChevronRight className="ml-auto shrink-0 text-[#b794f6]" size={19} />
           </Link>
         ))}
-        <button type="button" disabled={locked} onClick={openEditor} className="pf-menu-row w-full text-left disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={openEditor} className="pf-menu-row w-full text-left">
           <span className="profile-menu-ic" data-accent="violet">
             <FiEdit2 size={18} />
           </span>
@@ -371,7 +370,7 @@ function ProfileView() {
               </div>
             </div>
           </div>
-          <button onClick={save} disabled={saving || locked} className="btn-primary mt-4 disabled:cursor-not-allowed disabled:opacity-50">{saving ? t("prof.saving") : t("prof.saveChanges")}</button>
+          <button onClick={() => { if (locked) { showMaintenancePopup(); return; } save(); }} disabled={saving} className="btn-primary mt-4">{saving ? t("prof.saving") : t("prof.saveChanges")}</button>
         </div>
       )}
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPhotoFile} aria-label={t("prof.photo")} />

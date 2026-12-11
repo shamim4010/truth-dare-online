@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n";
 import { LangToggle } from "@/components/Navbar";
 import { LogoMark } from "@/components/Logo";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
-import { useMaintenance } from "@/lib/publicSettings";
+import { showMaintenancePopup, useMaintenance } from "@/lib/publicSettings";
 
 export default function LoginPage() {
   return (
@@ -91,7 +91,7 @@ function LoginForm() {
   };
 
   const guest = async () => {
-    if (locked) return;
+    if (locked) { showMaintenancePopup(); return; }
     setBusy(true);
     try {
       const data = await api("/api/auth/guest", {
@@ -135,7 +135,7 @@ function LoginForm() {
                 {showPw ? <FiEyeOff /> : <FiEye />}
               </button>
             </div>
-            {!locked && (
+            {(
               <div className="mt-1.5 text-right">
                 <Link href="/forgot-password" className="text-xs font-semibold text-primary hover:underline">
                   {t("auth.forgotLink")}
@@ -156,7 +156,7 @@ function LoginForm() {
           </p>
         )}
 
-        {!locked && (
+        {(
           <>
         <div className="my-5 flex items-center gap-3 text-xs text-muted">
           <span className="h-px flex-1 bg-white/10" /> {t("auth.orPlay")} <span className="h-px flex-1 bg-white/10" />
