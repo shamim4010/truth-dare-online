@@ -34,7 +34,7 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
   const [form, setForm] = useState({
     name: "", password: "", visibility: "public", maxPlayers: 8, mode: "classic",
     language: "mixed", difficulty: "mixed", turnTimerSec: 0, skipLimit: 3,
-    winScore: 50, categories: [],
+    winScore: 50, categories: [], maxConsecutiveTruth: 0, maxConsecutiveDare: 0,
   });
 
   // A Game Modes tile on the dashboard can open the popup with its
@@ -239,6 +239,16 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
           <div>
             <label className="label">{t("dash.skipLimit")}</label>
             <NumberField min={0} max={10} value={form.skipLimit} onCommit={(n) => setForm((f) => ({ ...f, skipLimit: n }))} />
+          </div>
+          <div>
+            <label className="label">{t("dash.maxTruthRow")}</label>
+            <CustomSelect value={form.maxConsecutiveTruth} onChange={(v) => setForm((f) => ({ ...f, maxConsecutiveTruth: v }))}
+              options={[0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 0 ? t("dash.unlimited") : String(n) }))} />
+          </div>
+          <div>
+            <label className="label">{t("dash.maxDareRow")}</label>
+            <CustomSelect value={form.maxConsecutiveDare} onChange={(v) => setForm((f) => ({ ...f, maxConsecutiveDare: v }))}
+              options={[0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 0 ? t("dash.unlimited") : String(n) }))} />
           </div>
           {/* Points-to-win exists only while the points system is on;
               with it off a game has no target and no winner. The stored

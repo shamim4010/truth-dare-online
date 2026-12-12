@@ -120,6 +120,8 @@ function playerView(p) {
     dares: p.dares || 0,
     streak: p.streak || 0,
     bestStreak: p.bestStreak || 0,
+    typeStreakType: p.typeStreakType || null,
+    typeStreakCount: p.typeStreakCount || 0,
   };
 }
 
@@ -142,6 +144,8 @@ function roomView(room) {
       categories: room.settings.categories,
       turnTimerSec: room.settings.turnTimerSec,
       skipLimit: room.settings.skipLimit,
+      maxConsecutiveTruth: room.settings.maxConsecutiveTruth || 0,
+      maxConsecutiveDare: room.settings.maxConsecutiveDare || 0,
       winScore: room.settings.winScore,
     },
     players,

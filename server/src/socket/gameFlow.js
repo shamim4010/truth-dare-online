@@ -17,6 +17,7 @@ const {
   activePlayers, rotationPlayers, fail, rejectIfWaiting,
 } = require("./gameCore");
 const { selectDealerId } = require("./gameDealer");
+const typeStreak = require("./typeStreak");
 
 // ---------------- lifecycle ----------------
 
@@ -34,6 +35,7 @@ async function startGame(io, room, byUser, socket) {
   for (const p of players) {
     p.score = 0; p.skipsUsed = 0; p.truths = 0; p.dares = 0;
     p.streak = 0; p.bestStreak = 0; p.quickAnswers = 0;
+    typeStreak.resetStreak(p);
     p.waiting = false;
   }
   // Direct player reports are limited to one per reporter→target PER
@@ -183,6 +185,13 @@ function chooseType(io, room, user, socket, type) {
   if (rejectIfWaiting(room, user, socket)) return;
   if (g.currentPlayerId !== user.id) return fail(socket, "It is not your turn.");
   if (!["truth", "dare"].includes(type)) return fail(socket, "Invalid choice.");
+  const player = room.players.get(user.id);
+  if (player && typeStreak.isBlocked(player, room.settings, type)) {
+    const limit = typeStreak.limitFor(room.settings, type);
+    const other = type === "truth" ? "Dare" : "Truth";
+    return fail(socket, `You took ${type === "truth" ? "Truth" : "Dare"} ${limit} time${limit > 1 ? "s" : ""} in a row. This time you must take ${other}.`);
+  }
+  if (player) typeStreak.recordChoice(player, type);
   g.chosenType = type;
   g.phase = "dealing";
   if (g.previews) g.previews.clear();
@@ -776,6 +785,7 @@ function backToLobby(io, room, user, socket) {
   for (const p of room.players.values()) {
     p.score = 0; p.skipsUsed = 0; p.truths = 0; p.dares = 0;
     p.streak = 0; p.bestStreak = 0; p.quickAnswers = 0;
+    typeStreak.resetStreak(p);
     if (p.spectator) p.spectator = false;
     p.waiting = false;
   }

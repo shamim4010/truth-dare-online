@@ -537,6 +537,10 @@ export default function RoomPage() {
   const seatFree = active.length < room.settings.maxPlayers;
   const current = g?.currentPlayerId ? players.find((p) => p.userId === g.currentPlayerId) : null;
   const isMyTurn = g?.currentPlayerId === me.id;
+  // Consecutive Truth/Dare limits (0 = unlimited). Server enforces too.
+  const typeLimit = (type) => (type === "truth" ? room.settings.maxConsecutiveTruth : room.settings.maxConsecutiveDare) || 0;
+  const typeBlocked = (type) => typeLimit(type) > 0 && mePlayer?.typeStreakType === type && (mePlayer?.typeStreakCount || 0) >= typeLimit(type);
+  const blockedType = typeBlocked("truth") ? "truth" : typeBlocked("dare") ? "dare" : null;
   const phase = g?.phase;
   const reviewer = g?.reviewerId ? players.find((p) => p.userId === g.reviewerId) : null;
   const isReviewer = Boolean(g?.reviewerId) && g.reviewerId === me.id;
@@ -651,6 +655,7 @@ export default function RoomPage() {
       mode: s.mode, language: s.language, difficulty: s.difficulty,
       maxPlayers: s.maxPlayers, turnTimerSec: s.turnTimerSec,
       skipLimit: s.skipLimit, winScore: s.winScore,
+      maxConsecutiveTruth: s.maxConsecutiveTruth || 0, maxConsecutiveDare: s.maxConsecutiveDare || 0,
       categories: [...(s.categories || [])],
     });
     setSettingsError("");
@@ -677,6 +682,7 @@ export default function RoomPage() {
         mode: f.mode, language: f.language, difficulty: f.difficulty,
         categories: f.categories, maxPlayers: f.maxPlayers,
         turnTimerSec: f.turnTimerSec, skipLimit: f.skipLimit,
+        maxConsecutiveTruth: f.maxConsecutiveTruth || 0, maxConsecutiveDare: f.maxConsecutiveDare || 0,
         winScore: f.winScore, isPublic: f.visibility === "public",
       },
     };
@@ -1536,6 +1542,16 @@ export default function RoomPage() {
                         <label className="label">{t("dash.skipLimit")}</label>
                         <NumberField min={0} max={10} value={settingsForm.skipLimit} onCommit={(n) => setSettingsForm((f) => ({ ...f, skipLimit: n }))} />
                       </div>
+                      <div>
+                        <label className="label">{t("dash.maxTruthRow")}</label>
+                        <CustomSelect value={settingsForm.maxConsecutiveTruth ?? 0} onChange={(v) => setSettingsForm((f) => ({ ...f, maxConsecutiveTruth: v }))}
+                          options={[0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 0 ? t("dash.unlimited") : String(n) }))} />
+                      </div>
+                      <div>
+                        <label className="label">{t("dash.maxDareRow")}</label>
+                        <CustomSelect value={settingsForm.maxConsecutiveDare ?? 0} onChange={(v) => setSettingsForm((f) => ({ ...f, maxConsecutiveDare: v }))}
+                          options={[0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 0 ? t("dash.unlimited") : String(n) }))} />
+                      </div>
                       {/* Points-to-win only exists while points are on. */}
                       {POINTS_ENABLED && (
                         <div>
@@ -1644,9 +1660,15 @@ export default function RoomPage() {
                     {isMyTurn ? (
                       <>
                         <p className="mb-4 font-semibold">{t("room.pickedYou")}</p>
+                        {blockedType && (
+                          <p className="mb-3 text-sm text-amber-200">{t("room.typeLimitReached", { type: t(blockedType === "truth" ? "room.truth" : "room.dare"), n: typeLimit(blockedType), other: t(blockedType === "truth" ? "room.dare" : "room.truth") })}</p>
+                        )}
+                        {!blockedType && mePlayer?.typeStreakType && typeLimit(mePlayer.typeStreakType) > 0 && (
+                          <p className="mb-3 text-xs text-muted">{t("room.typeStreak", { type: t(mePlayer.typeStreakType === "truth" ? "room.truth" : "room.dare"), n: mePlayer.typeStreakCount || 0, limit: typeLimit(mePlayer.typeStreakType) })}</p>
+                        )}
                         <div className="choice-orbs">
-                          <button onClick={() => socket.emit("game:choose-type", { type: "truth" })} className="choice-orb choice-orb--truth" aria-label={t("room.truth")}><FiMessageCircle size={30} /> {t("room.truth")}</button>
-                          <button onClick={() => socket.emit("game:choose-type", { type: "dare" })} className="choice-orb choice-orb--dare" aria-label={t("room.dare")}><FiZap size={30} /> {t("room.dare")}</button>
+                          <button disabled={blockedType === "truth"} onClick={() => socket.emit("game:choose-type", { type: "truth" })} className="choice-orb choice-orb--truth disabled:cursor-not-allowed disabled:opacity-35" aria-label={t("room.truth")}><FiMessageCircle size={30} /> {t("room.truth")}</button>
+                          <button disabled={blockedType === "dare"} onClick={() => socket.emit("game:choose-type", { type: "dare" })} className="choice-orb choice-orb--dare disabled:cursor-not-allowed disabled:opacity-35" aria-label={t("room.dare")}><FiZap size={30} /> {t("room.dare")}</button>
                         </div>
                       </>
                     ) : (

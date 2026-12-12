@@ -19,6 +19,8 @@ const DEFAULT_SETTINGS = {
   categories: [],
   turnTimerSec: 0,
   skipLimit: config.defaultSkipLimit,
+  maxConsecutiveTruth: 0, // 0 = unlimited
+  maxConsecutiveDare: 0,
   winScore: config.winScore,
   isPublic: true,
 };
@@ -51,6 +53,11 @@ function sanitizeSettings(input = {}) {
   // unparseable value gets the configured default.
   const skipLimitRaw = parseInt(s.skipLimit, 10);
   s.skipLimit = Math.min(10, Math.max(0, Number.isNaN(skipLimitRaw) ? appSettings.getSettings().defaultSkipLimit : skipLimitRaw));
+  // Consecutive type limits: 0 = unlimited, otherwise 1-5 in a row.
+  for (const k of ["maxConsecutiveTruth", "maxConsecutiveDare"]) {
+    const n = parseInt(s[k], 10);
+    s[k] = Number.isInteger(n) && n >= 1 && n <= 5 ? n : 0;
+  }
   s.winScore = [25, 50, 75, 100].includes(parseInt(s.winScore, 10)) ? parseInt(s.winScore, 10) : config.winScore;
   s.isPublic = s.isPublic !== false;
   return s;
