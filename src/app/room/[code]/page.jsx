@@ -1778,7 +1778,7 @@ export default function RoomPage() {
                         <p key={i} className="rounded-lg bg-white/[0.03] px-3 py-1.5 text-xs">
                           #{h.turnNumber} {displayNameOf(h)} · <TypeIcon type={h.type} size={11} /> {h.cardText}
                           {h.answer && <span className="block text-muted">→ {h.answer}</span>}
-                          <span className="text-muted"> · {h.outcome} {h.points ? `(${h.points > 0 ? "+" : ""}${h.points})` : ""}</span>
+                          <span className="text-muted"> · {h.outcome}</span>
                         </p>
                       ))}
                     </div>

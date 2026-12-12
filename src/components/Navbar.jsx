@@ -18,8 +18,6 @@ import Logo from "./Logo";
 const LINKS = [
   { href: "/", labelKey: "nav.dashboard", icon: FiHome },
   { href: "/watch", labelKey: "nav.watch", icon: FiEye },
-  // Leaderboard nav entry exists only while the points system is on.
-  ...(POINTS_ENABLED ? [{ href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar }] : []),
   { href: "/rules", labelKey: "nav.rules", icon: FiBookOpen },
   { href: "/friends", labelKey: "nav.friends", icon: FiUsers },
   { href: "/tournaments", labelKey: "nav.tournaments", icon: FiAward },
@@ -232,11 +230,6 @@ export default function Navbar() {
           <Link href="/profile" className="flex items-center gap-2">
             <Avatar user={user} size={34} />
             <span className="hidden text-sm font-medium sm:block">{displayNameOf(user)}</span>
-            {POINTS_ENABLED && (
-              <span className="hidden rounded-md bg-white/5 px-1.5 py-0.5 text-[11px] text-muted sm:block">
-                Lv {user.stats?.level || 1}
-              </span>
-            )}
           </Link>
           <button
             onClick={() => { logout(); router.push("/login"); }}

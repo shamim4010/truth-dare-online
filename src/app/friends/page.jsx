@@ -144,7 +144,7 @@ function FriendsView() {
                 {f.online && <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-bg" />}
               </span>
               <span className="font-medium">{f.username}</span>
-              <span className="text-xs text-muted">{POINTS_ENABLED && <>Lv {f.stats?.level || 1} · </>}{f.online ? "Online" : "Offline"}</span>
+              <span className="text-xs text-muted">{f.online ? "Online" : "Offline"}</span>
               <div className="ml-auto flex gap-1.5">
                 <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => invite(f.id)}>Invite to Room</button>
                 <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => router.push(`/messages/${f.id}`)}>Message</button>

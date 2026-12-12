@@ -512,7 +512,7 @@ function UserMaintenance({ tier }) {
               value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
           </div>
           <CustomSelect value={sort} onChange={(v) => { setSort(v); setPage(0); }}
-            options={["newest", "oldest", "games", "score", "name"].map((v) => ({ value: v, label: t(`adm.sort.${v}`) }))} />
+            options={["newest", "oldest", "games", "name"].map((v) => ({ value: v, label: t(`adm.sort.${v}`) }))} />
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {filters.map((f) => (
@@ -619,7 +619,7 @@ function UserMaintenance({ tier }) {
               {u.online && <span className="status-dot" aria-hidden />}
             </p>
             <p className="truncate text-xs text-muted">
-              {u.email || "—"} · {u.stats?.gamesPlayed || 0} {t("adm.games")} · {u.stats?.totalScore || 0} pts
+              {u.email || "—"} · {u.stats?.gamesPlayed || 0} {t("adm.games")}
               {u.createdAt ? ` · ${new Date(u.createdAt).toLocaleDateString()}` : ""}
             </p>
           </div>
@@ -864,7 +864,6 @@ function SystemManager({ tier }) {
           [t("adm.online"), sys.onlinePlayers],
           [t("adm.activeRooms"), sys.activeRooms],
           [t("adm.sessionLength"), sys.jwtExpiresIn],
-          [t("adm.pointsSystem"), sys.pointsEnabled ? "ON" : "OFF"],
         ].map(([label, value]) => (
           <div key={label} className="card p-4">
             <p className="tnum text-lg font-bold">{value}</p>
@@ -1112,7 +1111,7 @@ function ReportsManager({ tier, onChanged }) {
                   {r.roomMode ? ` · Mode: ${r.roomMode}` : ""}
                   {r.roomLanguage ? ` · Language: ${r.roomLanguage}` : ""}
                   {r.roomType ? ` · Type: ${r.roomType}` : ""}
-                  {r.roomWinScore ? ` · First to ${r.roomWinScore} pts` : ""}
+                  
                   {r.roomMaxPlayers ? ` · Max ${r.roomMaxPlayers} players` : ""}
                   {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleString()}` : ""}
                 </p>

@@ -195,12 +195,6 @@ function Dashboard() {
         <div className="relative z-10">
           <p className="eyebrow mb-2">{t("dash.gameSpace")}</p>
           <h1 className="text-2xl font-extrabold sm:text-3xl">{t("dash.hey", { name: displayNameOf(user) })}</h1>
-          {/* Points-derived hero stats (Level · XP · wins · coins) are
-              hidden while the points system is off; the greeting and the
-              live tiles beside it stay. Stored stats are untouched. */}
-          {POINTS_ENABLED && (
-            <p className="mt-2 text-sm text-zinc-300">{t("dash.level")} {user.stats?.level || 1} · {user.stats?.xp || 0} XP · {user.stats?.gamesWon || 0} {t("dash.wins")} · {(user.stats?.coins || 0).toLocaleString()} {t("dash.coins")}</p>
-          )}
           <div className="mt-5 flex flex-wrap gap-3">
             <button onClick={quickMatch} className="btn-primary px-6 py-3"><FiPlay /> {t("land.playNow")}</button>
             <button onClick={() => openCreate(null)} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
@@ -344,7 +338,6 @@ function Dashboard() {
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-bg" />
                 </span>
                 <span className="text-sm font-medium">{displayNameOf(f)}</span>
-                {POINTS_ENABLED && <span className="ml-auto text-xs text-muted">Lv {f.stats?.level || 1}</span>}
               </div>
             ))}
           </div>

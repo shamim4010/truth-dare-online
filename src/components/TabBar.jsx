@@ -18,12 +18,7 @@ import { POINTS_ENABLED } from "@/lib/features";
 const TABS = [
   { href: "/", labelKey: "nav.dashboard", icon: FiHome },
   { href: "/watch", labelKey: "nav.watch", icon: FiEye },
-  // While the points system is off, the Leaderboard tab is replaced by
-  // History (the player's own past games — no rankings). Flipping
-  // POINTS_ENABLED back on restores the Leaderboard tab.
-  ...(POINTS_ENABLED
-    ? [{ href: "/leaderboard", labelKey: "nav.leaderboard", icon: FiStar }]
-    : [{ href: "/history", labelKey: "nav.history", icon: FiClock }]),
+  { href: "/history", labelKey: "nav.history", icon: FiClock },
   { href: "/friends", labelKey: "nav.friends", icon: FiUsers },
   { href: "/profile", labelKey: "nav.profile", icon: FiUser },
 ];

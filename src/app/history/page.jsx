@@ -45,7 +45,6 @@ function HistoryList() {
               {h.winnerName && <> · Winner: {h.winnerName}</>}
             </p>
           </div>
-          {POINTS_ENABLED && <span className="ml-auto font-bold">{h.myScore} pts</span>}
         </div>
       ))}
     </div>
