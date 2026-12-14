@@ -64,6 +64,7 @@ function Landing() {
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55, delay: .26, ease: [.22, 1, .36, 1] }} className="mt-7 flex flex-col gap-3 sm:flex-row">
             <Link href="/login" className="btn-primary px-7 py-3.5"><FiPlay /> {t("land.playNow")}</Link>
             <Link href="/register" className="btn-gold-outline px-7 py-3.5"><FiPlus className="text-[#ffd93b]" /> {t("land.createRoomBtn")}</Link>
+            <Link href="/offline" className="btn-ghost px-7 py-3.5"><FiUsers /> Offline Play</Link>
           </motion.div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .5, delay: .34 }} className="splash-links mt-6">
             <Link href="/login">{t("land.login")}</Link>
@@ -198,6 +199,7 @@ function Dashboard() {
           <div className="mt-5 flex flex-wrap gap-3">
             <button onClick={quickMatch} className="btn-primary px-6 py-3"><FiPlay /> {t("land.playNow")}</button>
             <button onClick={() => openCreate(null)} className="btn-ghost px-6 py-3"><FiPlus /> {t("land.createRoomBtn")}</button>
+            <Link href="/offline" className="btn-ghost px-6 py-3"><FiUsers /> Offline Play</Link>
           </div>
         </div>
         <div className="relative z-10 grid min-w-full grid-cols-3 gap-2 sm:min-w-[330px]">
