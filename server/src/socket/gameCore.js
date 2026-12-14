@@ -134,6 +134,7 @@ function categoriesFor(room) {
 }
 
 function emitRoom(io, room) {
+  runtime.touchRoom(room);
   io.to(room.code).emit("room:update", runtime.roomView(room));
 }
 

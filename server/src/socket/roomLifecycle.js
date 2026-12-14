@@ -347,7 +347,30 @@ async function detachUserFromOtherRooms(io, user, exceptCode) {
   }
 }
 
+/**
+ * STALE ROOM SWEEPER: seat-release timers normally empty an abandoned
+ * room within the reconnect grace, but a missed disconnect (dead tab,
+ * dropped socket the server never saw close) can leave players marked
+ * connected in a game nobody is in. This sweep closes any room that
+ * runtime.isStaleRoom flags, so Public Rooms never shows yesterday's
+ * abandoned game. Runs every minute; closeRoom notifies any socket
+ * still attached.
+ */
+async function sweepStaleRooms(io) {
+  for (const room of runtime.allRooms()) {
+    if (runtime.isStaleRoom(room)) {
+      await closeRoom(io, room, "expired").catch(() => {});
+    }
+  }
+}
+function startStaleRoomSweeper(io) {
+  const handle = setInterval(() => { void sweepStaleRooms(io); }, 60 * 1000);
+  if (handle.unref) handle.unref();
+  return handle;
+}
+
 module.exports = {
+  sweepStaleRooms, startStaleRoomSweeper,
   RECONNECT_GRACE_MS, PRESENCE_DEBOUNCE_MS, scheduleSeatRelease,
   runOfflineTransition, scheduleOfflineTransition, applyReconnectState,
   roomJoinRateLimited, addPlayer, persistRoomRecord, closeRoom, removePlayer,

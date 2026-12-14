@@ -16,7 +16,7 @@ const router = express.Router();
 router.get("/public", optionalAuth, (req, res) => {
   const rooms = runtime
     .allRooms()
-    .filter((r) => r.isPublic && runtime.isActiveRoom(r))
+    .filter((r) => r.isPublic && runtime.isActiveRoom(r) && !runtime.isStaleRoom(r))
     .map((r) => runtime.publicRoomView(r));
   res.json({ rooms });
 });
@@ -34,7 +34,7 @@ router.get("/meta/stats", optionalAuth, (req, res) => {
   res.json({
     onlinePlayers: runtime.userSockets.size,
     activeRooms: rooms.filter((r) => runtime.isActiveRoom(r)).length,
-    publicRooms: rooms.filter((r) => r.isPublic && runtime.isActiveRoom(r)).length,
+    publicRooms: rooms.filter((r) => r.isPublic && runtime.isActiveRoom(r) && !runtime.isStaleRoom(r)).length,
     gamesInProgress: rooms.filter((r) => r.status === "playing").length,
   });
 });

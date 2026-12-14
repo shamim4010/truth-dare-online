@@ -38,6 +38,7 @@ function createRoomRecord({ code, name, host, settings, passwordHash }) {
     status: "lobby", // lobby | playing | finished
     game: null,
     createdAt: Date.now(),
+    lastActivityAt: Date.now(),
   };
   rooms.set(code, room);
   return room;
@@ -61,6 +62,28 @@ function allRooms() {
  */
 function isActiveRoom(room) {
   return Boolean(room) && room.status !== "finished";
+}
+
+function touchRoom(room) {
+  if (room) room.lastActivityAt = Date.now();
+}
+
+/**
+ * A room is stale when nobody is connected and it has been idle past
+ * the reconnect grace with room to spare (10 min), or when it has had
+ * no activity at all for 12 hours even if a forgotten tab still holds
+ * a socket. Stale rooms are closed by the sweeper in roomLifecycle
+ * and hidden from public listing immediately, so an abandoned game
+ * from yesterday can never linger in Public Rooms.
+ */
+const STALE_EMPTY_MS = 10 * 60 * 1000;
+const STALE_IDLE_MS = 12 * 60 * 60 * 1000;
+function isStaleRoom(room, now = Date.now()) {
+  if (!room) return true;
+  const idleMs = now - (room.lastActivityAt || room.createdAt || now);
+  if (idleMs > STALE_IDLE_MS) return true;
+  const anyConnected = [...room.players.values()].some((pl) => pl.connected);
+  return !anyConnected && idleMs > STALE_EMPTY_MS;
 }
 
 function normalizeRoomName(name) {
@@ -284,6 +307,6 @@ function publicRoomView(room) {
 module.exports = {
   rooms, userSockets, trackSocket, untrackSocket, isOnline, socketsOf,
   createRoomRecord, getRoom, deleteRoom, allRooms, roomView, publicRoomView,
-  isActiveRoom, normalizeRoomName, hostedActiveRoom, activeRoomWithName,
+  isActiveRoom, touchRoom, isStaleRoom, normalizeRoomName, hostedActiveRoom, activeRoomWithName,
   MIN_PLAYERS_LIMIT, HARD_MAX_PLAYERS, maxPlayersOf,
 };

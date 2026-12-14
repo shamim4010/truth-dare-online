@@ -20,9 +20,10 @@ const { registerRoomHandlers } = require("./roomHandlers");
 const { registerGameHandlers } = require("./gameHandlers");
 const { socketMaintenanceGate } = require("../middleware/maintenance");
 const { sanitizeSettings, DEFAULT_SETTINGS } = require("./roomSettings");
-const { RECONNECT_GRACE_MS } = require("./roomLifecycle");
+const { RECONNECT_GRACE_MS, startStaleRoomSweeper } = require("./roomLifecycle");
 
 function registerSocketHandlers(io) {
+  startStaleRoomSweeper(io);
   const nsp = io.of("/");
   nsp.on("connection", (socket) => {
     shieldSocketHandlers(socket, "main");
