@@ -1,5 +1,5 @@
 "use client";
-import "../../room-art.css"; // --room-art background: used only by this page's room shell
+import "../../room-art.css"; 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -22,7 +22,7 @@ import TrophyIcon from "@/components/TrophyIcon";
 import CardMeta from "@/components/CardMeta";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { playFx } from "@/lib/fx";
-import { CrownMark } from "@/components/Logo";
+import { BottleMark, CrownMark } from "@/components/Logo";
 import ChatPanel from "@/components/ChatPanel";
 import VoicePanel from "@/components/VoicePanel";
 import FloatingReactions from "@/components/FloatingReactions";
@@ -41,14 +41,9 @@ import MediumSelector, { MEDIUM_OPTIONS, TRUTH_MEDIUM_OPTIONS } from "@/componen
 import TurnCountdown from "@/components/room/TurnCountdown";
 
 const REACTIONS = ["❤️", "😂", "😮", "👏", "🔥", "🎉"];
-// Preset report reasons — mirrors REPORT_REASONS in the server's
-// game.js (the server validates against its own copy; no free text).
+
 const REPORT_REASON_KEYS = ["bad-behaviour", "abusive-language", "chat-abuse", "cheating", "other"];
 
-// Numeric settings fields use the shared @/components/NumberField
-// (steppers + clamp-on-commit) — the room page used to carry a private
-// copy without the steppers; it now renders the same component as the
-// create-room form.
 const SETTING_CATEGORIES = ["funny", "friendship", "personal", "relationship", "romantic", "embarrassing", "creative", "adventure", "random"];
 
 export default function RoomPage() {
@@ -57,10 +52,10 @@ export default function RoomPage() {
   const user = useStore((s) => s.user);
   const toast = useStore((s) => s.toast);
   const t = useT();
-  // Live refs for values the long-lived socket effect closes over: the
-  // effect runs once per (user, room), so reading `password` / `t` from
-  // its closure would freeze them at their first-render values (an
-  // emptied password on reconnect, the mount-time language in toasts).
+  
+  
+  
+  
   const tRef = useRef(t);
   tRef.current = t;
   const [socket, setSocket] = useState(null);
@@ -69,20 +64,20 @@ export default function RoomPage() {
   const [needPassword, setNeedPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [spinEvent, setSpinEvent] = useState(null);
-  const lastSpinIdRef = useRef(0); // highest server spinId already turned into a spinEvent
+  const lastSpinIdRef = useRef(0); 
   const [customText, setCustomText] = useState("");
-  const [customMedium, setCustomMedium] = useState(null); // null = use the default for the card type
-  const [preview, setPreview] = useState(null); // my private random-card preview (dealer only)
+  const [customMedium, setCustomMedium] = useState(null); 
+  const [preview, setPreview] = useState(null); 
   const [previewMedium, setPreviewMedium] = useState("text");
-  const [anyChoice, setAnyChoice] = useState(null); // answerer's own pick when the card medium is "any"
+  const [anyChoice, setAnyChoice] = useState(null); 
   const [answer, setAnswer] = useState("");
-  // True between emitting an answer/proof and the server moving the turn
-  // on (or rejecting it): locks the submit button against double-taps
-  // WITHOUT discarding the local answer/proof — see the submit handlers.
+  
+  
+  
   const [submitSent, setSubmitSent] = useState(false);
   const [proofData, setProofData] = useState("");
-  // Photo proofs can carry several images at once (multi-image proof);
-  // video/voice proofs stay single-file in proofData.
+  
+  
   const [proofImages, setProofImages] = useState([]);
   const proofImagesRef = useRef([]);
   const updateProofImages = (next) => {
@@ -96,35 +91,35 @@ export default function RoomPage() {
   const [summary, setSummary] = useState(null);
   const [reportTarget, setReportTarget] = useState(null);
   const [reportReason, setReportReason] = useState("bad-behaviour");
-  // Players this client has already reported this game (the server
-  // enforces one report per reporter→target per game; this just keeps
-  // the button state honest).
+  
+  
+  
   const [reportedPlayers, setReportedPlayers] = useState([]);
-  // Card report (safety): the reportKey captured when the modal opens
-  // (the live card could change while it is up), the chosen preset
-  // reason, and the keys this client has already reported this session.
+  
+  
+  
   const [cardReportKey, setCardReportKey] = useState(null);
   const [cardReportReason, setCardReportReason] = useState("bad-behaviour");
   const [reportedKeys, setReportedKeys] = useState([]);
-  // Set only by the explicit Leave button: a plain unmount (navigation,
-  // tab close, app kill) must NOT free the seat — the reconnect grace
-  // window owns it then.
+  
+  
+  
   const explicitLeaveRef = useRef(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
-  // Spectator -> player join-request state. Joining from Watch is a
-  // request the HOST approves; the pending list itself lives in room
-  // state (room.joinRequests), this is only local send/notice state.
+  
+  
+  
   const [reqBusy, setReqBusy] = useState(false);
   const [reqError, setReqError] = useState("");
-  const [reqNotice, setReqNotice] = useState(""); // e.g. "host declined" note in the banner
+  const [reqNotice, setReqNotice] = useState(""); 
   const joinedRef = useRef(false);
   const passwordRef = useRef("");
   passwordRef.current = password;
-  // Last applied room view, serialised: room:update and room:sync both
-  // deliver the full view, and the 20s safety poll usually returns the
-  // IDENTICAL state. Replacing state with a fresh-but-equal object
-  // re-rendered the whole page every poll for nothing — identical
-  // payloads are now dropped before they reach setRoom.
+  
+  
+  
+  
+  
   const roomJsonRef = useRef("");
   const applyRoom = (r) => {
     if (!r) return;
@@ -134,18 +129,18 @@ export default function RoomPage() {
     roomJsonRef.current = j;
     setRoom(r);
   };
-  // Mid-game join by code/invite: the join becomes a request to the
-  // host, so this client waits OUTSIDE the room until the host decides.
+  
+  
   const [joinPending, setJoinPending] = useState(false);
-  const [joinDeclined, setJoinDeclined] = useState(null); // { canWatch } after a decline
-  const syncRef = useRef(null); // latest room:sync closure, used by the resync triggers
-  // Lobby settings editor (host only).
+  const [joinDeclined, setJoinDeclined] = useState(null); 
+  const syncRef = useRef(null); 
+  
   const [showSettings, setShowSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState(null);
   const [settingsError, setSettingsError] = useState("");
   const [settingsBusy, setSettingsBusy] = useState(false);
-  // Set from the URL (?watch=1, e.g. from the Watch page) before joining:
-  // watch mode joins as a spectator instead of taking a player seat.
+  
+  
   const watchModeRef = useRef(false);
 
   const doJoin = useCallback((sock, pw) => {
@@ -162,9 +157,9 @@ export default function RoomPage() {
       setNeedPassword(false);
       setJoinError("");
       if (res.pending) {
-        // Mid-game join: the server turned this into a join REQUEST to
-        // the host instead of seating us. Wait outside the room; the
-        // decision arrives as room:join-decision.
+        
+        
+        
         setJoinPending(true);
         setJoinDeclined(null);
         toast(t("room.requestSent"), "success");
@@ -203,11 +198,11 @@ export default function RoomPage() {
     watchModeRef.current = new URLSearchParams(window.location.search).get("watch") === "1";
     const sock = getSocket();
     setSocket(sock);
-    // Resync: ask the server for the authoritative room state and apply
-    // it wholesale. Used on reconnects, when the tab becomes visible
-    // again, and by the periodic safety poll below — any room:update
-    // missed during a network blip self-heals here instead of leaving a
-    // stale screen that only a manual reload could fix.
+    
+    
+    
+    
+    
     const doSync = () => {
       sock.emit("room:sync", { code }, (res) => {
         if (res?.ok && res.room) {
@@ -215,20 +210,20 @@ export default function RoomPage() {
           return;
         }
         if (res?.ok && res.pending) {
-          // Our mid-game join request is still waiting on the host.
+          
           setJoinPending(true);
           return;
         }
-        // Not a member (anymore) — fall back to a fresh join/watch.
+        
         joinedRef.current = false;
         doEnter(sock, passwordRef.current);
       });
     };
     syncRef.current = doSync;
     const onConnect = () => {
-      // The first connect joins; every REconnect resyncs instead (a
-      // full re-join would spam "joined the room" chat lines and
-      // duplicate member records for every network blip).
+      
+      
+      
       if (joinedRef.current) doSync();
       else doEnter(sock, passwordRef.current);
     };
@@ -240,18 +235,18 @@ export default function RoomPage() {
     const onUpdate = (r) => applyRoom(r);
     const onSpin = (e) => {
       if (e && typeof e.spinId === "number") {
-        if (e.spinId <= lastSpinIdRef.current) return; // already handled (see state-derived trigger below)
+        if (e.spinId <= lastSpinIdRef.current) return; 
         lastSpinIdRef.current = e.spinId;
       }
       setSpinEvent({ ...e, at: Date.now() });
     };
     const onToast = ({ message }) => {
       toast(message, "error");
-      // A server rejection of a just-sent answer/proof arrives here:
-      // re-arm the submit button. The local answer/proof itself is KEPT
-      // (it is only cleared by the phase-change effect, on success), so
-      // the player can fix and resend instead of picking or recording
-      // the file all over again.
+      
+      
+      
+      
+      
       setSubmitSent(false);
     };
     const onEnded = (data) => setSummary(data);
@@ -261,7 +256,7 @@ export default function RoomPage() {
       router.push("/");
     };
     const onClosed = ({ reason } = {}) => {
-      // The server has already detached this socket from the room.
+      
       joinedRef.current = false;
       clearLastRoom();
       toast(tRef.current(reason === "empty" ? "room.closedEmpty" : "room.closedByHost"), "info");
@@ -270,7 +265,7 @@ export default function RoomPage() {
     const onPreview = ({ card } = {}) => {
       if (!card) return;
       setPreview(card);
-      // Preselect the medium: the pool suggestion for dares, text for truths.
+      
       setPreviewMedium(
         card.type === "dare"
           ? (["photo", "video", "voice"].includes(card.proofType) ? card.proofType : "any")
@@ -282,19 +277,19 @@ export default function RoomPage() {
       toast(tRef.current("room.previewExpired"), "info");
     };
     const onJoinRequest = ({ username, source } = {}) => {
-      // Only the host's sockets in this room ever receive this event —
-      // the Accept/Decline prompt itself renders from room.joinRequests.
+      
+      
       toast(tRef.current(source === "code" ? "room.joinRequestFromCode" : "room.joinRequestFrom", { name: username || "" }), "info");
     };
     const onJoinDecision = ({ accepted, source, canWatch } = {}) => {
-      // Only the requester's sockets receive this. On accept the
-      // room:update right behind it flips this client into player mode.
+      
+      
       if (accepted) {
         setReqNotice("");
         if (source === "code") {
-          // We were waiting OUTSIDE the room on a mid-game code join;
-          // the server has seated us and attached this socket. The sync
-          // fills in the full state + chat history.
+          
+          
+          
           setJoinPending(false);
           setJoinDeclined(null);
           joinedRef.current = true;
@@ -321,11 +316,11 @@ export default function RoomPage() {
     sock.on("room:join-request", onJoinRequest);
     sock.on("room:join-decision", onJoinDecision);
     return () => {
-      // Only an EXPLICIT Leave frees the seat immediately. A plain
-      // unmount (navigating away, switching rooms, closing the tab)
-      // keeps the membership: the server holds the seat through the
-      // reconnect grace window, joining a different room detaches this
-      // socket server-side, and room:sync restores us when we return.
+      
+      
+      
+      
+      
       if (joinedRef.current && explicitLeaveRef.current) sock.emit("room:leave");
       joinedRef.current = false;
       if (syncRef.current === doSync) syncRef.current = null;
@@ -341,20 +336,20 @@ export default function RoomPage() {
       sock.off("room:join-request", onJoinRequest);
       sock.off("room:join-decision", onJoinDecision);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [user?.id, code]);
 
-  // Auto-sync safety net: when the tab becomes visible again (mobile
-  // browsers throttle or kill background sockets), resync immediately —
-  // and while in a room, poll the authoritative state every 20s so any
-  // update missed between events self-heals without a manual reload.
+  
+  
+  
+  
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
       const sock = getSocket();
       if (!sock.connected) {
-        // Nudge an immediate reconnect; the connect handler resyncs.
-        try { sock.connect(); } catch { /* already connecting */ }
+        
+        try { sock.connect(); } catch {  }
       } else if (joinedRef.current) {
         syncRef.current?.();
       }
@@ -369,14 +364,14 @@ export default function RoomPage() {
     };
   }, []);
 
-  // Remember the room we are in (reconnect feature): any live room state
-  // for this route means we hold a seat or a spectator spot in it.
+  
+  
   useEffect(() => {
     if (room && room.code === code) saveLastRoom(code);
   }, [room, code]);
 
-  // Reset per-turn local state whenever the game phase changes (new turn,
-  // card dealt, submission reviewed...). Hooks stay above the returns below.
+  
+  
   const phaseKey = room?.game ? `${room.game.turnNumber}:${room.game.phase}` : "";
   const sfxSound = useStore((st) => st.sound);
   const sfxHaptics = useStore((st) => st.haptics);
@@ -386,11 +381,11 @@ export default function RoomPage() {
     if (key === lastPhaseRef.current) return;
     const prev = lastPhaseRef.current;
     lastPhaseRef.current = key;
-    if (!prev) return; // do not play sounds when merely loading into a room
+    if (!prev) return; 
     if (key === "roundEnd") playFx("accept", { sound: sfxSound, haptics: sfxHaptics });
     if (key === "finished") playFx("win", { sound: sfxSound, haptics: sfxHaptics });
     if (key === "answering" && prev === "review") playFx("reject", { sound: sfxSound, haptics: sfxHaptics });
-  }, [room?.status, room?.game?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [room?.status, room?.game?.phase]); 
 
   useEffect(() => {
     setPreview(null);
@@ -402,17 +397,17 @@ export default function RoomPage() {
     setSubmitSent(false);
   }, [phaseKey]);
 
-  // State-derived spin trigger: the room state itself carries the spin
-  // (phase "spinning" + monotonic spinId + spinTargetId), so synthesize the
-  // spin event from it whenever the socket event was missed, arrived before
-  // the bottle stage mounted, or we reconnected mid-spin. The bottle
-  // components key their animation on spinId, so duplicates never re-spin.
+  
+  
+  
+  
+  
   const stateSpinId = room?.game?.spinId || 0;
   const stateSpinPhase = room?.game?.phase;
   const stateSpinTarget = room?.game?.spinTargetId;
   useEffect(() => {
     if (!room?.game) {
-      // New game in this room restarts spinId from 0 — forget the old high mark.
+      
       lastSpinIdRef.current = 0;
       return;
     }
@@ -429,14 +424,14 @@ export default function RoomPage() {
     }
   };
 
-  // NOTE: all hooks must stay above the conditional returns below,
-  // otherwise React throws "Rendered more hooks than during the previous render".
+  
+  
   useEffect(() => () => {
     if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      try { recorderRef.current.stop(); } catch { /* noop */ }
+      try { recorderRef.current.stop(); } catch {  }
     }
     stopStream();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, []);
 
   if (!user) return <AuthGuard><span /></AuthGuard>;
@@ -471,8 +466,8 @@ export default function RoomPage() {
   }
 
   if (joinPending && !room) {
-    // Mid-game code/invite join: our seat is a request the host must
-    // approve. Wait here — the decision arrives as room:join-decision.
+    
+    
     return (
       <div className="mx-auto max-w-sm py-16">
         <div className="card p-6 text-center">
@@ -515,11 +510,11 @@ export default function RoomPage() {
   const g = room.game;
   const players = room.players;
   const active = players.filter((p) => !p.spectator);
-  // Waiting players hold a seat but sit out the live turn (accepted
-  // mid-game) — they are not part of this turn's bottle rotation.
+  
+  
   const bottlePlayers = active.filter((p) => !p.waiting);
-  // The players panel lists the in-game players and the WAITING ones
-  // in two distinct groups (see the panel below).
+  
+  
   const playingNow = bottlePlayers;
   const waitingPlayers = active.filter((p) => p.waiting);
   const nameOf = (p) => (p ? displayNameOf(p) : "");
@@ -527,8 +522,8 @@ export default function RoomPage() {
   const iAmSpectator = Boolean(mePlayer?.spectator);
   const iAmWaiting = Boolean(mePlayer?.waiting);
   const isHost = room.hostId === me.id;
-  // Game-end winner (from the server summary when present, else the
-  // top scorer) — drives the gold winner panel on the finished screen.
+  
+  
   const finalRows = summary?.summary || [...active].sort((a, b) => b.score - a.score);
   const winnerRow = finalRows.find((s) => s.userId === summary?.winnerId) || finalRows[0] || null;
   const iWon = Boolean(winnerRow) && winnerRow.userId === me.id;
@@ -537,46 +532,46 @@ export default function RoomPage() {
   const seatFree = active.length < room.settings.maxPlayers;
   const current = g?.currentPlayerId ? players.find((p) => p.userId === g.currentPlayerId) : null;
   const isMyTurn = g?.currentPlayerId === me.id;
-  // Consecutive Truth/Dare limits (0 = unlimited). Server enforces too.
+  
   const typeLimit = (type) => (type === "truth" ? room.settings.maxConsecutiveTruth : room.settings.maxConsecutiveDare) || 0;
   const typeBlocked = (type) => typeLimit(type) > 0 && mePlayer?.typeStreakType === type && (mePlayer?.typeStreakCount || 0) >= typeLimit(type);
   const blockedType = typeBlocked("truth") ? "truth" : typeBlocked("dare") ? "dare" : null;
   const phase = g?.phase;
   const reviewer = g?.reviewerId ? players.find((p) => p.userId === g.reviewerId) : null;
   const isReviewer = Boolean(g?.reviewerId) && g.reviewerId === me.id;
-  // Base points an Accept would start from (mirrors server scoring:
-  // easy 4 / medium 5 / hard 7, custom cards 5). Only ever displayed
-  // while POINTS_ENABLED — with points off the Accept label is plain.
+  
+  
+  
   const ACCEPT_BASE = { easy: 4, medium: 5, hard: 7 };
   const acceptBase = !g?.card || g.card.source === "custom" || !ACCEPT_BASE[g.card.difficulty]
     ? 5
     : ACCEPT_BASE[g.card.difficulty];
-  // The type the floating card presents: the dealt card once it exists,
-  // otherwise the type chosen for this turn (ribbon + corner index).
+  
+  
   const overlayCardType = g?.card?.type || g?.chosenType || null;
-  // Answer voting: while the ballot is open ("voting") every seated
-  // active player except the answerer votes 👍/👎; the dealer's final
-  // call (the review panel below) unlocks at the "dealer" stage. The
-  // vote state rides room state, so a reconnect restores the tally and
-  // my own cast ballot (highlighted on the buttons).
+  
+  
+  
+  
+  
   const vote = g?.vote || null;
   const voteStage = vote?.stage || null;
   const myVote = vote && me ? (vote.votes || {})[me.id] : undefined;
   const iCanVote = Boolean(vote) && voteStage === "voting" && Boolean(mePlayer)
     && !mePlayer.spectator && !mePlayer.waiting && !isMyTurn
     && Array.isArray(vote.eligible) && vote.eligible.includes(me.id);
-  // Bottle-back dealer: the player the bottle's back selected at spin
-  // time. Only they see the dealing panel; everyone else waits on them.
+  
+  
   const dealer = g?.dealerId ? players.find((p) => p.userId === g.dealerId) : null;
   const isDealer = Boolean(g?.dealerId) && g.dealerId === me.id;
-  // Card reporting: any seated player except the dealer can report the
-  // dealt card (the server re-validates membership, dealer and the
-  // one-report-per-user rule). Spectators only watch, so no button.
+  
+  
+  
   const reportTargetPlayer = reportTarget ? players.find((p) => p.userId === reportTarget) : null;
   const canReportCard = Boolean(g?.card?.reportKey) && Boolean(mePlayer) && !mePlayer.spectator && g.card.dealtById !== me.id;
   const cardReported = Boolean(g?.card?.reportKey) && reportedKeys.includes(g.card.reportKey);
-  // The medium the sender required for the live card; the answerer's
-  // effective submission format ("any" -> whatever they picked).
+  
+  
   const cardMedium = g?.card
     ? (g.card.answerMedium || (g.card.type === "truth" ? "text" : (g.card.proofType || "photo")))
     : "text";
@@ -594,20 +589,20 @@ export default function RoomPage() {
   };
 
   const leave = () => {
-    // Explicit leave: the unmount cleanup emits room:leave (freeing the
-    // seat at once) and the stored last-room is cleared, so nothing
-    // auto-re-enters this room afterwards.
+    
+    
+    
     explicitLeaveRef.current = true;
     clearLastRoom();
     router.push("/");
   };
 
-  // Ask the host for a seat while spectating (public rooms only — the
-  // server enforces the same rules). Sending the request flips the banner
-  // into its pending state via room.joinRequests in room state; the
-  // host's decision arrives as room:join-decision. On accept, the
-  // room:update that follows flips iAmSpectator off and the player joins
-  // the rotation from the next turn.
+  
+  
+  
+  
+  
+  
   const requestJoin = () => {
     if (!socket || reqBusy) return;
     setReqBusy(true);
@@ -624,9 +619,9 @@ export default function RoomPage() {
     });
   };
 
-  // Host-only: accept or decline a spectator's join request. The server
-  // re-validates everything (host, pending request, free seat at accept
-  // time) — a stale prompt just gets a clear error toast.
+  
+  
+  
   const decideJoin = (userId, accept) => {
     if (!socket) return;
     socket.emit("room:join-decision", { userId, accept }, (res) => {
@@ -636,15 +631,15 @@ export default function RoomPage() {
 
   const closeRoom = () => {
     setShowCloseConfirm(false);
-    // The server broadcasts room:closed to everyone (host included), which
-    // shows the message and navigates back to the dashboard.
+    
+    
     socket?.emit("room:close", {}, () => {});
   };
 
-  // Lobby settings editor (host only). Opens with the room's current
-  // values; the password field starts blank — blank means "keep the
-  // current password", and removing it is an explicit toggle (public
-  // rooms only; a private room must always keep one).
+  
+  
+  
+  
   const openSettings = () => {
     const s = room.settings;
     setSettingsForm({
@@ -665,7 +660,7 @@ export default function RoomPage() {
   const saveSettings = () => {
     if (!socket || !settingsForm || settingsBusy) return;
     const f = settingsForm;
-    // Client-side mirror of the server rules, for instant feedback.
+    
     if (f.visibility === "private" && !f.password.trim() && (!room.hasPassword || f.removePassword)) {
       setSettingsError(t("dash.errPasswordRequired"));
       return;
@@ -744,14 +739,7 @@ export default function RoomPage() {
     }
   };
 
-  /**
-   * Handle picked proof files. Photos accept MULTIPLE files at once —
-   * each is decoded/flattened by processImageFile and appended (up to
-   * PROOF_PHOTO_MAX_ITEMS); a file that is too large, not an image, or
-   * in a format the browser cannot decode (HEIC…) is rejected with its
-   * own message and never becomes a black preview. Video/voice stay
-   * single-file; videos are play-tested before being accepted.
-   */
+  
   const pickProofFiles = async (fileList, kind) => {
     const files = Array.from(fileList || []);
     if (!files.length) return;
@@ -794,9 +782,9 @@ export default function RoomPage() {
   const removeProofImage = (index) =>
     updateProofImages(proofImagesRef.current.filter((_, i) => i !== index));
 
-  // Direct player report (players panel): preset reasons only, filed
-  // over the socket so the server can validate room membership, the
-  // spectator ban and the one-per-pair-per-game limit.
+  
+  
+  
   const openPlayerReport = (userId) => {
     setReportTarget(userId);
     setReportReason("bad-behaviour");
@@ -811,7 +799,7 @@ export default function RoomPage() {
         setReportTarget(null);
         toast(t("room.reportPlayerDone"), "success");
       }
-      // Failures also arrive as an error:toast from the server.
+      
     });
   };
 
@@ -830,13 +818,13 @@ export default function RoomPage() {
         setCardReportKey(null);
         toast(t("room.reportCardDone"), "success");
       }
-      // Failures also arrive as an error:toast from the server.
+      
     });
   };
 
-  // The Report action shown under the dealt card (answer stage + review
-  // board). Rendered only for players who may report; after a successful
-  // report it collapses into a quiet "Reported" note.
+  
+  
+  
   const cardReportAction = canReportCard ? (
     cardReported ? (
       <p className="mt-3 text-center text-xs text-muted">
@@ -853,10 +841,10 @@ export default function RoomPage() {
     )
   ) : null;
 
-  // Card-focused phases (dealing / answering / review) leave the stage
-  // card and render inside the floating overlay at the end of the room
-  // shell: the room blurs behind and the card + that phase's controls
-  // float centred. Spin and Truth/Dare choice keep the board visible.
+  
+  
+  
+  
   const cardFocusPhase = Boolean(g) && room.status === "playing"
     && (phase === "dealing" || phase === "answering" || phase === "review");
   const cardFocusUI = (
@@ -884,7 +872,7 @@ export default function RoomPage() {
                   type: g.chosenType === "truth" ? t("room.truth") : t("room.dare"),
                 })}
               </p>
-              {/* Custom card creation — TOP */}
+              {}
               <textarea
                 className="input mt-3"
                 rows={2}
@@ -911,7 +899,7 @@ export default function RoomPage() {
               >
                 <FiSend /> {g.chosenType === "truth" ? t("room.sendQuestion") : t("room.sendTask")}
               </button>
-              {/* Random card — BOTTOM: private preview, then send */}
+              {}
               <div className="my-3 flex items-center gap-3 text-xs text-muted">
                 <span className="h-px flex-1 bg-white/10" /> {t("room.orDivider")} <span className="h-px flex-1 bg-white/10" />
               </div>
@@ -1026,7 +1014,7 @@ export default function RoomPage() {
                       <div className="grid grid-cols-2 gap-2">
                         {proofImages.map((data, i) => (
                           <div key={i} className="relative">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            {}
                             <img src={data} alt="" className="h-36 w-full rounded-xl object-cover" />
                             <button
                               type="button"
@@ -1097,12 +1085,12 @@ export default function RoomPage() {
                     className="btn-accent w-full"
                     disabled={submitSent || (subMedium === "photo" ? proofImages.length === 0 : (!proofData || recording))}
                     onClick={() => {
-                      // Do NOT clear the local proof here: if the server
-                      // rejects the submission, the file must still be on
-                      // screen for a retry (the old clear-on-tap made a
-                      // rejected video vanish, looking exactly like
-                      // "submit does nothing"). On success the phase
-                      // change clears it via the phaseKey effect.
+                      
+                      
+                      
+                      
+                      
+                      
                       if (subMedium === "photo") {
                         socket.emit("game:proof", {
                           items: proofImages.map((data) => ({ data, mediaType: "photo" })),
@@ -1256,7 +1244,7 @@ export default function RoomPage() {
   );
   return (
     <div className="room-shell relative">
-      {/* floating reactions (own component + state — see FloatingReactions) */}
+      {}
       <FloatingReactions socket={socket} />
 
       <div className="room-glass mb-4 p-4 sm:p-5">
@@ -1278,7 +1266,7 @@ export default function RoomPage() {
               Room <span className="font-mono font-bold text-fuchsia-300">{room.code}</span> · {t(`mode.${room.settings.mode}`)}
               {room.settings.mode === "adult" && <span className="badge-18 ml-1.5 align-middle">18+</span>} ·{" "}
               {room.settings.language === "bn" ? "বাংলা" : room.settings.language === "en" ? "English" : "BN + EN"}
-              {/* The "first to N" target only exists while points are on. */}
+              {}
               {POINTS_ENABLED && <> · {t("room.firstTo", { n: room.settings.winScore })}</>}
               {(room.spectatorCount || 0) > 0 && <> · <FiEye size={13} className="inline align-[-2px]" /> {t("room.watchingCount", { n: room.spectatorCount })}</>}
             </p>
@@ -1291,8 +1279,7 @@ export default function RoomPage() {
               ? <button onClick={() => socket.emit("game:resume")} className="btn-invite flex-1 basis-24 px-2 text-[.82rem]"><FiPlay /> {t("room.resume")}</button>
               : <button onClick={() => socket.emit("game:pause")} className="btn-close-dark flex-1 basis-24 px-2 text-[.82rem]"><FiPause /> {t("room.pause")}</button>
           )}
-          {/* Host ends the game manually — with points off this (or
-              closing the room) is how a game ends; there is no target. */}
+          {}
           {isHost && room.status === "playing" && (
             <button onClick={() => socket.emit("game:end")} className="btn-close-dark flex-1 basis-24 px-2 text-[.82rem]"><FiStopCircle size={15} aria-hidden /> {t("room.endGame")}</button>
           )}
@@ -1552,7 +1539,7 @@ export default function RoomPage() {
                         <CustomSelect value={settingsForm.maxConsecutiveDare ?? 0} onChange={(v) => setSettingsForm((f) => ({ ...f, maxConsecutiveDare: v }))}
                           options={[0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 0 ? t("dash.unlimited") : String(n) }))} />
                       </div>
-                      {/* Points-to-win only exists while points are on. */}
+                      {}
                       {POINTS_ENABLED && (
                         <div>
                           <label className="label">{t("dash.pointsToWin")}</label>
@@ -1624,11 +1611,7 @@ export default function RoomPage() {
                     <span className="spin-orbit spin-orbit--1" aria-hidden><i /></span>
                     <span className="spin-orbit spin-orbit--2" aria-hidden><i /></span>
                     <div className="bottle-pedestal spin-board-stage">
-                      {/* During "spinning" the target/dealer ids are withheld
-                          from the board entirely: the seat marks are the
-                          reveal, and they land only when the spin ends
-                          (the phase flips to chooseType). Bottle2D also
-                          suppresses the marks while its animation runs. */}
+                      {}
                       <Bottle players={bottlePlayers} spinEvent={spinEvent} currentPlayerId={phase === "spinning" ? null : (g.currentPlayerId || g.spinTargetId)} dealerId={phase === "spinning" ? null : (g.dealerId || null)} />
                     </div>
                     {phase === "chooseType" && current && (
@@ -1677,11 +1660,9 @@ export default function RoomPage() {
                   </div>
                 )}
 
-
                 {phase === "roundEnd" && (
                   <div className="mx-auto max-w-lg text-center">
-                    {/* Points on: the award breakdown panel. Points off: a
-                        plain friendly result line — no numbers at all. */}
+                    {}
                     {POINTS_ENABLED ? (
                       <AwardPanel award={g.lastAward} />
                     ) : g.lastAward ? (
@@ -1721,7 +1702,7 @@ export default function RoomPage() {
                     </motion.div>
                   )}
                   <h2 className="winner-title">
-                    {/* Points off: no winner — just a friendly goodbye. */}
+                    {}
                     {!POINTS_ENABLED
                       ? t("room.gameOverThanks")
                       : summary?.winnerId
@@ -1801,7 +1782,7 @@ export default function RoomPage() {
         </div>
 
         <aside className="room-players-col space-y-4">
-          {/* players panel: reactions + scoreboard */}
+          {}
           <div className="card p-4">
             <div className="mb-3 flex items-center gap-2">
               <FiUsers size={16} className="text-primary" aria-hidden />
@@ -1824,12 +1805,7 @@ export default function RoomPage() {
               </div>
             )}
             <motion.div layout className="mt-4 space-y-2">
-              {/* Points on: ranked by score. Points off: plain player
-                  list in seat order — names, status and turn/dealer
-                  markers only, no ranks, bars or numbers. WAITING
-                  players (seated mid-game) are NOT mixed into this
-                  list — they get their own section below, so the list,
-                  the seat count and the chat all tell the same story. */}
+              {}
               {(POINTS_ENABLED ? [...playingNow].sort((a, b) => b.score - a.score) : playingNow).map((p, rank) => (
                 <motion.div
                   layout
@@ -1947,9 +1923,7 @@ export default function RoomPage() {
         </div>
       </div>
 
-      {/* Floating card overlay: during the card-focused phases the dealt
-          card + that phase's controls float centred over a softly blurred
-          room; it fades/scales out when the turn resolves. */}
+      {}
       <AnimatePresence>
         {cardFocusPhase && (
           <motion.div
@@ -1978,7 +1952,7 @@ export default function RoomPage() {
                 </span>
               )}
               <span className="card-overlay-crown" aria-hidden>
-                <CrownMark size={64} />
+                <BottleMark size={64} />
               </span>
               <div className="card-overlay-panel">
                 <div className="card-overlay-content">{cardFocusUI}</div>

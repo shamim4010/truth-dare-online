@@ -1,4 +1,6 @@
 import "./globals.css";
+import "./globals-2.css";
+import "./globals-3.css";
 // The three art stylesheets (hero-art / profile-cover / room-art) are
 // deliberately NOT imported here: each is a large base64 data-URI
 // background used by exactly one surface, so the owning page imports
@@ -29,7 +31,7 @@ export const metadata = {
   applicationName: "TRUTH & DARE",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://truth-dare-online-shamim4010s-projects.vercel.app"),
   manifest: "/manifest.webmanifest",
-  // The deploy pipeline ships text only, so the crown ships as icon.svg
+  // Logo is the bottle only (2026-12-15); it ships as icon.svg
   // (the PNG/ICO set is generated in public/ for binary-capable syncs).
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   openGraph: { title: "TRUTH & DARE — Play Together", description: "A real-time online Truth & Dare party game.", type: "website" },

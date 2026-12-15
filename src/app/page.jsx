@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   FiArrowRight, FiAward, FiLayers, FiLock, FiPlay, FiPlus,
-  FiRefreshCw, FiRotateCw, FiUsers, FiZap,
+  FiRefreshCw, FiRotateCw, FiUsers, FiWifiOff, FiZap,
 } from "react-icons/fi";
 import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -16,7 +16,7 @@ import Avatar, { displayNameOf } from "@/components/Avatar";
 import CreateRoomModal from "@/components/CreateRoomModal";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
 import { showMaintenancePopup, useMaintenance } from "@/lib/publicSettings";
-import { CrownMark } from "@/components/Logo";
+import { BottleMark } from "@/components/Logo";
 import { api, PUBLIC_ROOMS_POLL_MS } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
@@ -53,7 +53,7 @@ function Landing() {
         <div className="hero-art" aria-hidden />
         <div className="hero-copy">
           <motion.div initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .6, ease: [.22, 1, .36, 1] }} className="splash-crown mb-3" aria-hidden>
-            <CrownMark size={76} />
+            <BottleMark size={76} />
           </motion.div>
           <motion.h1 initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [.2, .8, .2, 1] }} className="hero-title hero-title--concept">
             {titleHead}{" "}
@@ -209,7 +209,7 @@ function Dashboard() {
         </div>
       </section>
 
-      <section aria-label={t("dash.quickAccess")} className="space-y-3">
+      <section id="td-online-tools" aria-label={t("dash.quickAccess")} className="space-y-3 scroll-mt-24">
         <div className="grid gap-3 sm:grid-cols-2">
           <button onClick={quickMatch} className="big-action btn-quick">
             <span className="ba-ic" aria-hidden><FiZap size={22} /></span>
@@ -220,6 +220,10 @@ function Dashboard() {
             <span><span className="ba-title">{t("dash.createRoom")}</span><span className="ba-sub">{t("dash.createRoomSub")}</span></span>
           </button>
         </div>
+        <Link href="/offline" className="big-action btn-offline-mode justify-center text-center">
+          <span className="ba-ic" aria-hidden><FiWifiOff size={22} /></span>
+          <span><span className="ba-title">{t("dash.offlineMode")}</span><span className="ba-sub">{t("dash.offlineModeSub")}</span></span>
+        </Link>
         <div className="flex gap-2">
           <input className="input min-w-0 uppercase tracking-[.18em]" aria-label={t("dash.roomCode")} placeholder={t("dash.roomCode")} maxLength={6}
             value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase())} />

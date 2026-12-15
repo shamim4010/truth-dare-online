@@ -27,6 +27,7 @@ export default function FeatureStrip() {
   // navbar and the tab bar the strip is not rendered there.
   if (pathname?.startsWith("/room")) return null;
   if (pathname?.startsWith("/download")) return null;
+  if (pathname?.startsWith("/offline")) return null;
 
   return (
     <footer className="feature-strip" aria-label="Features">

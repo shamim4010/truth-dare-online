@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { FiGlobe, FiLock, FiX } from "react-icons/fi";
 import ModeGrid from "@/components/ModeGrid";
 import CustomSelect from "@/components/CustomSelect";
-import { CrownMark } from "@/components/Logo";
+import { BottleMark } from "@/components/Logo";
 import NumberField from "@/components/NumberField";
 import { getSocket } from "@/lib/socket";
 import { MODES } from "@/lib/modes";
@@ -138,7 +138,7 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
         aria-label={t("dash.createTitle")}
       >
         <div className="crown-head" aria-hidden>
-          <CrownMark size={62} />
+          <BottleMark size={62} />
         </div>
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-bold">{t("dash.createTitle")}</h2>

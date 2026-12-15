@@ -150,6 +150,7 @@ export default function Navbar() {
 
   // The public /download landing page stands outside the app shell.
   if (pathname?.startsWith("/download")) return null;
+  if (pathname?.startsWith("/offline")) return null;
 
   const openNotifs = async () => {
     setShowNotifs((v) => !v);

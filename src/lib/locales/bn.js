@@ -63,6 +63,8 @@ export const bn = {
   "dash.quickPlay": "কুইক প্লে",
   "dash.quickPlaySub": "সাথে সাথে জয়েন করো",
   "dash.createRoomSub": "তোমার গেম শুরু করো",
+  "dash.offlineMode": "Offline Mode",
+  "dash.offlineModeSub": "এক ফোনে পাশের বন্ধুদের নিয়ে খেলো — net লাগবে না",
   "dash.roomCode": "রুম কোড",
   "dash.join": "জয়েন",
   "dash.createTitle": "নতুন রুম বানাও",

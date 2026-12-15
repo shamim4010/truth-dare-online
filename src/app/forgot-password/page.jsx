@@ -58,7 +58,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-7 sm:py-12">
+    <div className="page-center mx-auto max-w-md py-7 sm:py-12">
       <div className={`auth-shell p-6 sm:p-8 ${shaking ? "shake" : ""}`}>
         <div className="mb-4 flex justify-center"><LogoMark size={48} /></div>
         <h1 className="text-center text-2xl font-extrabold text-paper">{t("auth.forgotTitle")}</h1>

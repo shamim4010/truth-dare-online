@@ -1,16 +1,21 @@
 {
   "name": "Truth & Dare",
   "short_name": "Truth & Dare",
-  "description": "Real-time online Truth & Dare party game",
+  "description": "Truth & Dare party game — online rooms with friends, or offline on one phone with no internet.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#170C1F",
+  "background_color": "#0b0615",
   "theme_color": "#0b0615",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Offline Mode", "short_name": "Offline", "url": "/offline", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Online Mode", "short_name": "Online", "url": "/", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

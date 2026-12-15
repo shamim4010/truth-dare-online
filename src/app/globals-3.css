@@ -1,0 +1,760 @@
+
+html[data-apptheme="midnight"] .your-rank {
+  background: linear-gradient(120deg, rgba(139, 92, 246, .14), rgba(18, 18, 22, .95) 55%);
+  border-color: rgba(139, 92, 246, .4);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .42), inset 0 1px rgba(255, 255, 255, .05);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-apptheme="midnight"] .your-rank-cta { color: #A78BFA; text-shadow: none; }
+html[data-apptheme="midnight"] .crown-badge {
+  color: #fff;
+  background: radial-gradient(circle at 32% 28%, #A78BFA, #8B5CF6 58%, #7C3AED);
+  border-color: rgba(167, 139, 250, .6);
+  box-shadow: 0 10px 24px rgba(139, 92, 246, .32), inset 0 2px rgba(255, 255, 255, .3);
+}
+html[data-apptheme="midnight"] .winner-trophy {
+  color: #fff;
+  background: radial-gradient(circle at 32% 26%, #A78BFA, #8B5CF6 52%, #7C3AED);
+  border-color: rgba(167, 139, 250, .65);
+  box-shadow: 0 18px 40px rgba(139, 92, 246, .35), inset 0 2px rgba(255, 255, 255, .4), inset 0 -10px 22px rgba(76, 29, 149, .35);
+}
+html[data-apptheme="midnight"] .winner-title {
+  background: linear-gradient(95deg, #FFFFFF, #A78BFA 55%, #8B5CF6);
+  -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 4px 16px rgba(139, 92, 246, .3));
+}
+html[data-apptheme="midnight"] .winner-bonus { color: #DDD6FE; background: rgba(139, 92, 246, .1); border-color: rgba(139, 92, 246, .35); }
+html[data-apptheme="midnight"] .rule-chip {
+  background: linear-gradient(145deg, #8B5CF6, #7C3AED);
+  border-color: rgba(167, 139, 250, .5);
+  box-shadow: 0 6px 14px rgba(139, 92, 246, .28), inset 0 1px rgba(255, 255, 255, .3);
+}
+html[data-apptheme="midnight"] .rule-row + .rule-row { border-top-color: rgba(255, 255, 255, .08); }
+
+/* ── Midnight · profile ── */
+html[data-apptheme="midnight"] .pf-cover {
+  background: linear-gradient(160deg, #17171C, #0D0D10);
+  border-color: rgba(255, 255, 255, .09);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .5), inset 0 -70px 70px -30px rgba(0, 0, 0, .55);
+}
+html[data-apptheme="midnight"] .pf-cover-btn {
+  background: rgba(10, 10, 12, .55);
+  border-color: rgba(255, 255, 255, .25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+html[data-apptheme="midnight"] .pf-cover-btn:hover { box-shadow: 0 0 18px rgba(139, 92, 246, .4), inset 0 1px 0 rgba(255, 255, 255, .16); }
+html[data-apptheme="midnight"] .pf-avatar-ring {
+  background: linear-gradient(150deg, #A78BFA, #8B5CF6 55%, #7C3AED);
+  box-shadow: 0 0 26px rgba(139, 92, 246, .4), inset 0 0 0 3px rgba(10, 10, 12, .65);
+}
+html[data-apptheme="midnight"] .pf-avatar-crown { color: #DDD6FE; filter: drop-shadow(0 0 6px rgba(139, 92, 246, .6)) drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+html[data-apptheme="midnight"] .pf-avatar-cam {
+  background: linear-gradient(145deg, #8B5CF6, #7C3AED);
+  border-color: #0A0A0C;
+  box-shadow: 0 0 12px rgba(139, 92, 246, .45);
+}
+html[data-apptheme="midnight"] .pf-verified { color: #A78BFA; filter: none; }
+html[data-apptheme="midnight"] .pf-tagline {
+  color: #EDE9FE;
+  background: rgba(139, 92, 246, .14);
+  border-color: rgba(139, 92, 246, .4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+html[data-apptheme="midnight"] .pf-stat {
+  background: #121216;
+  border-color: rgba(255, 255, 255, .09);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html[data-apptheme="midnight"] .pf-stat .pf-stat-ic { color: #A78BFA; filter: none; }
+html[data-apptheme="midnight"] .pf-stat-label { color: #A1A1AA; }
+html[data-apptheme="midnight"] .pf-about {
+  background: #121216;
+  border-color: rgba(255, 255, 255, .09);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html[data-apptheme="midnight"] .pf-about-edit {
+  color: #EDE9FE;
+  background: rgba(10, 10, 12, .55);
+  border-color: rgba(255, 255, 255, .25);
+  box-shadow: none;
+}
+html[data-apptheme="midnight"] .pf-hex { color: #52525B; background: linear-gradient(160deg, #17171C, #101014); }
+html[data-apptheme="midnight"] .pf-hex:hover { color: #71717A; }
+html[data-apptheme="midnight"] .pf-hex.is-on {
+  color: #fff;
+  background: linear-gradient(160deg, #8B5CF6, #7C3AED 60%, #6D28D9);
+  filter: drop-shadow(0 0 8px rgba(139, 92, 246, .45));
+}
+html[data-apptheme="midnight"] .pf-hex.is-sel { color: #FFFFFF; }
+html[data-apptheme="midnight"] .pf-ach-detail { color: #D4D4D8; background: rgba(139, 92, 246, .1); border-color: rgba(139, 92, 246, .3); }
+html[data-apptheme="midnight"] .pf-menu-row {
+  background: #121216;
+  border-color: rgba(255, 255, 255, .09);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html[data-apptheme="midnight"] .pf-menu-row:hover { background: #17171C; }
+html[data-apptheme="midnight"] .profile-menu-ic[data-accent] {
+  color: #A78BFA; border-color: rgba(139, 92, 246, .45);
+  background: rgba(139, 92, 246, .08);
+}
+html[data-apptheme="midnight"] .pf-tourney {
+  background: linear-gradient(110deg, rgba(139, 92, 246, .3), rgba(18, 18, 22, .92) 60%);
+  border-color: rgba(139, 92, 246, .4);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+html[data-apptheme="midnight"] .pf-tourney-crown { color: #A78BFA; filter: none; }
+html[data-apptheme="midnight"] .pf-tourney-btn {
+  background: linear-gradient(120deg, #8B5CF6, #7C3AED);
+  border-color: rgba(167, 139, 250, .55);
+  box-shadow: 0 0 14px rgba(139, 92, 246, .35), inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+
+/* ── Midnight · settings controls ── */
+html[data-apptheme="midnight"] .toggle-pill { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .18); }
+html[data-apptheme="midnight"] .toggle-pill.is-on {
+  background: linear-gradient(110deg, #8B5CF6, #7C3AED);
+  border-color: rgba(167, 139, 250, .55);
+  box-shadow: 0 0 12px rgba(139, 92, 246, .3);
+}
+html[data-apptheme="midnight"] .pill-opt {
+  color: #D4D4D8; background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .12);
+}
+html[data-apptheme="midnight"] .pill-opt:hover { color: #fff; border-color: rgba(139, 92, 246, .5); }
+html[data-apptheme="midnight"] .pill-group--seg .pill-opt:hover { border-color: transparent; }
+html[data-apptheme="midnight"] .pill-opt.is-active {
+  color: #fff; border-color: rgba(167, 139, 250, .55);
+  background: linear-gradient(110deg, #8B5CF6, #7C3AED);
+  box-shadow: 0 6px 16px rgba(139, 92, 246, .3), inset 0 1px rgba(255, 255, 255, .25);
+}
+html[data-apptheme="midnight"] .pill-group--seg { background: #0C0C0F; border-color: rgba(255, 255, 255, .12); }
+html[data-apptheme="midnight"] .pref-row + .pref-row { border-top-color: rgba(255, 255, 255, .08); }
+
+/* ── Midnight · room ── */
+html[data-apptheme="midnight"] .room-shell {
+  --bg: #0A0A0C;
+  --bg-secondary: #0D0D10;
+  --surface: #121216;
+  --surface-light: #1B1B21;
+  --primary: #8B5CF6;
+  --primary-light: #A78BFA;
+  --pink: #8B5CF6;
+  --cyan: #A78BFA;
+  --gold: #A78BFA;
+  --muted: #A1A1AA;
+  --border: rgba(255, 255, 255, .1);
+  --glow: 0 0 22px rgba(139, 92, 246, .22);
+}
+html[data-apptheme="midnight"] .room-shell::before { background: #0A0A0C; }
+html[data-apptheme="midnight"] .room-shell::after {
+  background: radial-gradient(120% 55% at 50% 0%, rgba(139, 92, 246, .06), transparent 60%);
+}
+html[data-apptheme="midnight"] .room-glass {
+  background: #121216;
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 10px 30px rgba(0, 0, 0, .4);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-apptheme="midnight"] .room-shell .card {
+  background: #121216;
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 10px 30px rgba(0, 0, 0, .4);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-apptheme="midnight"] .room-shell .modal-backdrop .card {
+  background: #141419;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-apptheme="midnight"] .room-shell .chat-input-area { background: #0C0C0F; }
+html[data-apptheme="midnight"] .room-shell .reaction-btn:active { background: rgba(139, 92, 246, .35); }
+html[data-apptheme="midnight"] .room-art-tile {
+  background: linear-gradient(150deg, #1B1B21, #121216 70%);
+  border-color: rgba(139, 92, 246, .5);
+  box-shadow: 0 0 18px rgba(139, 92, 246, .22), inset 0 1px 0 rgba(255, 255, 255, .1);
+}
+html[data-apptheme="midnight"] .room-art-crown { filter: drop-shadow(0 3px 8px rgba(139, 92, 246, .5)); }
+html[data-apptheme="midnight"] .avatar-crown .avatar-crown-ic { filter: drop-shadow(0 2px 5px rgba(139, 92, 246, .55)); }
+html[data-apptheme="midnight"] .pill-public {
+  color: #DDD6FE; background: rgba(139, 92, 246, .18);
+  border-color: rgba(139, 92, 246, .45); box-shadow: none;
+}
+html[data-apptheme="midnight"] .pill-private {
+  color: #D4D4D8; background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .16); box-shadow: none;
+}
+html[data-apptheme="midnight"] .btn-invite {
+  background: #121216;
+  border-color: rgba(139, 92, 246, .4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+html[data-apptheme="midnight"] .btn-invite:hover { background: #17171C; border-color: rgba(139, 92, 246, .6); }
+html[data-apptheme="midnight"] .btn-close-dark {
+  background: rgba(18, 18, 22, .8);
+  border-color: rgba(255, 255, 255, .16);
+}
+html[data-apptheme="midnight"] .btn-close-dark:hover { border-color: rgba(139, 92, 246, .55); }
+html[data-apptheme="midnight"] .btn-leave {
+  color: #FDA4AF;
+  background: rgba(225, 29, 72, .13);
+  border-color: rgba(251, 113, 133, .4);
+  box-shadow: none;
+}
+html[data-apptheme="midnight"] .lobby-player-row { background: rgba(255, 255, 255, .03); border-color: rgba(255, 255, 255, .08); }
+html[data-apptheme="midnight"] .ready-chip {
+  color: #DDD6FE; background: rgba(139, 92, 246, .2);
+  border-color: rgba(139, 92, 246, .45); box-shadow: none;
+}
+html[data-apptheme="midnight"] .btn-start-game {
+  background: linear-gradient(112deg, #8B5CF6, #7C3AED);
+  border-color: rgba(167, 139, 250, .55);
+  box-shadow: 0 12px 30px rgba(139, 92, 246, .32), inset 0 1px rgba(255, 255, 255, .25);
+  text-shadow: none;
+  animation: none;
+}
+html[data-apptheme="midnight"] .btn-settings-outline {
+  color: #EDE9FE; background: rgba(18, 18, 22, .6);
+  border-color: rgba(255, 255, 255, .2);
+}
+html[data-apptheme="midnight"] .btn-settings-outline:hover { border-color: rgba(139, 92, 246, .6); background: rgba(139, 92, 246, .12); }
+html[data-apptheme="midnight"] .players-count-dot { color: #E4E4E7; }
+html[data-apptheme="midnight"] .players-count-dot .dot { background: #A78BFA; box-shadow: 0 0 8px rgba(139, 92, 246, .7); }
+
+/* Spin board: charcoal stage, violet-only light. The Classic glow
+   keyframes (board-charge / selected-pulse / ring-chase) carry pink
+   shadows and cannot be redefined per-theme, so under Midnight the
+   board settles on static violet shadows instead of the pulse. */
+html[data-apptheme="midnight"] .spin-board {
+  border-color: rgba(255, 255, 255, .08);
+  background:
+    radial-gradient(ellipse 90% 62% at 50% 44%, rgba(139, 92, 246, .12), transparent 62%),
+    linear-gradient(180deg, #0E0E12, #0A0A0C);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .04), inset 0 -18px 34px rgba(0, 0, 0, .4);
+}
+html[data-apptheme="midnight"] .spin-board::before {
+  opacity: .16;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, .9) 1px, transparent 1.5px),
+    radial-gradient(rgba(167, 139, 250, .85) 1px, transparent 1.5px),
+    radial-gradient(rgba(255, 255, 255, .7) 1.5px, transparent 2px);
+}
+html[data-apptheme="midnight"] .spin-board-disc {
+  background: radial-gradient(circle at 50% 42%, rgba(139, 92, 246, .14), rgba(18, 18, 22, .1) 55%, transparent 76%);
+  box-shadow: 0 24px 44px rgba(0, 0, 0, .5), inset 0 0 50px rgba(139, 92, 246, .1);
+}
+html[data-apptheme="midnight"] .spin-board-disc::after {
+  background: radial-gradient(ellipse at center, rgba(139, 92, 246, .14), transparent 72%);
+}
+html[data-apptheme="midnight"] .spin-ring { border-color: rgba(255, 255, 255, .14); }
+html[data-apptheme="midnight"] .spin-ring--1 { border-color: rgba(139, 92, 246, .4); }
+html[data-apptheme="midnight"] .spin-ring--3 { border-color: rgba(167, 139, 250, .3); }
+html[data-apptheme="midnight"] .spin-board.is-spinning .spin-ring { animation: none; box-shadow: 0 0 14px rgba(139, 92, 246, .3), inset 0 0 10px rgba(139, 92, 246, .16); }
+html[data-apptheme="midnight"] .spin-board.is-spinning .spin-board-disc { animation: none; box-shadow: 0 24px 44px rgba(0, 0, 0, .5), inset 0 0 70px rgba(139, 92, 246, .2), 0 0 40px rgba(139, 92, 246, .22); }
+html[data-apptheme="midnight"] .spin-board.is-selected .spin-board-disc { animation: none; box-shadow: 0 24px 44px rgba(0, 0, 0, .5), 0 0 34px rgba(139, 92, 246, .3), inset 0 0 60px rgba(139, 92, 246, .18); }
+html[data-apptheme="midnight"] .bottle-pedestal::after {
+  background: radial-gradient(ellipse at center, rgba(139, 92, 246, .2), rgba(139, 92, 246, .09) 46%, transparent 72%);
+}
+html[data-apptheme="midnight"] .bottle-pedestal::before {
+  border-color: rgba(139, 92, 246, .3);
+  background: radial-gradient(ellipse at center, rgba(139, 92, 246, .13), transparent 66%);
+  box-shadow: 0 0 0 13px rgba(139, 92, 246, .04), 0 0 0 27px rgba(139, 92, 246, .02), inset 0 0 30px rgba(139, 92, 246, .12);
+}
+html[data-apptheme="midnight"] .bottle-2d-wrap { filter: drop-shadow(0 0 8px rgba(139, 92, 246, .35)); }
+html[data-apptheme="midnight"] .bottle-2d-wrap.is-spinning { filter: drop-shadow(0 0 12px rgba(139, 92, 246, .7)) drop-shadow(0 0 24px rgba(124, 58, 237, .4)); }
+html[data-apptheme="midnight"] .bottle-2d-wrap::after {
+  border-color: rgba(139, 92, 246, .45);
+  box-shadow: 0 0 30px rgba(139, 92, 246, .3), inset 0 0 22px rgba(139, 92, 246, .18);
+}
+html[data-apptheme="midnight"] .bottle-2d-disc {
+  border-color: rgba(139, 92, 246, .4);
+  background: radial-gradient(circle at 50% 45%, rgba(139, 92, 246, .13), transparent 70%);
+  box-shadow: 0 0 0 10px rgba(139, 92, 246, .04), 0 0 30px rgba(139, 92, 246, .16), inset 0 0 40px rgba(139, 92, 246, .12);
+}
+html[data-apptheme="midnight"] .bottle-2d-ring-in { border-color: rgba(167, 139, 250, .3); box-shadow: inset 0 0 22px rgba(139, 92, 246, .1); }
+html[data-apptheme="midnight"] .is-spinning .bottle-2d-disc { box-shadow: 0 0 0 12px rgba(139, 92, 246, .08), 0 0 46px rgba(139, 92, 246, .32), inset 0 0 48px rgba(139, 92, 246, .22); }
+html[data-apptheme="midnight"] .spin-orbit--1 { border-top-color: rgba(139, 92, 246, .35); border-bottom-color: rgba(167, 139, 250, .28); }
+html[data-apptheme="midnight"] .spin-orbit--2 { border-top-color: rgba(167, 139, 250, .3); border-bottom-color: rgba(139, 92, 246, .35); }
+html[data-apptheme="midnight"] .spin-orbit i { background: #A78BFA; box-shadow: 0 0 12px 3px rgba(139, 92, 246, .5); }
+html[data-apptheme="midnight"] .spin-orbit--2 i { background: #C4B5FD; box-shadow: 0 0 12px 3px rgba(139, 92, 246, .45); }
+html[data-apptheme="midnight"] .spin-title { text-shadow: 0 0 22px rgba(139, 92, 246, .4), 0 4px 18px rgba(0, 0, 0, .5); }
+html[data-apptheme="midnight"] .spin-callout {
+  background: linear-gradient(110deg, #8B5CF6, #7C3AED);
+  border-color: rgba(167, 139, 250, .55);
+  box-shadow: 0 12px 28px rgba(139, 92, 246, .3), inset 0 1px rgba(255, 255, 255, .3);
+}
+/* Truth / Dare orbs: two violet shades keep the pair distinct
+   without leaving the single-accent palette. */
+html[data-apptheme="midnight"] .choice-orb--truth {
+  background: radial-gradient(circle at 32% 26%, #DDD6FE, #A78BFA 52%, #7C3AED 125%);
+  border-color: rgba(221, 214, 254, .6);
+  box-shadow: 0 16px 36px rgba(139, 92, 246, .35), inset 0 2px rgba(255, 255, 255, .5), inset 0 -10px 22px rgba(76, 29, 149, .4);
+  text-shadow: 0 1px 8px rgba(76, 29, 149, .5);
+}
+html[data-apptheme="midnight"] .choice-orb--truth:hover { box-shadow: 0 20px 42px rgba(139, 92, 246, .42), inset 0 2px rgba(255, 255, 255, .55), inset 0 -10px 22px rgba(76, 29, 149, .4); }
+html[data-apptheme="midnight"] .choice-orb--dare {
+  background: radial-gradient(circle at 32% 26%, #C4B5FD, #8B5CF6 52%, #5B21B6 130%);
+  border-color: rgba(196, 181, 253, .6);
+  box-shadow: 0 16px 36px rgba(124, 58, 237, .38), inset 0 2px rgba(255, 255, 255, .5), inset 0 -10px 22px rgba(46, 16, 101, .45);
+  text-shadow: 0 1px 8px rgba(46, 16, 101, .5);
+}
+html[data-apptheme="midnight"] .choice-orb--dare:hover { box-shadow: 0 20px 42px rgba(124, 58, 237, .45), inset 0 2px rgba(255, 255, 255, .55), inset 0 -10px 22px rgba(46, 16, 101, .45); }
+html[data-apptheme="midnight"] .chat-send-btn {
+  background: linear-gradient(135deg, #8B5CF6, #7C3AED);
+  border-color: rgba(167, 139, 250, .5);
+  box-shadow: 0 0 18px rgba(139, 92, 246, .32), inset 0 1px rgba(255, 255, 255, .3);
+}
+html[data-apptheme="midnight"] .chat-emoji-btn:hover { color: #A78BFA; }
+html[data-apptheme="midnight"] .chat-empty-bubble { filter: drop-shadow(0 0 16px rgba(139, 92, 246, .4)); }
+html[data-apptheme="midnight"] .chat-see-all { color: #A78BFA; }
+html[data-apptheme="midnight"] .chat-see-all:hover { color: #C4B5FD; }
+html[data-apptheme="midnight"] .voice-join-btn {
+  color: #fff;
+  background: linear-gradient(135deg, #8B5CF6, #7C3AED);
+  border-color: rgba(167, 139, 250, .55);
+  box-shadow: 0 0 20px rgba(139, 92, 246, .3), inset 0 1px rgba(255, 255, 255, .35);
+}
+html[data-apptheme="midnight"] .card-overlay { background: rgba(0, 0, 0, .62); }
+
+/* ── The playing card stays Classic in BOTH themes ─────────────
+   The generic Midnight rules above outrank the card overlay's own
+   remaps (extra attribute selector), so the overlay's button /
+   input / pill values are re-asserted here verbatim from the
+   PURPLE NEON PLAYING CARD block. Net effect inside the floating
+   card: zero visual change when switching themes. */
+html[data-apptheme="midnight"] .card-overlay-panel {
+  color: #fdfaff;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 0%, rgba(217, 70, 239, .22), transparent 62%),
+    linear-gradient(165deg, #37136e, #1d0745 55%, #130330);
+  border: 1.5px solid rgba(240, 171, 252, .8);
+  outline: 1px solid rgba(240, 171, 252, .32);
+  outline-offset: -10px;
+  box-shadow: 0 34px 80px rgba(0, 0, 0, .72), 0 0 44px rgba(168, 85, 247, .5), inset 0 1px rgba(255, 255, 255, .12);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-apptheme="midnight"] .card-overlay-panel .text-muted { color: rgba(236, 224, 255, .64); }
+html[data-apptheme="midnight"] .card-overlay-panel .text-primary { color: #ff2e88 !important; }
+html[data-apptheme="midnight"] .card-overlay-panel .text-primary\/90 { color: rgba(255, 46, 136, .88); }
+html[data-apptheme="midnight"] .card-overlay-panel .btn-primary {
+  background: linear-gradient(110deg, #ff2e88, #a855f7 60%, #7c3aed);
+  color: #fff; border: 1px solid rgba(255, 255, 255, .35);
+  box-shadow: 0 12px 28px rgba(255, 46, 136, .32), 0 8px 22px rgba(124, 58, 237, .3), inset 0 1px rgba(255, 255, 255, .35);
+}
+html[data-apptheme="midnight"] .card-overlay-panel .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 14px 32px rgba(255, 46, 136, .42), 0 10px 26px rgba(124, 58, 237, .38), inset 0 1px rgba(255, 255, 255, .35);
+  filter: brightness(1.06);
+}
+html[data-apptheme="midnight"] .card-overlay-panel .btn-accent {
+  background: linear-gradient(120deg, #fb7185, #e11d48);
+  color: #fff; border: 1px solid rgba(255, 190, 200, .45);
+  box-shadow: 0 12px 28px rgba(225, 29, 72, .38), inset 0 1px rgba(255, 255, 255, .25);
+}
+html[data-apptheme="midnight"] .card-overlay-panel .btn-ghost {
+  color: #f3edff; background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(196, 141, 255, .38);
+  box-shadow: none;
+}
+html[data-apptheme="midnight"] .card-overlay-panel .btn-ghost:hover:not(:disabled) {
+  color: #fff; background: rgba(168, 85, 247, .14); border-color: rgba(240, 171, 252, .6);
+}
+html[data-apptheme="midnight"] .card-overlay-panel .btn-secondary {
+  background: rgba(168, 85, 247, .16); color: #fdfaff;
+  border: 1px solid rgba(196, 141, 255, .42);
+  box-shadow: none;
+}
+html[data-apptheme="midnight"] .card-overlay-panel .btn-secondary:hover:not(:disabled) { background: rgba(168, 85, 247, .26); }
+html[data-apptheme="midnight"] .card-overlay-panel .bg-primary {
+  background: linear-gradient(110deg, #ff2e88, #a855f7 60%, #7c3aed) !important;
+  color: #fff;
+}
+html[data-apptheme="midnight"] .card-overlay-panel .input {
+  background: rgba(15, 2, 36, .55); color: #fdfaff;
+  border-color: rgba(196, 141, 255, .32);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .4);
+}
+html[data-apptheme="midnight"] .card-overlay-panel .input::placeholder { color: rgba(236, 224, 255, .4); }
+html[data-apptheme="midnight"] .card-overlay-panel .input:focus {
+  border-color: rgba(240, 171, 252, .7);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .4), 0 0 0 3px rgba(217, 70, 239, .18);
+}
+html[data-apptheme="midnight"] .card-overlay-panel .input option { background: #1c0742; }
+html[data-apptheme="midnight"] .card-overlay-panel .meta-pill {
+  color: #efe6ff; background: rgba(168, 85, 247, .12); border-color: rgba(196, 141, 255, .3);
+}
+html[data-apptheme="midnight"] .card-overlay-panel .meta-pill-twist {
+  color: #f0abfc; background: rgba(217, 70, 239, .14); border-color: rgba(240, 171, 252, .38);
+}
+
+/* ─────────────── MIDNIGHT UPGRADE · ANIME BANNERS + TOGGLE ───────────────
+   User order 2026-12-11 evening: upgrade the new (Midnight) theme
+   further and add an animated advanced theme-change toggle button.
+   Correction same evening: NO extra page banners — the only anime
+   banners are the two Classic already has (dashboard hero art and
+   profile cover), shown in Midnight in those same two places.
+   Everything here is scoped to Midnight or to the new components;
+   Classic rendering is unchanged. The purple-neon playing card
+   subtree is not touched by this block. */
+
+/* ── Dashboard hero art returns in Midnight, violet-tinted ──
+   (Was display:none; the user asked for the anime banners back.) */
+html[data-apptheme="midnight"] .hero-art {
+  display: block;
+  filter: saturate(1.05) hue-rotate(-8deg) brightness(.9);
+}
+html[data-apptheme="midnight"] .hero-art::after {
+  background:
+    linear-gradient(90deg, rgba(10, 10, 12, .94) 0%, rgba(10, 10, 12, .8) 36%, rgba(18, 10, 34, .38) 62%, rgba(18, 10, 34, .1) 82%),
+    linear-gradient(0deg, rgba(10, 10, 12, .66), transparent 46%),
+    linear-gradient(120deg, rgba(139, 92, 246, .14), transparent 50%);
+}
+@media (max-width: 899px) {
+  html[data-apptheme="midnight"] .hero-art::after {
+    background:
+      linear-gradient(90deg, rgba(10, 10, 12, .93), rgba(10, 10, 12, .7) 55%, rgba(18, 10, 34, .34)),
+      linear-gradient(0deg, rgba(10, 10, 12, .72), transparent 54%);
+  }
+}
+/* ── The two Classic anime banners, in Midnight too ──
+   Banner 1: dashboard hero (above, .hero-art + .dashboard-hero--art).
+   Banner 2: profile cover (.pf-cover). Same art, same placement and
+   size as Classic, charcoal/violet tint to fit Midnight. No other
+   page gets a banner. */
+html[data-apptheme="midnight"] .dashboard-hero--art {
+  background:
+    linear-gradient(100deg, rgba(10, 10, 12, .94) 26%, rgba(14, 8, 30, .8) 55%, rgba(24, 10, 48, .45)),
+    var(--hero-art) 72% 58% / cover no-repeat;
+}
+html[data-apptheme="midnight"] .pf-cover {
+  background:
+    linear-gradient(180deg, rgba(10, 10, 12, .18), rgba(10, 10, 12, .55) 78%),
+    linear-gradient(120deg, rgba(139, 92, 246, .16), transparent 55%),
+    #14101F var(--profile-cover) center 22% / cover no-repeat;
+  border-color: rgba(167, 139, 250, .35);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 0 30px rgba(139, 92, 246, .18),
+    inset 0 -70px 70px -30px rgba(5, 2, 14, .88);
+}
+
+html[data-apptheme="midnight"] .hero-stage {
+  border-color: rgba(167, 139, 250, .3);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .6), 0 16px 44px rgba(139, 92, 246, .18),
+    inset 0 1px rgba(255, 255, 255, .05);
+}
+
+/* ── Richer Midnight depth: layered violet ambience + glass sheen ── */
+html[data-apptheme="midnight"] body {
+  background-image:
+    radial-gradient(ellipse 900px 520px at 50% -10%, rgba(139, 92, 246, .14), transparent 66%),
+    radial-gradient(ellipse 640px 420px at 88% 12%, rgba(124, 58, 237, .09), transparent 70%),
+    radial-gradient(ellipse 720px 480px at 6% 88%, rgba(167, 139, 250, .06), transparent 72%);
+  background-attachment: fixed;
+}
+html[data-apptheme="midnight"] .card,
+html[data-apptheme="midnight"] .glass {
+  background-image: linear-gradient(165deg, rgba(255, 255, 255, .045), transparent 42%);
+}
+html[data-apptheme="midnight"] .card-hover {
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), border-color .35s ease, box-shadow .35s ease;
+}
+html[data-apptheme="midnight"] .card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 26px 56px rgba(0, 0, 0, .55), 0 14px 36px rgba(139, 92, 246, .2),
+    inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+html[data-apptheme="midnight"] .app-header {
+  background: rgba(10, 10, 12, .78);
+  border-bottom: 1px solid rgba(167, 139, 250, .18);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .45), 0 1px 0 rgba(139, 92, 246, .12);
+}
+html[data-apptheme="midnight"] .stat-tile {
+  background-image: linear-gradient(160deg, rgba(139, 92, 246, .13), rgba(255, 255, 255, .02) 55%);
+  border-color: rgba(167, 139, 250, .22);
+}
+html[data-apptheme="midnight"] .room-row {
+  background-image: linear-gradient(165deg, rgba(255, 255, 255, .035), transparent 48%);
+}
+html[data-apptheme="midnight"] .room-row:hover {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 8px 26px rgba(139, 92, 246, .16);
+}
+
+/* ── Animated advanced theme toggle (navbar, both themes) ──
+   Sliding knob + sun/moon icon morph + gradient sweep + violet glow
+   pulse. Transform/opacity only: no layout shift, cheap on mobile. */
+.theme-toggle {
+  flex: none;
+  width: 52px; height: 40px;
+  display: grid; place-items: center;
+  border-radius: 999px;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme-toggle-track {
+  position: relative;
+  width: 48px; height: 27px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .16);
+  background: linear-gradient(115deg, #3b1d63, #7c3aed 55%, #a855f7);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .45), inset 0 -1px 0 rgba(255, 255, 255, .14),
+    0 4px 14px rgba(124, 58, 237, .35);
+  transition: background .55s ease, box-shadow .55s ease, border-color .55s ease;
+}
+.theme-toggle-track::before {
+  /* gradient sweep that runs across on every switch */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, .38) 50%, transparent 68%);
+  transform: translateX(-130%);
+  transition: transform .7s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.theme-toggle:active .theme-toggle-track::before,
+.theme-toggle.is-midnight .theme-toggle-track::before { transform: translateX(130%); }
+.theme-toggle-stars {
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(circle 1.1px at 12px 8px, rgba(255, 255, 255, .95), transparent 1.6px),
+    radial-gradient(circle .9px at 20px 18px, rgba(221, 214, 254, .9), transparent 1.4px),
+    radial-gradient(circle .8px at 7px 19px, rgba(255, 255, 255, .8), transparent 1.3px),
+    radial-gradient(circle .9px at 26px 10px, rgba(196, 181, 253, .85), transparent 1.4px);
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity .5s ease .08s, transform .5s ease .08s;
+}
+.theme-toggle-knob {
+  position: absolute; top: 2px; left: 2px;
+  width: 21px; height: 21px;
+  border-radius: 999px;
+  display: grid; place-items: center;
+  color: #7c2d12;
+  background: radial-gradient(circle at 34% 30%, #fff7d6, #ffd93b 58%, #f5a623);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .45), 0 0 12px rgba(255, 217, 59, .55),
+    inset 0 1px 1px rgba(255, 255, 255, .8);
+  transform: translateX(0) rotate(0deg);
+  transition: transform .55s cubic-bezier(.34, 1.4, .4, 1), background .55s ease,
+    box-shadow .55s ease, color .4s ease;
+}
+.theme-toggle-icon {
+  position: absolute;
+  transition: opacity .35s ease, transform .55s cubic-bezier(.34, 1.4, .4, 1);
+}
+.theme-toggle-icon--sun { opacity: 1; transform: rotate(0deg) scale(1); }
+.theme-toggle-icon--moon { opacity: 0; transform: rotate(-120deg) scale(.4); }
+.theme-toggle.is-midnight .theme-toggle-track {
+  background: linear-gradient(115deg, #0A0A0C, #1b1030 52%, #4c1d95);
+  border-color: rgba(167, 139, 250, .5);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(167, 139, 250, .25),
+    0 4px 18px rgba(139, 92, 246, .5);
+}
+.theme-toggle.is-midnight .theme-toggle-stars { opacity: 1; transform: translateY(0); }
+.theme-toggle.is-midnight .theme-toggle-knob {
+  color: #EDE9FE;
+  background: radial-gradient(circle at 34% 30%, #EDE9FE, #A78BFA 58%, #7C3AED);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .55), 0 0 16px rgba(167, 139, 250, .8),
+    inset 0 1px 1px rgba(255, 255, 255, .7);
+  transform: translateX(21px) rotate(360deg);
+}
+.theme-toggle.is-midnight .theme-toggle-icon--sun { opacity: 0; transform: rotate(120deg) scale(.4); }
+.theme-toggle.is-midnight .theme-toggle-icon--moon { opacity: 1; transform: rotate(0deg) scale(1); }
+.theme-toggle:hover .theme-toggle-track { filter: brightness(1.12); }
+.theme-toggle:active .theme-toggle-knob { scale: .88; }
+.theme-toggle:focus-visible {
+  outline: 2px solid #A78BFA; outline-offset: 2px;
+}
+@keyframes theme-toggle-glow {
+  0%, 100% { box-shadow: inset 0 2px 8px rgba(0, 0, 0, .7), 0 4px 14px rgba(139, 92, 246, .4); }
+  50% { box-shadow: inset 0 2px 8px rgba(0, 0, 0, .7), 0 4px 24px rgba(167, 139, 250, .75); }
+}
+.theme-toggle.is-midnight .theme-toggle-track { animation: theme-toggle-glow 3.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-track, .theme-toggle-track::before, .theme-toggle-stars,
+  .theme-toggle-knob, .theme-toggle-icon { transition: none; }
+  .theme-toggle.is-midnight .theme-toggle-track { animation: none; }
+  html[data-apptheme="midnight"] .card-hover { transition: none; }
+  html[data-apptheme="midnight"] .card-hover:hover { transform: none; }
+}
+
+/* ─────────────── NAVBAR / TAB-BAR OVERLAP FIX (2026-12-11) ───────────────
+   The admin modals were Tailwind z-50 while the fixed bottom tab bar is
+   z-55, so on mobile the tab bar painted OVER the bulk-delete confirm
+   and user-detail dialogs and hid their action buttons. Stacking order
+   app-wide: header 50 < tab bar 55 < card overlay 58 < banner/toasts 60
+   < loading 80 < modals 90 < toasts 100. Every dialog now sits at 90,
+   is height-capped to the dynamic viewport with its own scroll, and
+   keeps clear of the safe-area inset so buttons are always reachable.
+   Appended last so it wins in both Classic and Midnight. */
+.admin-modal-backdrop {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(8, 1, 22, .72);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  overscroll-behavior: contain;
+}
+@media (min-width: 640px) {
+  .admin-modal-backdrop { align-items: center; padding: 16px; }
+}
+.admin-modal-panel {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (min-width: 640px) {
+  .admin-modal-panel { max-height: calc(100dvh - 32px); }
+}
+html[data-apptheme="midnight"] .admin-modal-backdrop { background: rgba(0, 0, 0, .72); }
+
+/* Shared modal layer (room dialogs, create-room): same guarantees. */
+.modal-backdrop {
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.modal-backdrop > * {
+  max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Floating card overlay: keep its panel clear of the safe area. */
+.card-overlay { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+
+/* Page bottom clearance: the spacer must cover the whole fixed tab bar
+   (8px pad + 52px tabs + 8px pad + safe-area), not a flat 76px that
+   fell short on phones with a home-indicator inset. */
+@media (max-width: 1023.98px) {
+  .tabbar-spacer { height: calc(84px + env(safe-area-inset-bottom)); }
+}
+
+/* Toasts float above the tab bar instead of covering it on mobile. */
+@media (max-width: 1023.98px) {
+  .app-toasts { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+
+/* ─────────────── MAINTENANCE POPUP LOCK (2026-12-11 22:29) ───────────────
+   User order: maintenance notice is a POPUP, no close option, modal
+   carries logout, nothing anywhere clickable. Overlay sits above
+   header (50), tab bar (55), card overlay (58), banners (60),
+   loading (80) and admin modals (90); only toasts (100) stay above
+   so login/logout feedback is visible. Appended last: wins in both
+   Classic and Midnight. */
+.maint-popup-backdrop {
+  position: fixed; inset: 0; z-index: 95;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(8, 1, 22, .78);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+html[data-apptheme="midnight"] .maint-popup-backdrop { background: rgba(0, 0, 0, .8); }
+.maint-popup-panel {
+  width: 100%; max-width: 430px;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  text-align: center;
+  border-radius: 24px;
+  border: 1px solid rgba(251, 191, 36, .5);
+  background: linear-gradient(150deg, rgba(245, 158, 11, .22), rgba(217, 119, 6, .12) 45%, rgba(20, 10, 40, .96));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .6), 0 0 44px rgba(245, 158, 11, .2);
+  padding: 30px 24px 26px;
+  animation: maint-popup-in .35s cubic-bezier(.22, 1, .36, 1);
+}
+html[data-apptheme="midnight"] .maint-popup-panel {
+  background: linear-gradient(150deg, rgba(245, 158, 11, .18), rgba(120, 80, 10, .1) 45%, rgba(12, 12, 18, .97));
+}
+@keyframes maint-popup-in {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .maint-popup-panel { animation: none; }
+}
+.maint-popup-icon {
+  margin: 0 auto 14px;
+  display: flex; align-items: center; justify-content: center;
+  width: 68px; height: 68px; border-radius: 999px;
+  background: rgba(245, 158, 11, .22);
+  color: #fcd34d; font-size: 30px;
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, .5);
+}
+.maint-popup-title {
+  font-size: 26px; line-height: 1.2; font-weight: 800; color: #fef3c7;
+}
+.maint-popup-message {
+  margin: 10px auto 0; max-width: 340px;
+  font-size: 16px; line-height: 1.65; color: rgba(255, 251, 235, .92);
+  overflow-wrap: anywhere;
+}
+.maint-popup-note {
+  margin: 12px auto 0; max-width: 340px;
+  font-size: 13.5px; line-height: 1.6; font-weight: 600; color: rgba(253, 230, 138, .9);
+}
+.maint-popup-action {
+  margin-top: 22px; width: 100%;
+  padding-top: 14px; padding-bottom: 14px;
+  font-size: 16px;
+}
+/* While locked, app chrome is click-dead everywhere — including the
+   login page, where only the form itself stays usable. The popup
+   overlay already blocks the page beneath it; this also stops the
+   sticky header / fixed tab bar peeking through stacking contexts. */
+html.maint-locked .app-header,
+html.maint-locked .tabbar,
+html.maint-locked .feature-strip,
+html.maint-locked .skip-link {
+  pointer-events: none !important;
+}
+
+/* ===== Offline page = native APK offline theme, exactly (2026-12-15) =====
+   Entering Offline from the online app must look like the native offline
+   mode he likes: plain #0b0615, translucent white cards, violet-to-pink
+   primary, gold outline. The online shell (navbar / feature strip / tab
+   bar) is not rendered on /offline, and these rules outrank the midnight
+   theme overrides above so no purple gradient leaks in. */
+html body:has(.offline-native-theme) {
+  background: #0b0615 !important;
+  background-image: none !important;
+  color: #fff;
+}
+html body:has(.offline-native-theme) .app-main {
+  max-width: 600px; margin: 0 auto; width: 100%;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+html body .offline-native-theme {
+  background: transparent; border: 0; border-radius: 0; padding: 0;
+  color: #fff; text-align: center; margin: auto;
+}
+html body .offline-native-theme .card,
+html[data-apptheme="midnight"] body .offline-native-theme .card {
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+  border-radius: 20px; box-shadow: none; margin-left: auto; margin-right: auto;
+}
+html body .offline-native-theme .btn-primary,
+html[data-apptheme="midnight"] body .offline-native-theme .btn-primary {
+  background: linear-gradient(135deg,#7c3aed,#ff2e88); color: #fff;
+  box-shadow: none; border: 0; border-radius: 14px;
+}
+html body .offline-native-theme .btn-gold-outline {
+  background: transparent; border: 2px solid #f4b53f; color: #f4b53f; border-radius: 14px;
+}
+html body .offline-native-theme .btn-ghost,
+html[data-apptheme="midnight"] body .offline-native-theme .btn-ghost {
+  background: rgba(255,255,255,.1); color: #fff; border: 0; border-radius: 14px;
+}
+html body .offline-native-theme .input,
+html[data-apptheme="midnight"] body .offline-native-theme .input {
+  background: #17102a; border: 1px solid rgba(255,255,255,.2);
+  color: #fff; border-radius: 12px;
+}
+html body .offline-native-theme .eyebrow { color: #ff7ac0; }
+html body .offline-native-theme .text-muted,
+html[data-apptheme="midnight"] body .offline-native-theme .text-muted { color: #b8b0c8; }
+html body .offline-native-theme .room-row,
+html[data-apptheme="midnight"] body .offline-native-theme .room-row {
+  background: rgba(255,255,255,.08); border: 0; border-radius: 12px;
+}
+html body .offline-native-theme .meta-pill {
+  background: rgba(255,255,255,.12); color: #fff; border: 0;
+}

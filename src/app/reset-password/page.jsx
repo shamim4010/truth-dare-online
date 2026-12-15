@@ -52,7 +52,7 @@ function ResetForm() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-7 sm:py-12">
+    <div className="page-center mx-auto max-w-md py-7 sm:py-12">
       <div className="auth-shell p-6 sm:p-8">
         <div className="mb-4 flex justify-center"><LogoMark size={48} /></div>
         <div className="mt-3 flex justify-center"><LangToggle /></div>

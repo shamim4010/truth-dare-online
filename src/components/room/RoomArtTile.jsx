@@ -1,7 +1,7 @@
 "use client";
 
 import { FiMessageCircle, FiZap } from "react-icons/fi";
-import { CrownMark } from "@/components/Logo";
+import { BottleMark } from "@/components/Logo";
 
 /**
  * Room header art tile: two neon dice with the gold crown on top,
@@ -18,7 +18,7 @@ function RoomArtTile() {
   );
   return (
     <div className="room-art-tile" aria-hidden>
-      <CrownMark size={34} className="room-art-crown" />
+      <BottleMark size={34} className="room-art-crown" />
       <svg viewBox="0 0 100 100" className="h-[78%] w-[78%]" aria-hidden focusable="false">
         <defs>
           <linearGradient id="dieA" x1="0" y1="0" x2="1" y2="1">

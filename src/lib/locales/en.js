@@ -65,6 +65,8 @@ export const en = {
   "dash.quickPlay": "Quick Play",
   "dash.quickPlaySub": "Join instantly",
   "dash.createRoomSub": "Start your game",
+  "dash.offlineMode": "Offline Mode",
+  "dash.offlineModeSub": "One phone, nearby friends — no internet needed",
   "dash.roomCode": "ROOM CODE",
   "dash.join": "Join",
   "dash.createTitle": "Create a room",
