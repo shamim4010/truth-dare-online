@@ -1,6 +1,7 @@
 "use client";
 import "../../room-art.css"; 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -10,6 +11,7 @@ import {
 } from "react-icons/fi";
 import { FaCrown } from "react-icons/fa";
 import AuthGuard from "@/components/AuthGuard";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import LoadingScreen from "@/components/LoadingScreen";
 import ModeGrid from "@/components/ModeGrid";
 import Avatar, { displayNameOf } from "@/components/Avatar";
@@ -143,6 +145,8 @@ export default function RoomPage() {
   const [chatUnread, setChatUnread] = useState(0);
   const chatFloatRef = useRef(null);
   const chatFabRef = useRef(null);
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => { setPortalReady(true); }, []);
 
   // Keep floating chat above the mobile keyboard without page jump:
   // track visualViewport, pin chat/fab to visible area, restore scroll.
@@ -758,29 +762,58 @@ export default function RoomPage() {
 
   const toggleRecording = async () => {
     if (recording) {
-      recorderRef.current?.stop();
+      const rec = recorderRef.current;
+      if (!rec || rec.state === "inactive") { setRecording(false); stopStream(); return; }
+      try { rec.stop(); } catch { setRecording(false); stopStream(); }
       return;
     }
     try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        toast(t("room.micDenied"), "error");
+        return;
+      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       recStreamRef.current = stream;
-      const rec = new MediaRecorder(stream);
+      // Pick a mime the phone actually supports and keep the bitrate low
+      // so the proof stays small; some Android recorders otherwise emit a
+      // codec-tagged type (audio/webm;codecs=opus) that breaks previews.
+      const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", "audio/ogg"]
+        .find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } });
+      const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 64000 });
       recChunksRef.current = [];
-      rec.ondataavailable = (e) => { if (e.data.size) recChunksRef.current.push(e.data); };
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) recChunksRef.current.push(e.data); };
+      rec.onerror = () => {
+        setRecording(false);
+        stopStream();
+        recorderRef.current = null;
+        toast(t("room.fileUnsupported"), "error");
+      };
       rec.onstop = async () => {
         setRecording(false);
         stopStream();
-        const blob = new Blob(recChunksRef.current, { type: rec.mimeType || "audio/webm" });
+        recorderRef.current = null;
         try {
-          setProofData(await readAsDataUrl(blob));
+          const cleanType = (rec.mimeType || mime || "audio/webm").split(";")[0].trim() || "audio/webm";
+          const blob = new Blob(recChunksRef.current, { type: cleanType });
+          recChunksRef.current = [];
+          if (!blob.size) { toast(t("room.fileUnsupported"), "error"); return; }
+          if (blob.size > MEDIA_MAX.voice) { toast(t("room.fileTooBig"), "error"); return; }
+          const data = await readAsDataUrl(blob);
+          if (typeof data !== "string" || !data.startsWith("data:audio")) {
+            toast(t("room.fileUnsupported"), "error");
+            return;
+          }
+          setProofData(data);
         } catch {
           toast(t("room.fileUnsupported"), "error");
         }
       };
       recorderRef.current = rec;
-      rec.start();
+      rec.start(500);
       setRecording(true);
     } catch {
+      stopStream();
+      setRecording(false);
       toast(t("room.micDenied"), "error");
     }
   };
@@ -1077,7 +1110,7 @@ export default function RoomPage() {
                       <p className="text-center text-sm text-muted">{t("room.proofPhotoHelp")}</p>
                     )
                   ) : proofData ? (
-                    <ProofMedia data={proofData} mediaType={subMedium} />
+                    <ErrorBoundary fallback={<p className="text-center text-sm text-muted">{t("room.proofVoiceHelp")}</p>}><ProofMedia data={proofData} mediaType={subMedium} /></ErrorBoundary>
                   ) : (
                     <p className="text-center text-sm text-muted">
                       {subMedium === "video" && t("room.proofVideoHelp")}
@@ -1999,15 +2032,20 @@ export default function RoomPage() {
 
         </aside>
 
-        <button ref={chatFabRef} type="button" className="room-chat-fab" aria-label="Chat" aria-expanded={chatOpen}
-          onClick={() => { setChatOpen((v) => !v); setChatUnread(0); }}>
-          {chatOpen ? <FiX size={22} /> : <FiMessageCircle size={22} />}
-          {!chatOpen && chatUnread > 0 && <span className="room-chat-badge">{chatUnread > 9 ? "9+" : chatUnread}</span>}
-        </button>
-        <div ref={chatFloatRef} className={`room-chat-float ${chatOpen ? "is-open" : ""}`} aria-hidden={!chatOpen}>
-          <ChatPanel socket={socket} roomCode={room.code} meId={me.id} hostId={room.hostId} readOnly={iAmSpectator}
-            onIncoming={() => { if (!chatOpen) setChatUnread((n) => n + 1); }} />
-        </div>
+        {portalReady && createPortal(
+          <>
+            <button ref={chatFabRef} type="button" className="room-chat-fab" aria-label="Chat" aria-expanded={chatOpen}
+              onClick={() => { setChatOpen((v) => !v); setChatUnread(0); }}>
+              {chatOpen ? <FiX size={22} /> : <FiMessageCircle size={22} />}
+              {!chatOpen && chatUnread > 0 && <span className="room-chat-badge">{chatUnread > 9 ? "9+" : chatUnread}</span>}
+            </button>
+            <div ref={chatFloatRef} className={`room-chat-float ${chatOpen ? "is-open" : ""}`} aria-hidden={!chatOpen}>
+              <ChatPanel socket={socket} roomCode={room.code} meId={me.id} hostId={room.hostId} readOnly={iAmSpectator}
+                onIncoming={() => { if (!chatOpen) setChatUnread((n) => n + 1); }} />
+            </div>
+          </>,
+          document.body
+        )}
       </div>
 
       {}

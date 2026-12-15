@@ -115,3 +115,31 @@ body::before{background:linear-gradient(180deg,rgba(11,6,21,.42),rgba(11,6,21,.8
 .gm-dots{display:flex;justify-content:center;gap:7px;padding-bottom:4px}
 .gm-dot{width:8px;height:8px;border-radius:999px;background:rgba(255,255,255,.25);transition:all .2s}
 .gm-dot.is-on{width:26px;background:#f4b53f}
+
+/* Floating chat pinned to viewport (portaled to body): scroll never moves it */
+.room-chat-fab{position:fixed!important;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:95;width:62px;height:62px}
+.room-chat-float{position:fixed!important;right:12px;bottom:calc(94px + env(safe-area-inset-bottom));z-index:94}
+@media(min-width:1024px){.room-chat-fab{right:24px;bottom:24px}.room-chat-float{right:24px;bottom:98px}}
+
+/* Truth / Dare: big rectangular premium buttons, clearly different colors */
+.choice-orbs{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:520px;margin-inline:auto}
+html[data-apptheme] .choice-orb,.choice-orb{
+  width:auto;height:auto;min-height:96px;border-radius:26px;flex-direction:row;gap:10px;
+  font-size:1.25rem;font-weight:900;letter-spacing:.01em;color:#fff;
+  border:1px solid rgba(255,255,255,.28);
+  transition:transform .16s cubic-bezier(.22,1,.36,1),box-shadow .16s ease,filter .16s ease;
+}
+html[data-apptheme] .choice-orb--truth,.choice-orb--truth{
+  background:#0ea5e9;background-image:none;
+  box-shadow:0 8px 0 #075985,0 20px 36px rgba(14,165,233,.35),inset 0 1px 0 rgba(255,255,255,.35);
+  text-shadow:none;
+}
+html[data-apptheme] .choice-orb--dare,.choice-orb--dare{
+  background:#ff2e88;background-image:none;
+  box-shadow:0 8px 0 #9d1450,0 20px 36px rgba(255,46,136,.35),inset 0 1px 0 rgba(255,255,255,.35);
+  text-shadow:none;
+}
+.choice-orb:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.06)}
+.choice-orb:active:not(:disabled){transform:translateY(6px)}
+html[data-apptheme] .choice-orb--truth:active:not(:disabled),.choice-orb--truth:active:not(:disabled){box-shadow:0 2px 0 #075985}
+html[data-apptheme] .choice-orb--dare:active:not(:disabled),.choice-orb--dare:active:not(:disabled){box-shadow:0 2px 0 #9d1450}

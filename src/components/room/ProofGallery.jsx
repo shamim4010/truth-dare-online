@@ -7,7 +7,7 @@ function ProofMedia({ data, mediaType, className = "" }) {
     return <video src={data} controls className={`mx-auto max-h-80 w-full rounded-xl ${className}`} />;
   }
   if (mediaType === "voice") {
-    return <audio src={data} controls className={`mx-auto w-full max-w-md ${className}`} />;
+    return <audio src={data} controls preload="metadata" className={`mx-auto w-full max-w-md ${className}`} />;
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={data} alt="Dare proof" className={`mx-auto max-h-80 rounded-xl ${className}`} />;
