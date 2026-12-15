@@ -169,6 +169,7 @@ export const en = {
   "diff.medium": "Medium",
   "diff.hard": "Hard",
   // mode presets (visual grid in the create form / room settings)
+  "dash.gameModeTitle": "Game Mode",
   "dash.modesTitle": "Pick a vibe",
   "preset.soft": "Soft",
   "preset.softDesc": "Easy cards, relaxed play",

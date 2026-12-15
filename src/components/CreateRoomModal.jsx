@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { FiGlobe, FiLock, FiX } from "react-icons/fi";
-import ModeGrid from "@/components/ModeGrid";
+import GameModeCarousel from "@/components/GameModeCarousel";
 import CustomSelect from "@/components/CustomSelect";
 import { BottleMark } from "@/components/Logo";
 import NumberField from "@/components/NumberField";
@@ -148,11 +148,7 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
           </button>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <ModeGrid
-            mode={form.mode}
-            difficulty={form.difficulty}
-            onPick={(p) => setForm((f) => ({ ...f, mode: p.mode, difficulty: p.difficulty }))}
-          />
+          <GameModeCarousel mode={form.mode} onPick={(mode) => setForm((f) => ({ ...f, mode }))} />
           <div>
             <label className="label">{t("dash.roomName")}</label>
             <input className="input" maxLength={60} placeholder={t("dash.roomNamePh")} value={form.name} onChange={(e) => { set("name")(e); setCreateError(null); }} />
@@ -178,23 +174,6 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
                   }`}
                 >
                   <Icon size={15} /> {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <label className="label">{t("dash.mode")}</label>
-            <div className="pill-group" role="group" aria-label={t("dash.mode")}>
-              {MODES.map((m) => (
-                <button
-                  key={m.value}
-                  type="button"
-                  aria-pressed={form.mode === m.value}
-                  onClick={() => setForm((f) => ({ ...f, mode: m.value }))}
-                  className={`pill-opt ${form.mode === m.value ? "is-active" : ""}`}
-                >
-                  {t(m.labelKey)}
-                  {m.value === "adult" && <span className="badge-18 ml-1.5">18+</span>}
                 </button>
               ))}
             </div>

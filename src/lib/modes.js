@@ -1,4 +1,4 @@
-import { FiAward, FiFeather, FiSmile, FiTarget, FiZap } from "react-icons/fi";
+import { FiAward, FiFeather, FiHeart, FiMusic, FiShuffle, FiSliders, FiSmile, FiStar, FiTarget, FiUser, FiUsers, FiZap } from "react-icons/fi";
 
 /**
  * The ONE canonical game-mode list for the whole client.
@@ -12,16 +12,16 @@ import { FiAward, FiFeather, FiSmile, FiTarget, FiZap } from "react-icons/fi";
  * is the 18+ mode and is badged as such wherever it is offered.
  */
 export const MODES = [
-  { value: "classic", labelKey: "mode.classic" },
-  { value: "friends", labelKey: "mode.friends" },
-  { value: "party", labelKey: "mode.party" },
-  { value: "funny", labelKey: "mode.funny" },
-  { value: "couples", labelKey: "mode.couples" },
-  { value: "challenge", labelKey: "mode.challenge" },
-  { value: "random", labelKey: "mode.random" },
-  { value: "custom", labelKey: "mode.custom" },
-  { value: "solo", labelKey: "mode.solo" },
-  { value: "adult", labelKey: "mode.adult" },
+  { value: "classic", labelKey: "mode.classic", icon: FiAward, accent: "yellow" },
+  { value: "friends", labelKey: "mode.friends", icon: FiUsers, accent: "teal" },
+  { value: "party", labelKey: "mode.party", icon: FiMusic, accent: "pink" },
+  { value: "funny", labelKey: "mode.funny", icon: FiSmile, accent: "yellow" },
+  { value: "couples", labelKey: "mode.couples", icon: FiHeart, accent: "magenta" },
+  { value: "challenge", labelKey: "mode.challenge", icon: FiZap, accent: "pink" },
+  { value: "random", labelKey: "mode.random", icon: FiShuffle, accent: "teal" },
+  { value: "custom", labelKey: "mode.custom", icon: FiSliders, accent: "violet" },
+  { value: "solo", labelKey: "mode.solo", icon: FiUser, accent: "teal" },
+  { value: "adult", labelKey: "mode.adult", icon: FiStar, accent: "magenta" },
 ];
 
 /** Just the mode ids, in canonical order (room settings select). */

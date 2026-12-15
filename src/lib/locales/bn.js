@@ -167,6 +167,7 @@ export const bn = {
   "diff.medium": "মাঝারি",
   "diff.hard": "কঠিন",
   // mode presets (visual grid in the create form / room settings)
+  "dash.gameModeTitle": "গেম মোড",
   "dash.modesTitle": "মুড বেছে নাও",
   "preset.soft": "সফট",
   "preset.softDesc": "সহজ কার্ড, আরামে খেলা",
