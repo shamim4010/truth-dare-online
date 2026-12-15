@@ -509,7 +509,7 @@ export default function OfflinePage() {
               <>
                 <div
                   className="mt-5 rounded-2xl p-5 text-left"
-                  style={{ background: "linear-gradient(135deg,#3b0764,#831843)", border: "1px solid rgba(255,255,255,.2)" }}
+                  style={{ background: "#5b21b6", border: "1px solid rgba(255,255,255,.2)" }}
                 >
                   <p className="eyebrow">{popup.kind.toUpperCase()} · {popup.cat}</p>
                   <p className="mt-2 text-xl font-bold leading-8 text-white">{popup.text}</p>

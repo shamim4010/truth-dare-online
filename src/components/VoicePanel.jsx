@@ -76,7 +76,7 @@ function VoicePanel({ roomCode, meId, variant }) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
       if (withVideo) setCamOff(false);
       localStreamRef.current = stream;
-      const rtcSocket = io(RTC_URL, { auth: { token: getToken() }, transports: ["websocket", "polling"] });
+      const rtcSocket = io(RTC_URL, { auth: { token: getToken() }, transports: ["websocket", "polling"], reconnectionDelayMax: 5000, timeout: 10000 });
       socketRef.current = rtcSocket;
       rtcSocket.on("connect", () => rtcSocket.emit("rtc:join", { roomCode }));
       rtcSocket.on("rtc:peer-joined", ({ userId }) => {

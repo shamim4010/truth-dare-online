@@ -32,6 +32,8 @@ export default function Avatar({ user, size = 40 }) {
         src={user.avatarUrl}
         alt=""
         aria-label={name}
+        loading="lazy"
+        decoding="async"
         onError={() => setImgFailed(true)}
         className="rounded-full object-cover"
         style={{ width: size, height: size }}

@@ -13,7 +13,10 @@ import AuthGuard from "@/components/AuthGuard";
 import LoadingScreen from "@/components/LoadingScreen";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import Avatar, { displayNameOf } from "@/components/Avatar";
-import CreateRoomModal from "@/components/CreateRoomModal";
+import dynamic from "next/dynamic";
+// Lazy: modal code loads only when the dashboard is interactive,
+// not in the first-load bundle.
+const CreateRoomModal = dynamic(() => import("@/components/CreateRoomModal"), { ssr: false });
 import MaintenanceNotice from "@/components/MaintenanceNotice";
 import { showMaintenancePopup, useMaintenance } from "@/lib/publicSettings";
 import { BottleMark } from "@/components/Logo";

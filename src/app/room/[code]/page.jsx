@@ -23,9 +23,11 @@ import CardMeta from "@/components/CardMeta";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { playFx } from "@/lib/fx";
 import { BottleMark, CrownMark } from "@/components/Logo";
-import ChatPanel from "@/components/ChatPanel";
-import VoicePanel from "@/components/VoicePanel";
-import FloatingReactions from "@/components/FloatingReactions";
+import dynamic from "next/dynamic";
+// Lazy panels: chat/voice/reactions split out of the room first load.
+const ChatPanel = dynamic(() => import("@/components/ChatPanel"), { ssr: false });
+const VoicePanel = dynamic(() => import("@/components/VoicePanel"), { ssr: false });
+const FloatingReactions = dynamic(() => import("@/components/FloatingReactions"), { ssr: false });
 import { getSocket } from "@/lib/socket";
 import { useStore } from "@/lib/store";
 import { useT } from "@/lib/i18n";

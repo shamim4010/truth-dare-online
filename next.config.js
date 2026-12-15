@@ -16,6 +16,12 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
+  compress: true,
+  poweredByHeader: false,
+  // Tree-shake the big icon/animation barrels so a page only ships the
+  // icons/motion helpers it actually imports (smaller First Load JS).
+  experimental: { optimizePackageImports: ["react-icons", "framer-motion"] },
+  images: { formats: ["image/avif", "image/webp"] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
