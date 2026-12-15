@@ -29,3 +29,13 @@ body{background:#0b0615;background-image:none}
 .feature-strip{background:#0b0615}
 .hero-title{letter-spacing:-.03em}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Anime background back + full logo loading splash, no footer while loading */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(11,6,21,.55),rgba(11,6,21,.92)),url("/hero-art.webp") 72% 0%/cover no-repeat}
+.hero-stage{background:#17102a}
+.hero-art{display:block}
+.dashboard-hero--art{background:linear-gradient(100deg,rgba(18,4,40,.94) 26%,rgba(24,7,50,.8) 55%,rgba(24,7,50,.48)),url("/hero-art.webp") 72% 58%/cover no-repeat}
+.loading-screen{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:linear-gradient(180deg,rgba(11,6,21,.72),rgba(11,6,21,.94)),url("/hero-art.webp") 68% 62%/cover no-repeat}
+body:has(.loading-screen) .app-download-strip,body:has(.loading-screen) .app-header,body:has(.loading-screen) .tabbar,body:has(.loading-screen) .tabbar-spacer{display:none!important}
+.loading-logo{filter:drop-shadow(0 24px 48px rgba(0,0,0,.6))}
+.loading-wordmark{font-size:clamp(2.6rem,11vw,5rem);font-weight:900;letter-spacing:-.03em;line-height:1;color:#fff8ec;margin-top:18px}
+.loading-wordmark span{color:#ff2e88}

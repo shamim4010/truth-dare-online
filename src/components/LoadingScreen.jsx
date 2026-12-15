@@ -61,11 +61,9 @@ export default function LoadingScreen() {
         transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }}
         style={{ originY: 1 }}
       >
-        <BottleMark />
+        <div className="loading-logo"><Logo size={240} /></div>
       </motion.div>
-      <div className="mt-6 text-xl text-paper">
-        <Logo stacked />
-      </div>
+<div className="loading-wordmark">TRUTH <span>&amp;</span> DARE</div>
       <p className="mt-1.5 text-sm text-muted">{t("load.tagline")}</p>
       <div className="mt-6 h-1.5 w-52 max-w-[70vw] overflow-hidden rounded-full bg-white/10">
         <motion.div
