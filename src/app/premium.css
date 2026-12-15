@@ -39,3 +39,36 @@ body:has(.loading-screen) .app-download-strip,body:has(.loading-screen) .app-hea
 .loading-logo{filter:drop-shadow(0 24px 48px rgba(0,0,0,.6))}
 .loading-wordmark{font-size:clamp(2.6rem,11vw,5rem);font-weight:900;letter-spacing:-.03em;line-height:1;color:#fff8ec;margin-top:18px}
 .loading-wordmark span{color:#ff2e88}
+
+/* Premium forms + room/lobby polish; fix Create Room invisible text.
+   Midnight theme rules (html[data-apptheme]) outranked plain .btn-create-big
+   background, leaving dark text on a dark card. Match that specificity. */
+html[data-apptheme] .btn-create-big,.btn-create-big{background:#f4b53f;background-image:none;color:#2a1500;border-color:rgba(255,255,255,.25)}
+html[data-apptheme] .btn-quick,.btn-quick{background:#7c3aed;background-image:none;color:#fff}
+html[data-apptheme] .btn-offline-mode,.btn-offline-mode{background:#ff2e88;background-image:none;color:#fff}
+.big-action .ba-title{color:inherit}
+.btn-create-big .ba-sub{color:rgba(42,21,0,.72)}
+.btn-quick .ba-sub,.btn-offline-mode .ba-sub{color:rgba(255,255,255,.85)}
+.big-action .ba-ic{background:rgba(255,255,255,.18);color:inherit;border:1px solid rgba(255,255,255,.22)}
+.btn-create-big .ba-ic{background:rgba(42,21,0,.12);border-color:rgba(42,21,0,.18)}
+/* Forms: login/register/create-room */
+.auth-shell{padding:clamp(24px,5vw,40px)}
+.create-room-panel,.room-menu-panel{background:#17102a;background-image:none;border:1px solid var(--line);border-radius:28px;box-shadow:8px 10px 0 rgba(0,0,0,.35),0 28px 56px rgba(0,0,0,.55)}
+.label{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+html[data-apptheme] .input,.input{min-height:60px;border-radius:18px;background:#120a22;border:1.5px solid var(--line);color:#fff8ec;padding-inline:18px;transition:border-color .15s ease,box-shadow .15s ease}
+html[data-apptheme] .input:focus,.input:focus{outline:none;border-color:#f4b53f;box-shadow:0 0 0 4px rgba(244,181,63,.18)}
+.input::placeholder{color:#7d7592}
+.pill-group--seg{background:#120a22;border:1.5px solid var(--line);border-radius:20px;padding:5px}
+.pill-opt{min-height:52px;border-radius:16px;font-weight:800;transition:transform .15s ease,background .15s ease}
+.pill-opt:active{transform:scale(.97)}
+html[data-apptheme] .pill-opt.is-active,.pill-opt.is-active{background:#7c3aed;color:#fff;border-color:transparent;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.mode-card.is-active{border-color:#f4b53f;box-shadow:6px 8px 0 rgba(0,0,0,.35),0 0 0 3px rgba(244,181,63,.25)}
+/* Room + lobby */
+.lobby-invite-panel,.lobby-player-row,.winner-panel{background:#17102a;background-image:none;border:1px solid var(--line);border-radius:24px;box-shadow:6px 8px 0 rgba(0,0,0,.32)}
+.lobby-code-btn{min-height:72px;border-radius:22px;background:#f4b53f;color:#2a1500;font-weight:900;box-shadow:0 7px 0 #9a6a14,0 18px 32px rgba(0,0,0,.45);transition:transform .15s ease,box-shadow .15s ease}
+.lobby-code-btn:active{transform:translateY(5px);box-shadow:0 2px 0 #9a6a14}
+.lobby-link-btn{min-height:56px;border-radius:18px;font-weight:800}
+.room-icon-btn{width:52px;height:52px;border-radius:18px;background:#1f1638;border:1px solid var(--line);box-shadow:0 5px 0 rgba(0,0,0,.4)}
+.room-chat-fab{box-shadow:0 8px 0 rgba(0,0,0,.35),0 20px 36px rgba(0,0,0,.5)}
+.ready-chip,.title-chip,.idle-chip{border-radius:999px;font-weight:800}
+.spin-board-disc{filter:drop-shadow(0 24px 40px rgba(0,0,0,.55))}
