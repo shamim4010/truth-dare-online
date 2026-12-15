@@ -1,48 +1,48 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FiAward, FiGlobe, FiShield, FiTrendingUp, FiUsers, FiZap } from "react-icons/fi";
+import { FiDownload, FiSmartphone, FiWifiOff, FiZap } from "react-icons/fi";
 import { useT } from "@/lib/i18n";
 
 /**
- * Footer feature band, modelled on the reference concept's bottom strip:
- * six short, TRUE claims about the app (real-time multiplayer, XP/levels,
- * achievements, server-checked fair play, EN/BN, responsive performance).
- * No audience metrics — those would be invented numbers.
+ * Footer APK download band. The APK itself is not embedded here yet;
+ * the button goes to the existing /download page.
  */
-const ITEMS = [
-  { icon: FiUsers, title: "strip.multiplayer", sub: "strip.multiplayerSub", accent: "yellow" },
-  { icon: FiTrendingUp, title: "strip.xp", sub: "strip.xpSub", accent: "gold" },
-  { icon: FiAward, title: "strip.achieve", sub: "strip.achieveSub", accent: "pink" },
-  { icon: FiShield, title: "strip.secure", sub: "strip.secureSub", accent: "gold" },
-  { icon: FiGlobe, title: "strip.lang", sub: "strip.langSub", accent: "cyan" },
-  { icon: FiZap, title: "strip.smooth", sub: "strip.smoothSub", accent: "yellow" },
-];
-
 export default function FeatureStrip() {
   const t = useT();
   const pathname = usePathname();
 
-  // The game room keeps its own full-height layout and chrome, like the
-  // navbar and the tab bar the strip is not rendered there.
   if (pathname?.startsWith("/room")) return null;
   if (pathname?.startsWith("/download")) return null;
   if (pathname?.startsWith("/offline")) return null;
 
+  const reasons = [
+    { icon: FiWifiOff, text: "strip.downloadReasonOffline" },
+    { icon: FiZap, text: "strip.downloadReasonFast" },
+    { icon: FiSmartphone, text: "strip.downloadReasonHome" },
+  ];
+
   return (
-    <footer className="feature-strip" aria-label="Features">
-      <div className="feature-strip-inner">
-        {ITEMS.map((item) => (
-          <div key={item.title} className="feature-strip-item">
-            <span className="feature-strip-ic" data-accent={item.accent} aria-hidden>
-              <item.icon size={19} />
-            </span>
-            <span className="min-w-0">
-              <span className="feature-strip-title">{t(item.title)}</span>
-              <span className="feature-strip-sub">{t(item.sub)}</span>
-            </span>
-          </div>
-        ))}
+    <footer className="app-download-strip" aria-label={t("strip.downloadTitle")}>
+      <div className="app-download-inner">
+        <span className="app-download-ic" aria-hidden>
+          <FiSmartphone size={26} />
+        </span>
+        <h2 className="app-download-title">{t("strip.downloadTitle")}</h2>
+        <p className="app-download-sub">{t("strip.downloadSub")}</p>
+        <ul className="app-download-reasons">
+          {reasons.map((reason) => (
+            <li key={reason.text}>
+              <reason.icon size={16} aria-hidden />
+              <span>{t(reason.text)}</span>
+            </li>
+          ))}
+        </ul>
+        <Link href="/download" className="app-download-btn">
+          <FiDownload size={18} aria-hidden />
+          {t("strip.downloadBtn")}
+        </Link>
       </div>
     </footer>
   );
