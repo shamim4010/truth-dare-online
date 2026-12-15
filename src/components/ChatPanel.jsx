@@ -10,7 +10,7 @@ const QUICK_EMOJIS = ["❤️", "😂", "😮", "👍", "🔥"];
 // Memoised: all props are primitives or the stable socket singleton,
 // so the panel (and its up-to-100-message list) no longer re-renders on
 // every room:update — it keeps its own chat state and socket listeners.
-function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
+function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false, onIncoming }) {
   const toast = useStore((s) => s.toast);
   const t = useT();
   const [messages, setMessages] = useState([]);
@@ -26,7 +26,7 @@ function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
   useEffect(() => {
     if (!socket) return;
     const onHistory = (msgs) => setMessages(msgs || []);
-    const onMessage = (m) => setMessages((prev) => [...prev.slice(-99), m]);
+    const onMessage = (m) => { setMessages((prev) => [...prev.slice(-99), m]); if (m.senderId !== meId) onIncoming?.(); };
     const onReaction = ({ messageId, reactions }) =>
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
     const onDeleted = ({ messageId }) =>
@@ -46,7 +46,7 @@ function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
       socket.off("chat:message-deleted", onDeleted);
       socket.off("chat:typing", onTyping);
     };
-  }, [socket]);
+  }, [socket, meId, onIncoming]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -85,7 +85,7 @@ function ChatPanel({ socket, roomCode, meId, hostId, readOnly = false }) {
   const typingNames = Object.values(typing).filter(Boolean);
 
   return (
-    <div className="card flex h-full min-h-[420px] flex-col p-4">
+    <div className="card flex h-full min-h-0 flex-col p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-white">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden focusable="false">
