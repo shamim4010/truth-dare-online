@@ -139,6 +139,38 @@ export default function RoomPage() {
   const [showRoomMenu, setShowRoomMenu] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatUnread, setChatUnread] = useState(0);
+  const chatFloatRef = useRef(null);
+  const chatFabRef = useRef(null);
+
+  // Keep floating chat above the mobile keyboard without page jump:
+  // track visualViewport, pin chat/fab to visible area, restore scroll.
+  useEffect(() => {
+    if (!chatOpen) return undefined;
+    const vv = window.visualViewport;
+    const savedY = window.scrollY;
+    const apply = () => {
+      const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+      const floatEl = chatFloatRef.current;
+      const fabEl = chatFabRef.current;
+      if (floatEl) {
+        floatEl.style.bottom = kb > 0 ? `${kb + 76}px` : "";
+        floatEl.style.height = kb > 0 && vv ? `${Math.max(240, Math.min(520, vv.height - 96))}px` : "";
+      }
+      if (fabEl) fabEl.style.bottom = kb > 0 ? `${kb + 12}px` : "";
+      if (window.scrollY !== savedY) window.scrollTo(0, savedY);
+    };
+    apply();
+    vv?.addEventListener("resize", apply);
+    vv?.addEventListener("scroll", apply);
+    window.addEventListener("resize", apply);
+    return () => {
+      vv?.removeEventListener("resize", apply);
+      vv?.removeEventListener("scroll", apply);
+      window.removeEventListener("resize", apply);
+      if (chatFloatRef.current) { chatFloatRef.current.style.bottom = ""; chatFloatRef.current.style.height = ""; }
+      if (chatFabRef.current) chatFabRef.current.style.bottom = "";
+    };
+  }, [chatOpen]);
   const [settingsForm, setSettingsForm] = useState(null);
   const [settingsError, setSettingsError] = useState("");
   const [settingsBusy, setSettingsBusy] = useState(false);
@@ -1965,12 +1997,12 @@ export default function RoomPage() {
 
         </aside>
 
-        <button type="button" className="room-chat-fab" aria-label="Chat" aria-expanded={chatOpen}
+        <button ref={chatFabRef} type="button" className="room-chat-fab" aria-label="Chat" aria-expanded={chatOpen}
           onClick={() => { setChatOpen((v) => !v); setChatUnread(0); }}>
           {chatOpen ? <FiX size={22} /> : <FiMessageCircle size={22} />}
           {!chatOpen && chatUnread > 0 && <span className="room-chat-badge">{chatUnread > 9 ? "9+" : chatUnread}</span>}
         </button>
-        <div className={`room-chat-float ${chatOpen ? "is-open" : ""}`} aria-hidden={!chatOpen}>
+        <div ref={chatFloatRef} className={`room-chat-float ${chatOpen ? "is-open" : ""}`} aria-hidden={!chatOpen}>
           <ChatPanel socket={socket} roomCode={room.code} meId={me.id} hostId={room.hostId} readOnly={iAmSpectator}
             onIncoming={() => { if (!chatOpen) setChatUnread((n) => n + 1); }} />
         </div>

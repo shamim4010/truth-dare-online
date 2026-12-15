@@ -887,3 +887,8 @@ html body .offline-native-theme .meta-pill {
   list-style: none; padding: 0; text-align: left; font-size: .86rem; color: #ddd0f5;
 }
 .lobby-steps li { padding: .55rem .8rem; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+
+/* Chat keyboard stability */
+.room-chat-float { overscroll-behavior: contain; }
+.room-chat-float .chat-input-area .input { font-size: 16px; }
+.room-chat-float > .card { display: flex; flex-direction: column; overflow: hidden; }
