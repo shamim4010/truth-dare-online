@@ -20,7 +20,7 @@ const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
 // Memoised: props are primitives, so room-page re-renders no longer
 // cascade into the voice panel.
-function VoicePanel({ roomCode, meId }) {
+function VoicePanel({ roomCode, meId, variant }) {
   const toast = useStore((s) => s.toast);
   const [joined, setJoined] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -65,7 +65,7 @@ function VoicePanel({ roomCode, meId }) {
     return pc;
   };
 
-  const join = async () => {
+  const join = async (withVideo = false) => {
     // Guard the async gap: until setJoined lands, the Join button is
     // still on screen, and a second tap used to open a SECOND RTC
     // socket + mic stream, leaking the first (socketRef/localStreamRef
@@ -73,7 +73,8 @@ function VoicePanel({ roomCode, meId }) {
     if (joined || joining) return;
     setJoining(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
+      if (withVideo) setCamOff(false);
       localStreamRef.current = stream;
       const rtcSocket = io(RTC_URL, { auth: { token: getToken() }, transports: ["websocket", "polling"] });
       socketRef.current = rtcSocket;
@@ -102,9 +103,10 @@ function VoicePanel({ roomCode, meId }) {
         } catch { /* phase-2 shell */ }
       });
       setJoined(true);
-      toast("Voice joined (Phase 2 preview)", "success");
+      if (withVideo) setTimeout(() => { if (localVideoRef.current) localVideoRef.current.srcObject = stream; }, 50);
+      toast(withVideo ? "Video joined (Phase 2 preview)" : "Voice joined (Phase 2 preview)", "success");
     } catch {
-      toast("Microphone permission was denied.", "error");
+      toast(withVideo ? "Camera/microphone permission was denied." : "Microphone permission was denied.", "error");
     } finally {
       setJoining(false);
     }
@@ -166,6 +168,26 @@ function VoicePanel({ roomCode, meId }) {
     }
   };
 
+  if (variant === "top") {
+    return (
+      <span className="room-voice-top">
+        {!joined ? (
+          <>
+            <button type="button" onClick={() => join(false)} disabled={joining} className="room-icon-btn" aria-label="Join Voice" title="Voice call"><FiMic size={18} /></button>
+            <button type="button" onClick={() => join(true)} disabled={joining} className="room-icon-btn" aria-label="Join Video" title="Video call"><FiVideo size={18} /></button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={toggleMute} className="room-icon-btn is-live" aria-label="Toggle microphone" title="Microphone">{muted ? <FiMicOff size={18} /> : <FiMic size={18} />}</button>
+            <button type="button" onClick={toggleCam} className="room-icon-btn is-live" aria-label="Toggle camera" title="Video">{camOff ? <FiVideoOff size={18} /> : <FiVideo size={18} />}</button>
+            <button type="button" onClick={leave} className="room-icon-btn is-danger" aria-label="Leave call" title="Leave call"><FiPhoneOff size={18} /></button>
+          </>
+        )}
+        {joined && !camOff && <video ref={localVideoRef} autoPlay muted playsInline className="room-local-video" />}
+        {Object.keys(peers).map((uid) => (<audio key={uid} id={`rtc-audio-${uid}`} autoPlay />))}
+      </span>
+    );
+  }
   return (
     <div className="card p-4">
       <div className="flex items-center justify-between">

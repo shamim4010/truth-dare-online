@@ -136,6 +136,9 @@ export default function RoomPage() {
   const syncRef = useRef(null); 
   
   const [showSettings, setShowSettings] = useState(false);
+  const [showRoomMenu, setShowRoomMenu] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatUnread, setChatUnread] = useState(0);
   const [settingsForm, setSettingsForm] = useState(null);
   const [settingsError, setSettingsError] = useState("");
   const [settingsBusy, setSettingsBusy] = useState(false);
@@ -1261,6 +1264,10 @@ export default function RoomPage() {
               <button onClick={copyInvite} className="room-code-chip ml-auto" title={t("room.invite")}>
                 <FiCopy size={12} aria-hidden /> Room: #{room.code}
               </button>
+              <span className="room-top-actions">
+                {!iAmSpectator && <VoicePanel roomCode={room.code} meId={me.id} variant="top" />}
+                <button type="button" className="room-icon-btn" onClick={() => setShowRoomMenu(true)} aria-label={t("room.settingsBtn")} title={t("room.settingsBtn")}><FiSettings size={18} /></button>
+              </span>
             </div>
             <p className="mt-1.5 text-sm text-muted">
               Room <span className="font-mono font-bold text-fuchsia-300">{room.code}</span> · {t(`mode.${room.settings.mode}`)}
@@ -1272,7 +1279,15 @@ export default function RoomPage() {
             </p>
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
+        {showRoomMenu && (
+          <div className="room-menu-backdrop" onClick={() => setShowRoomMenu(false)}>
+            <div className="room-menu-panel" role="dialog" aria-modal="true" aria-label={t("room.settingsBtn")} onClick={(e) => e.stopPropagation()}>
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="flex items-center gap-2 font-bold"><FiSettings /> {t("room.settingsBtn")}</h3>
+                <button type="button" className="room-icon-btn" onClick={() => setShowRoomMenu(false)} aria-label="Close"><FiX size={18} /></button>
+              </div>
+              <div className="grid gap-2">
+
           <button onClick={copyInvite} className="btn-invite flex-1 basis-24 px-2 text-[.82rem]"><FiUserPlus size={15} aria-hidden /> {t("room.invite")}</button>
           {isHost && room.status === "playing" && (
             g?.paused
@@ -1287,7 +1302,13 @@ export default function RoomPage() {
             <button onClick={() => setShowCloseConfirm(true)} className="btn-close-dark flex-1 basis-24 px-2 text-[.82rem]"><FiXCircle size={15} aria-hidden /> {t("room.closeRoom")}</button>
           )}
           <button onClick={leave} className="btn-leave flex-1 basis-24 px-2 text-[.82rem]"><FiLogOut size={15} aria-hidden /> {t("room.leave")}</button>
-        </div>
+                {isHost && room.status === "lobby" && (
+                  <button onClick={() => { setShowRoomMenu(false); openSettings(); }} className="btn-settings-outline"><FiSettings /> {t("room.settingsTitle")}</button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {iAmSpectator && (
@@ -1440,8 +1461,8 @@ export default function RoomPage() {
                 </div>
 
                 {isHost && showSettings && settingsForm && (
-                  <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <h3 className="font-bold">{t("room.settingsTitle")}</h3>
+                  <div className="room-menu-backdrop" onClick={() => setShowSettings(false)}><div className="room-menu-panel" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between"><h3 className="font-bold">{t("room.settingsTitle")}</h3><button type="button" className="room-icon-btn" onClick={() => setShowSettings(false)} aria-label="Close"><FiX size={18} /></button></div>
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
                       <ModeGrid
                         mode={settingsForm.mode}
@@ -1567,7 +1588,7 @@ export default function RoomPage() {
                       <button onClick={saveSettings} disabled={settingsBusy} className="btn-primary">{t("room.settingsSave")}</button>
                       <button onClick={() => setShowSettings(false)} className="btn-ghost">{t("room.cancel")}</button>
                     </div>
-                  </div>
+                  </div></div>
                 )}
               </div>
             )}
@@ -1915,11 +1936,16 @@ export default function RoomPage() {
             </motion.div>
           </div>
 
-          {!iAmSpectator && <VoicePanel roomCode={room.code} meId={me.id} />}
         </aside>
 
-        <div className="room-chat-col lg:sticky lg:top-24 lg:h-[calc(100vh-8rem)]">
-          <ChatPanel socket={socket} roomCode={room.code} meId={me.id} hostId={room.hostId} readOnly={iAmSpectator} />
+        <button type="button" className="room-chat-fab" aria-label="Chat" aria-expanded={chatOpen}
+          onClick={() => { setChatOpen((v) => !v); setChatUnread(0); }}>
+          {chatOpen ? <FiX size={22} /> : <FiMessageCircle size={22} />}
+          {!chatOpen && chatUnread > 0 && <span className="room-chat-badge">{chatUnread > 9 ? "9+" : chatUnread}</span>}
+        </button>
+        <div className={`room-chat-float ${chatOpen ? "is-open" : ""}`} aria-hidden={!chatOpen}>
+          <ChatPanel socket={socket} roomCode={room.code} meId={me.id} hostId={room.hostId} readOnly={iAmSpectator}
+            onIncoming={() => { if (!chatOpen) setChatUnread((n) => n + 1); }} />
         </div>
       </div>
 

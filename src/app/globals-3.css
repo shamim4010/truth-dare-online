@@ -758,3 +758,64 @@ html[data-apptheme="midnight"] body .offline-native-theme .room-row {
 html body .offline-native-theme .meta-pill {
   background: rgba(255,255,255,.12); color: #fff; border: 0;
 }
+
+/* ===== Auth centering + room floating chat/settings (2026-12-15) =====
+   .page-center had margin:auto 0, which zeroed the horizontal auto
+   margins from mx-auto and pushed auth cards left. Centre properly. */
+.page-center { margin: auto; align-self: center; box-sizing: border-box; }
+.page-center > .auth-shell { margin-inline: auto; }
+.room-layout { grid-template-areas: "stage" "players"; }
+@media (min-width: 1024px) {
+  .room-layout { grid-template-columns: minmax(0,1fr) 320px; grid-template-areas: "stage players"; }
+}
+.room-top-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.room-voice-top { display: inline-flex; align-items: center; gap: 8px; }
+.room-icon-btn {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none;
+  border-radius: 999px; color: #efe7ff; cursor: pointer;
+  background: rgba(168,85,247,.14); border: 1px solid rgba(196,141,255,.38);
+  transition: transform .15s ease, background .15s ease;
+}
+.room-icon-btn:hover { background: rgba(255,46,136,.22); }
+.room-icon-btn:active { transform: scale(.94); }
+.room-icon-btn.is-live { background: rgba(34,197,94,.2); border-color: rgba(74,222,128,.55); }
+.room-icon-btn.is-danger { background: rgba(225,29,72,.22); border-color: rgba(251,113,133,.55); }
+.room-local-video { width: 72px; aspect-ratio: 4/3; object-fit: cover; border-radius: 12px; background:#000; border:1px solid rgba(255,255,255,.25); }
+.room-menu-backdrop {
+  position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: rgba(8,1,22,.72); backdrop-filter: blur(6px);
+}
+.room-menu-panel {
+  width: 100%; max-width: 400px; max-height: calc(100dvh - 40px); overflow-y: auto;
+  border-radius: 22px; padding: 18px; color: #fff;
+  background: linear-gradient(160deg, rgba(47,27,66,.97), rgba(20,10,28,.98));
+  border: 1px solid rgba(196,141,255,.35); box-shadow: 0 24px 70px rgba(0,0,0,.6);
+}
+.room-chat-fab {
+  position: fixed; right: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 72;
+  width: 56px; height: 56px; border-radius: 999px; display: grid; place-items: center;
+  color: #fff; cursor: pointer; border: 1px solid rgba(255,255,255,.35);
+  background: linear-gradient(135deg,#7c3aed,#ff2e88); box-shadow: 0 14px 34px rgba(255,46,136,.4);
+}
+.room-chat-fab:active { transform: scale(.94); }
+.room-chat-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 5px;
+  border-radius: 999px; display: grid; place-items: center; font-size: 11px; font-weight: 800;
+  background: #f4b53f; color: #2a1500; border: 2px solid #170a2e;
+}
+.room-chat-fab { position: fixed; }
+.room-chat-float {
+  position: fixed; right: 12px; bottom: calc(158px + env(safe-area-inset-bottom)); z-index: 71;
+  width: min(92vw, 360px); height: min(58dvh, 520px);
+  opacity: 0; transform: translateY(14px) scale(.97); pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.room-chat-float.is-open { opacity: 1; transform: none; pointer-events: auto; }
+.room-chat-float > .card {
+  height: 100%; background: rgba(23,10,46,.94); backdrop-filter: blur(14px);
+  border: 1px solid rgba(196,141,255,.4); border-radius: 20px; box-shadow: 0 24px 60px rgba(0,0,0,.55);
+}
+@media (min-width: 1024px) {
+  .room-chat-fab { bottom: 24px; right: 24px; }
+  .room-chat-float { bottom: 92px; right: 24px; }
+}
