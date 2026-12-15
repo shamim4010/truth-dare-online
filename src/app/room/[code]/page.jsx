@@ -591,6 +591,15 @@ export default function RoomPage() {
     }
   };
 
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(room.code);
+      toast(t("room.codeCopied"), "success");
+    } catch {
+      toast(room.code, "info");
+    }
+  };
+
   const leave = () => {
     
     
@@ -1458,6 +1467,24 @@ export default function RoomPage() {
                       <FiSettings /> {t("room.settingsBtn")}
                     </button>
                   )}
+                </div>
+
+                <div className="lobby-invite-panel">
+                  <p className="lobby-invite-title">{t("room.inviteTitle")}</p>
+                  <p className="lobby-invite-sub">{t("room.inviteSub")}</p>
+                  <button type="button" onClick={copyCode} className="lobby-code-btn" aria-label={t("room.copyCode")}>
+                    <span className="lobby-code-label">{t("room.roomCode")}</span>
+                    <span className="lobby-code-value">{room.code}</span>
+                    <span className="lobby-code-hint"><FiCopy size={15} aria-hidden /> {t("room.copyCode")}</span>
+                  </button>
+                  <button type="button" onClick={copyInvite} className="lobby-link-btn">
+                    <FiUserPlus size={16} aria-hidden /> {t("room.copyLink")}
+                  </button>
+                  <ol className="lobby-steps">
+                    <li>{t("room.step1")}</li>
+                    <li>{t("room.step2")}</li>
+                    <li>{t("room.step3")}</li>
+                  </ol>
                 </div>
 
                 {isHost && showSettings && settingsForm && (
