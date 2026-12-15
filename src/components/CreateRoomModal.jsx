@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -119,16 +120,16 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
       categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c],
     }));
 
-  return (
+  return createPortal(
     <motion.div
-      className="modal-backdrop"
+      className="modal-backdrop create-room-backdrop"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.18 }}
       onClick={onClose}
     >
       <motion.div
-        className="card max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto p-5 shadow-lift"
+        className="card create-room-panel w-full max-w-3xl overflow-y-auto p-5 shadow-lift"
         initial={{ opacity: 0, scale: 0.96, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 300, damping: 27 }}
@@ -299,6 +300,7 @@ export default function CreateRoomModal({ open, onClose, preset = null }) {
           <button onClick={onClose} className="btn-ghost">{t("dash.cancel")}</button>
         </div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 }

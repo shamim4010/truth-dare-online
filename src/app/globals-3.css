@@ -982,3 +982,19 @@ html[data-apptheme="midnight"] .card,
 html[data-apptheme="midnight"] .mode-card,
 html[data-apptheme="midnight"] .stat-tile { background-color: #17171c; background-image: none; }
 html[data-apptheme="midnight"] .app-header { background-color: #101014; background-image: none; }
+
+/* Create Room modal: truly viewport-centered (portal to body),
+   panel scrolls inside, bottom never cut by tab bar / page. */
+.create-room-backdrop {
+  position: fixed; inset: 0; z-index: 95;
+  display: flex; align-items: center; justify-content: center;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.create-room-panel {
+  margin: auto;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-bottom: 20px;
+}
