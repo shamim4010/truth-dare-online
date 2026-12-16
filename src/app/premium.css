@@ -1,0 +1,158 @@
+/* Premium pass 2026-12-15: clean, solid, big, raised. Loaded last. */
+:root{--ink:#0b0615;--surface:#17102a;--surface-2:#1f1638;--amber:#f4b53f;--violet:#7c3aed;--pink:#ff2e88;--paper:#fff8ec;--muted:#b8b0c8;--line:rgba(255,255,255,.12)}
+body{background:#0b0615;background-image:none}
+.app-header{background:#0b0615;backdrop-filter:none;border-bottom:1px solid var(--line)}
+.card,.auth-shell{background:#17102a;background-image:none;border:1px solid var(--line);border-radius:28px;box-shadow:8px 10px 0 rgba(0,0,0,.35),0 24px 48px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:none}
+.hero-stage,.dashboard-hero{background:#17102a;background-image:none;border:1px solid var(--line);border-radius:32px;box-shadow:10px 12px 0 rgba(0,0,0,.35),0 30px 60px rgba(0,0,0,.5)}
+.hero-stage::before,.dashboard-hero::before{display:none}
+.btn-primary,.btn-secondary,.btn-accent,.btn-ghost,.btn-gold-outline{min-height:60px;border-radius:20px;padding:16px 28px;font-size:17px;font-weight:800;transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease}
+.btn-primary{background:#f4b53f;background-image:none;color:#2a1500;box-shadow:0 7px 0 #9a6a14,0 18px 32px rgba(0,0,0,.45)}
+.btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 9px 0 #9a6a14,0 22px 36px rgba(0,0,0,.5)}
+.btn-primary:active:not(:disabled){transform:translateY(5px);box-shadow:0 2px 0 #9a6a14}
+.btn-secondary{background:#7fd0ff;background-image:none;box-shadow:0 7px 0 #3b8fbf}
+.btn-accent{background:#ff5535;background-image:none;box-shadow:0 7px 0 #b52e14}
+.btn-ghost{background:#1f1638;border:1px solid var(--line);box-shadow:0 6px 0 rgba(0,0,0,.4)}
+.btn-ghost:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+.big-action{min-height:104px;border-radius:28px;padding:22px;border:1px solid var(--line);box-shadow:8px 10px 0 rgba(0,0,0,.35),0 22px 40px rgba(0,0,0,.45);transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease}
+.big-action:active{transform:translate(4px,6px);box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+.btn-quick{background:#7c3aed;background-image:none;color:#fff}
+.btn-create-big{background:#f4b53f;background-image:none;color:#2a1500}
+.btn-offline-mode{background:#ff2e88;background-image:none;color:#fff}
+.ba-title{font-size:22px;font-weight:900}
+.ba-sub{display:none}
+.mode-card{background:#17102a;background-image:none;border:1px solid var(--line);border-radius:24px;min-height:132px;padding:20px 12px;box-shadow:6px 8px 0 rgba(0,0,0,.35);transition:transform .18s cubic-bezier(.22,1,.36,1)}
+.mode-card:active{transform:scale(.97)}
+.mode-desc{display:none}
+.mode-name{font-size:17px;font-weight:900}
+.stat-tile,.room-row{background:#1f1638;background-image:none;border:1px solid var(--line);border-radius:20px}
+.input{min-height:60px;border-radius:18px;background:#120a22;font-size:16px}
+.feature-strip{background:#0b0615}
+.hero-title{letter-spacing:-.03em}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Anime background back + full logo loading splash, no footer while loading */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(11,6,21,.55),rgba(11,6,21,.92)),url("/hero-art.webp") 72% 0%/cover no-repeat}
+.hero-stage{background:#17102a}
+.hero-art{display:block}
+.dashboard-hero--art{background:linear-gradient(100deg,rgba(18,4,40,.94) 26%,rgba(24,7,50,.8) 55%,rgba(24,7,50,.48)),url("/hero-art.webp") 72% 58%/cover no-repeat}
+.loading-screen{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:linear-gradient(180deg,rgba(11,6,21,.72),rgba(11,6,21,.94)),url("/hero-art.webp") 68% 62%/cover no-repeat}
+body:has(.loading-screen) .app-download-strip,body:has(.loading-screen) .app-header,body:has(.loading-screen) .tabbar,body:has(.loading-screen) .tabbar-spacer{display:none!important}
+.loading-logo{filter:drop-shadow(0 24px 48px rgba(0,0,0,.6))}
+.loading-wordmark{font-size:clamp(2.6rem,11vw,5rem);font-weight:900;letter-spacing:-.03em;line-height:1;color:#fff8ec;margin-top:18px}
+.loading-wordmark span{color:#ff2e88}
+
+/* Premium forms + room/lobby polish; fix Create Room invisible text.
+   Midnight theme rules (html[data-apptheme]) outranked plain .btn-create-big
+   background, leaving dark text on a dark card. Match that specificity. */
+html[data-apptheme] .btn-create-big,.btn-create-big{background:#f4b53f;background-image:none;color:#2a1500;border-color:rgba(255,255,255,.25)}
+html[data-apptheme] .btn-quick,.btn-quick{background:#7c3aed;background-image:none;color:#fff}
+html[data-apptheme] .btn-offline-mode,.btn-offline-mode{background:#ff2e88;background-image:none;color:#fff}
+.big-action .ba-title{color:inherit}
+.btn-create-big .ba-sub{color:rgba(42,21,0,.72)}
+.btn-quick .ba-sub,.btn-offline-mode .ba-sub{color:rgba(255,255,255,.85)}
+.big-action .ba-ic{background:rgba(255,255,255,.18);color:inherit;border:1px solid rgba(255,255,255,.22)}
+.btn-create-big .ba-ic{background:rgba(42,21,0,.12);border-color:rgba(42,21,0,.18)}
+/* Forms: login/register/create-room */
+.auth-shell{padding:clamp(24px,5vw,40px)}
+.create-room-panel,.room-menu-panel{background:#17102a;background-image:none;border:1px solid var(--line);border-radius:28px;box-shadow:8px 10px 0 rgba(0,0,0,.35),0 28px 56px rgba(0,0,0,.55)}
+.label{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+html[data-apptheme] .input,.input{min-height:60px;border-radius:18px;background:#120a22;border:1.5px solid var(--line);color:#fff8ec;padding-inline:18px;transition:border-color .15s ease,box-shadow .15s ease}
+html[data-apptheme] .input:focus,.input:focus{outline:none;border-color:#f4b53f;box-shadow:0 0 0 4px rgba(244,181,63,.18)}
+.input::placeholder{color:#7d7592}
+.pill-group--seg{background:#120a22;border:1.5px solid var(--line);border-radius:20px;padding:5px}
+.pill-opt{min-height:52px;border-radius:16px;font-weight:800;transition:transform .15s ease,background .15s ease}
+.pill-opt:active{transform:scale(.97)}
+html[data-apptheme] .pill-opt.is-active,.pill-opt.is-active{background:#7c3aed;color:#fff;border-color:transparent;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.mode-card.is-active{border-color:#f4b53f;box-shadow:6px 8px 0 rgba(0,0,0,.35),0 0 0 3px rgba(244,181,63,.25)}
+/* Room + lobby */
+.lobby-invite-panel,.lobby-player-row,.winner-panel{background:#17102a;background-image:none;border:1px solid var(--line);border-radius:24px;box-shadow:6px 8px 0 rgba(0,0,0,.32)}
+.lobby-code-btn{min-height:72px;border-radius:22px;background:#f4b53f;color:#2a1500;font-weight:900;box-shadow:0 7px 0 #9a6a14,0 18px 32px rgba(0,0,0,.45);transition:transform .15s ease,box-shadow .15s ease}
+.lobby-code-btn:active{transform:translateY(5px);box-shadow:0 2px 0 #9a6a14}
+.lobby-link-btn{min-height:56px;border-radius:18px;font-weight:800}
+.room-icon-btn{width:52px;height:52px;border-radius:18px;background:#1f1638;border:1px solid var(--line);box-shadow:0 5px 0 rgba(0,0,0,.4)}
+.room-chat-fab{box-shadow:0 8px 0 rgba(0,0,0,.35),0 20px 36px rgba(0,0,0,.5)}
+.ready-chip,.title-chip,.idle-chip{border-radius:999px;font-weight:800}
+.spin-board-disc{filter:drop-shadow(0 24px 40px rgba(0,0,0,.55))}
+
+/* Anime background VISIBLE on dashboard hero (user: art ashe nai).
+   Midnight rules used .94-dark overlay; override with same specificity,
+   lighter veil left for text, art clear on right (moon + couple). */
+html[data-apptheme] .dashboard-hero--art,.dashboard-hero--art{
+  background:
+    linear-gradient(90deg,rgba(11,6,21,.88) 0%,rgba(11,6,21,.62) 42%,rgba(11,6,21,.12) 72%,rgba(11,6,21,.05) 100%),
+    linear-gradient(0deg,rgba(11,6,21,.45),transparent 55%),
+    url("/hero-art.webp") 82% 42%/cover no-repeat;
+  border-color:rgba(196,141,255,.35);
+}
+html[data-apptheme] .hero-stage,.hero-stage{
+  background:
+    linear-gradient(90deg,rgba(11,6,21,.85) 0%,rgba(11,6,21,.5) 45%,rgba(11,6,21,.08) 78%),
+    url("/hero-art.webp") 80% 40%/cover no-repeat;
+}
+html[data-apptheme] .hero-art,.hero-art{display:block;opacity:.95;filter:saturate(1.1) brightness(1.02)}
+.dashboard-hero .stat-tile{background:rgba(18,10,34,.72);backdrop-filter:blur(6px)}
+body{background:#0b0615 url("/hero-art.webp") 78% 0%/cover fixed no-repeat}
+body::before{background:linear-gradient(180deg,rgba(11,6,21,.42),rgba(11,6,21,.88) 70%)}
+@media(max-width:640px){
+  html[data-apptheme] .dashboard-hero--art,.dashboard-hero--art{
+    background:
+      linear-gradient(180deg,rgba(11,6,21,.78) 0%,rgba(11,6,21,.45) 55%,rgba(11,6,21,.55) 100%),
+      url("/hero-art.webp") 84% 30%/cover no-repeat;
+  }
+}
+
+/* Game Mode carousel (create room) */
+.gm-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:14px 4px 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.gm-track::-webkit-scrollbar{display:none}
+.gm-card{flex:0 0 44%;scroll-snap-align:start;min-height:148px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+@media(min-width:640px){.gm-card{flex-basis:31%}}
+.gm-ic{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);box-shadow:0 6px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+.gm-card[data-accent="yellow"] .gm-ic{color:#f4b53f}.gm-card[data-accent="teal"] .gm-ic{color:#2dd4ee}
+.gm-card[data-accent="pink"] .gm-ic{color:#ff7ac0}.gm-card[data-accent="magenta"] .gm-ic{color:#ff2e88}
+.gm-card[data-accent="violet"] .gm-ic{color:#b79cff}
+.gm-card.is-active{border-color:#f4b53f;background:#241845;box-shadow:6px 8px 0 rgba(0,0,0,.35),0 0 0 3px rgba(244,181,63,.3)}
+.gm-arrow{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#1f1638;color:#fff8ec;border:1px solid var(--line);box-shadow:0 5px 0 rgba(0,0,0,.4);transition:transform .15s}
+.gm-arrow:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+.gm-dots{display:flex;justify-content:center;gap:7px;padding-bottom:4px}
+.gm-dot{width:8px;height:8px;border-radius:999px;background:rgba(255,255,255,.25);transition:all .2s}
+.gm-dot.is-on{width:26px;background:#f4b53f}
+
+/* Floating chat pinned to viewport (portaled to body): scroll never moves it */
+.room-chat-fab{position:fixed!important;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:95;width:62px;height:62px}
+.room-chat-float{position:fixed!important;right:12px;bottom:calc(94px + env(safe-area-inset-bottom));z-index:94}
+@media(min-width:1024px){.room-chat-fab{right:24px;bottom:24px}.room-chat-float{right:24px;bottom:98px}}
+
+/* Truth / Dare: big rectangular premium buttons, clearly different colors */
+.choice-orbs{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:520px;margin-inline:auto}
+html[data-apptheme] .choice-orb,.choice-orb{
+  width:auto;height:auto;min-height:96px;border-radius:26px;flex-direction:row;gap:10px;
+  font-size:1.25rem;font-weight:900;letter-spacing:.01em;color:#fff;
+  border:1px solid rgba(255,255,255,.28);
+  transition:transform .16s cubic-bezier(.22,1,.36,1),box-shadow .16s ease,filter .16s ease;
+}
+html[data-apptheme] .choice-orb--truth,.choice-orb--truth{
+  background:#0ea5e9;background-image:none;
+  box-shadow:0 8px 0 #075985,0 20px 36px rgba(14,165,233,.35),inset 0 1px 0 rgba(255,255,255,.35);
+  text-shadow:none;
+}
+html[data-apptheme] .choice-orb--dare,.choice-orb--dare{
+  background:#ff2e88;background-image:none;
+  box-shadow:0 8px 0 #9d1450,0 20px 36px rgba(255,46,136,.35),inset 0 1px 0 rgba(255,255,255,.35);
+  text-shadow:none;
+}
+.choice-orb:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.06)}
+.choice-orb:active:not(:disabled){transform:translateY(6px)}
+html[data-apptheme] .choice-orb--truth:active:not(:disabled),.choice-orb--truth:active:not(:disabled){box-shadow:0 2px 0 #075985}
+html[data-apptheme] .choice-orb--dare:active:not(:disabled),.choice-orb--dare:active:not(:disabled){box-shadow:0 2px 0 #9d1450}
+
+/* Create Room fix: page/modal never moves sideways; only mode row scrolls.
+   4 mode icons visible on mobile, 6 on wider screens. */
+html,body{overflow-x:clip;max-width:100%}
+.create-room-backdrop{overflow:hidden;overscroll-behavior:contain}
+.create-room-panel{overflow-x:hidden!important;max-width:min(48rem,calc(100vw - 24px));box-sizing:border-box;overscroll-behavior:contain}
+.create-room-panel .grid>*{min-width:0}
+.gm-wrap{min-width:0;max-width:100%;overflow:hidden}
+.gm-track{width:100%;max-width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x proximity;gap:10px;padding:12px 2px 14px}
+.gm-card{flex:0 0 calc((100% - 30px)/4);min-width:0;min-height:108px;padding:14px 4px;gap:10px;border-radius:20px}
+.gm-ic{width:50px;height:50px;border-radius:16px}
+.gm-card .mode-name{font-size:13px;line-height:1.15;overflow-wrap:anywhere}
+@media(min-width:640px){.gm-card{flex-basis:calc((100% - 50px)/6);min-height:118px}.gm-card .mode-name{font-size:14px}}
