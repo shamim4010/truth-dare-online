@@ -10,7 +10,7 @@ export default function GameModeCarousel({ mode, onPick }) {
   const t = useT();
   const trackRef = useRef(null);
   const [page, setPage] = useState(0);
-  const pages = Math.ceil(MODES.length / 2);
+  const pages = Math.ceil(MODES.length / 4);
 
   const scrollToIdx = (idx, smooth = true) => {
     const el = trackRef.current; if (!el) return;
@@ -32,7 +32,7 @@ export default function GameModeCarousel({ mode, onPick }) {
     el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: "smooth" });
   };
   return (
-    <div className="col-span-full">
+    <div className="gm-wrap col-span-full min-w-0 max-w-full overflow-hidden">
       <div className="flex items-center justify-between gap-2">
         <span className="label !mb-0">{t("dash.gameModeTitle")}</span>
         <span className="flex gap-2">
